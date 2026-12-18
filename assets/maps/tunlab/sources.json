@@ -29,24 +29,6 @@
       "sha256": "61771bbb8f56dec60595e57987d284482ae1f713f2edef2c25db9180ab59b6fa"
     },
     {
-      "file": "spawn-maps/s01.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s01.json",
-      "map": "m01",
-      "stage": "initial",
-      "levelId": "act3autochess_m01",
-      "bytes": 12600,
-      "sha256": "30581107c4af87fcc2a6db769ef003a4edf5703589ea6ce5d1cbd8152dea9ee0"
-    },
-    {
-      "file": "spawn-maps/s01.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s01.webp",
-      "map": "m01",
-      "stage": "initial",
-      "levelId": "act3autochess_m01",
-      "bytes": 486610,
-      "sha256": "61771bbb8f56dec60595e57987d284482ae1f713f2edef2c25db9180ab59b6fa"
-    },
-    {
       "file": "maps/m01-unite.json",
       "url": "https://tunlab.cn/level-data/ws/maps/m01-unite.json",
       "map": "m01",
@@ -94,24 +76,6 @@
     {
       "file": "maps/m02-initial.webp",
       "url": "https://tunlab.cn/level-data/ws/maps/m02-initial.webp",
-      "map": "m02",
-      "stage": "initial",
-      "levelId": "act3autochess_m02",
-      "bytes": 319324,
-      "sha256": "1927adaad218637699fa195a97c1a2b3a619e0befd798a90db6e7a7404d17de6"
-    },
-    {
-      "file": "spawn-maps/s02.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s02.json",
-      "map": "m02",
-      "stage": "initial",
-      "levelId": "act3autochess_m02",
-      "bytes": 12552,
-      "sha256": "13fee750d432857dd9f3b924b892ba5274d2858b439bfab01c5e0979cb2d490e"
-    },
-    {
-      "file": "spawn-maps/s02.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s02.webp",
       "map": "m02",
       "stage": "initial",
       "levelId": "act3autochess_m02",
@@ -173,24 +137,6 @@
       "sha256": "46c535cc1fed25755c180fda525a0bcb3a91dde97702f785a6293698f6504089"
     },
     {
-      "file": "spawn-maps/s03.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s03.json",
-      "map": "m03",
-      "stage": "initial",
-      "levelId": "act3autochess_m03",
-      "bytes": 12580,
-      "sha256": "d749686b6c2ff00646f4983841b990c40e78822f8d46f5ae9bc19b0150968ac3"
-    },
-    {
-      "file": "spawn-maps/s03.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s03.webp",
-      "map": "m03",
-      "stage": "initial",
-      "levelId": "act3autochess_m03",
-      "bytes": 452766,
-      "sha256": "46c535cc1fed25755c180fda525a0bcb3a91dde97702f785a6293698f6504089"
-    },
-    {
       "file": "maps/m03-unite.json",
       "url": "https://tunlab.cn/level-data/ws/maps/m03-unite.json",
       "map": "m03",
@@ -238,24 +184,6 @@
     {
       "file": "maps/m04-initial.webp",
       "url": "https://tunlab.cn/level-data/ws/maps/m04-initial.webp",
-      "map": "m04",
-      "stage": "initial",
-      "levelId": "act3autochess_m04",
-      "bytes": 482566,
-      "sha256": "3290998df63701a63e9dc2c528355b98c4917edee245706e84989a1c78cd44e1"
-    },
-    {
-      "file": "spawn-maps/s04.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s04.json",
-      "map": "m04",
-      "stage": "initial",
-      "levelId": "act3autochess_m04",
-      "bytes": 12574,
-      "sha256": "1ff16e20506f9f890855c385377c3194ae32435c0d7f3a24f7a8be9ea034d4df"
-    },
-    {
-      "file": "spawn-maps/s04.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s04.webp",
       "map": "m04",
       "stage": "initial",
       "levelId": "act3autochess_m04",
@@ -317,24 +245,6 @@
       "sha256": "77c248d529571c41657d2b202bec798272311840b43aa5880e99b98d73f4646d"
     },
     {
-      "file": "spawn-maps/s05.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s05.json",
-      "map": "m05",
-      "stage": "initial",
-      "levelId": "act3autochess_m05",
-      "bytes": 12592,
-      "sha256": "4d7358b4d5193ac87da36b8b965047af479320fee87ce1ca9f3d5b4eab336499"
-    },
-    {
-      "file": "spawn-maps/s05.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s05.webp",
-      "map": "m05",
-      "stage": "initial",
-      "levelId": "act3autochess_m05",
-      "bytes": 523792,
-      "sha256": "77c248d529571c41657d2b202bec798272311840b43aa5880e99b98d73f4646d"
-    },
-    {
       "file": "maps/m05-unite.json",
       "url": "https://tunlab.cn/level-data/ws/maps/m05-unite.json",
       "map": "m05",
@@ -382,24 +292,6 @@
     {
       "file": "maps/m06-initial.webp",
       "url": "https://tunlab.cn/level-data/ws/maps/m06-initial.webp",
-      "map": "m06",
-      "stage": "initial",
-      "levelId": "act3autochess_m06",
-      "bytes": 483856,
-      "sha256": "e20b369eb1f5af4ba22cda6376c197c0404248d3f79afd19930a076b96d47ddc"
-    },
-    {
-      "file": "spawn-maps/s06.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s06.json",
-      "map": "m06",
-      "stage": "initial",
-      "levelId": "act3autochess_m06",
-      "bytes": 12615,
-      "sha256": "5a072e98b57a9bab6ee026662111c3b0c0eeaaeb8e03751b0be02e69f85869c5"
-    },
-    {
-      "file": "spawn-maps/s06.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s06.webp",
       "map": "m06",
       "stage": "initial",
       "levelId": "act3autochess_m06",
@@ -461,24 +353,6 @@
       "sha256": "da1fbc73b8d08f600a3c2184a384a95a31736dea59ce981fb58c5184bbc9e914"
     },
     {
-      "file": "spawn-maps/s09.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s09.json",
-      "map": "m09",
-      "stage": "initial",
-      "levelId": "act3autochess_m09",
-      "bytes": 12564,
-      "sha256": "444eac0cd5e101cf15b822265021b60e9021ba12a1ba47431c3a08b13e63556c"
-    },
-    {
-      "file": "spawn-maps/s09.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s09.webp",
-      "map": "m09",
-      "stage": "initial",
-      "levelId": "act3autochess_m09",
-      "bytes": 439784,
-      "sha256": "da1fbc73b8d08f600a3c2184a384a95a31736dea59ce981fb58c5184bbc9e914"
-    },
-    {
       "file": "maps/m09-unite.json",
       "url": "https://tunlab.cn/level-data/ws/maps/m09-unite.json",
       "map": "m09",
@@ -526,24 +400,6 @@
     {
       "file": "maps/m10-initial.webp",
       "url": "https://tunlab.cn/level-data/ws/maps/m10-initial.webp",
-      "map": "m10",
-      "stage": "initial",
-      "levelId": "act3autochess_m10",
-      "bytes": 622524,
-      "sha256": "bf7ec020ee614dfa6fd0c888ec06f106b6650e673d1fb6cf537f30a274a4dcdb"
-    },
-    {
-      "file": "spawn-maps/s10.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s10.json",
-      "map": "m10",
-      "stage": "initial",
-      "levelId": "act3autochess_m10",
-      "bytes": 12555,
-      "sha256": "82981ccd0ebcd2c0ece400ab818c1060b8926eb7aa73e416fb4b9e0ba6801d49"
-    },
-    {
-      "file": "spawn-maps/s10.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s10.webp",
       "map": "m10",
       "stage": "initial",
       "levelId": "act3autochess_m10",
@@ -605,24 +461,6 @@
       "sha256": "0125482f0ee0b19fdbb1fc024555eb25cf2abf618bd902d52aed09ec0278e224"
     },
     {
-      "file": "spawn-maps/s11.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s11.json",
-      "map": "m11",
-      "stage": "initial",
-      "levelId": "act3autochess_m11",
-      "bytes": 12572,
-      "sha256": "a5f3da5527fc0ce91b207b03a6b2f24339f6c85e9909735e71871cebb62920a0"
-    },
-    {
-      "file": "spawn-maps/s11.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s11.webp",
-      "map": "m11",
-      "stage": "initial",
-      "levelId": "act3autochess_m11",
-      "bytes": 457584,
-      "sha256": "0125482f0ee0b19fdbb1fc024555eb25cf2abf618bd902d52aed09ec0278e224"
-    },
-    {
       "file": "maps/m11-unite.json",
       "url": "https://tunlab.cn/level-data/ws/maps/m11-unite.json",
       "map": "m11",
@@ -670,24 +508,6 @@
     {
       "file": "maps/m12-initial.webp",
       "url": "https://tunlab.cn/level-data/ws/maps/m12-initial.webp",
-      "map": "m12",
-      "stage": "initial",
-      "levelId": "act3autochess_m12",
-      "bytes": 653426,
-      "sha256": "989b127ad459b02a3dcf1cca07d008abd92153fd9a89892a3fb095c64320f379"
-    },
-    {
-      "file": "spawn-maps/s12.json",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s12.json",
-      "map": "m12",
-      "stage": "initial",
-      "levelId": "act3autochess_m12",
-      "bytes": 12573,
-      "sha256": "d7c3beb535b461876fbd859d1317349a06a4a47e78ac967c4c70505a77f975ca"
-    },
-    {
-      "file": "spawn-maps/s12.webp",
-      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s12.webp",
       "map": "m12",
       "stage": "initial",
       "levelId": "act3autochess_m12",

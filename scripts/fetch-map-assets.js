@@ -26,7 +26,7 @@ async function download(remote, file) {
 }
 
 function localPath(remote) {
-  if (!/^level-data\/ws\/(?:maps|spawn-maps)\/[a-z0-9_-]+\.(?:json|webp)$/.test(remote)) {
+  if (!/^level-data\/ws\/maps\/[a-z0-9_-]+\.(?:json|webp)$/.test(remote)) {
     throw new Error(`无效的地图资源路径：${remote}`);
   }
   return path.join(destination, remote.slice('level-data/ws/'.length));
@@ -66,13 +66,9 @@ async function main() {
   const tasks = [];
   for (const entry of index.maps) {
     for (const remote of [entry.json, entry.webp]) tasks.push({ entry, remote });
-    if (entry.stage === 'initial') {
-      const stem = 'level-data/ws/spawn-maps/s' + entry.no.slice(1);
-      for (const extension of ['json', 'webp']) tasks.push({ entry, remote: `${stem}.${extension}` });
-    }
   }
   if (dry) {
-    console.log(`${index.count} 区域 × ${index.stages.length} 阶段，另含计算器初始地图，共 ${tasks.length} 个资源；待下载 ${tasks.filter(task => !fs.existsSync(localPath(task.remote))).length}`);
+    console.log(`${index.count} 区域 × ${index.stages.length} 阶段，共 ${tasks.length} 个资源；待下载 ${tasks.filter(task => !fs.existsSync(localPath(task.remote))).length}`);
     return;
   }
   fs.writeFileSync(indexFile, indexBytes);

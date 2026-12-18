@@ -964,20 +964,38 @@ app.whenReady().then(() => {
     });
     ipcMain.handle('review:draft:load', (_e, recordName: string) => reviewWindow?.loadDraft(recordName) ?? null);
     ipcMain.handle('review:draft:save', (_e, recordName: string, draft: unknown) => reviewWindow?.saveDraft(recordName, draft) ?? null);
+    const allowedReviewFolders = new Set<string>([appPaths.exportsDir, appPaths.recordsDir, appPaths.writableRoot]);
+    const isAllowedPath = (target: string, roots: Iterable<string>) => {
+      const resolved = path.resolve(target);
+      for (const base of roots) {
+        if (!base) continue;
+        const resolvedBase = path.resolve(base);
+        if (resolved === resolvedBase || isStrictlyInside(resolved, resolvedBase)) return true;
+      }
+      return false;
+    };
     ipcMain.handle('review:pick-dir', async () => {
       const res = await dialog.showOpenDialog({
         title: '选择攻略导出目录',
         defaultPath: appPaths.exportsDir,
         properties: ['openDirectory', 'createDirectory'],
       });
-      return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
+      if (res.canceled || !res.filePaths.length) return null;
+      allowedReviewFolders.add(res.filePaths[0]);
+      return res.filePaths[0];
     });
-    ipcMain.handle('review:export', (_e, payload: any) => {
+    ipcMain.handle('review:export', async (_e, payload: any) => {
       if (!reviewWindow) throw new Error('复盘窗口未初始化');
-      return reviewWindow.exportGuide(payload);
+      const result = await reviewWindow.exportGuide(payload);
+      if (result && typeof (result as any).outDir === 'string') {
+        allowedReviewFolders.add((result as any).outDir);
+      }
+      return result;
     });
     ipcMain.handle('review:open-folder', (_e, dir: string) => {
-      if (typeof dir === 'string' && fs.existsSync(dir)) return shell.openPath(dir);
+      if (typeof dir === 'string' && dir && isAllowedPath(dir, allowedReviewFolders) && fs.existsSync(dir)) {
+        return shell.openPath(dir);
+      }
       return '';
     });
     ipcMain.handle('review:video-meta', (_e, videoFile: string | null) => getVideoMeta(videoFile));
@@ -997,7 +1015,14 @@ app.whenReady().then(() => {
   } else {
     ipcMain.handle('review:open', () => undefined);
   }
-  ipcMain.handle('records:reveal', (_e, file: string) => shell.showItemInFolder(file));
+  ipcMain.handle('records:reveal', (_e, file: string) => {
+    if (typeof file !== 'string' || !file) return;
+    const resolved = path.resolve(file);
+    const recordsRoot = path.resolve(appPaths.recordsDir);
+    if ((resolved === recordsRoot || isStrictlyInside(resolved, recordsRoot)) && fs.existsSync(resolved)) {
+      shell.showItemInFolder(resolved);
+    }
+  });
 
   ipcMain.handle('records:context-menu', (_e, file: string) => {
     if (!win || win.isDestroyed() || typeof file !== 'string' || !file) return;

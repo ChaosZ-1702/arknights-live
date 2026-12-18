@@ -12,7 +12,7 @@
 </div>
 
 > **安全与非商业同人声明**
-> - **纯只读旁路工具**：本工具仅通过 Npcap 对网络流量进行**旁路被动嗅探**与本地状态还原，**不注入游戏进程、不读取/修改游戏内存、不修改系统 `hosts`、不安装根证书、不拦截 HTTPS、不执行任何自动操作或脚本挂机**。抓包进程异常或关闭不会影响游戏正常连接与延迟。
+> - **纯只读旁路工具**：本工具仅通过 Npcap 对网络流量进行**旁路被动嗅探**与本地状态还原，**不注入游戏进程、不读取/修改游戏内存、不修改系统 `hosts`、不安装根证书、不拦截 HTTPS、不执行任何自动操作或脚本挂机**。抓包进程异常或关闭不会影响游戏正常连接与延迟。（源码/开发态另含完全可选的森空岛只读战绩查询模块，默认不启用且常规用户发行版已剥离。）
 > - **版权归属**：本项目为免费、非商业的玩家自制同人工具，与上海鹰角网络科技有限公司（Hypergryph）无关联。《明日方舟》游戏美术资源与静态游戏数据著作权归上海鹰角网络科技有限公司所有，来源与权属详见 [ASSETS.md](./ASSETS.md)。源代码以 [GPL-3.0-or-later](./LICENSE) 许可开源。
 
 ---
@@ -108,7 +108,7 @@ arknights-live/
 
 ### 环境要求（Windows x64）
 - **Node.js 22+**（本地推荐 Node 22 LTS 或 Node 24；GitHub Actions 发布工作流使用 Node 24，Electron 45 内置 Node 24）
-- **C 编译器（可选）**：MinGW-w64 `gcc`、`clang` 或 MSVC `cl`，用于编译 `native/ak-cap` 与 `native/ak-win`（若本机已安装 Wireshark 且暂不编译 `ak-cap`，抓包器会自动回退到 `dumpcap.exe`）
+- **C 编译器（源码编译内置原生工具必需）**：MinGW-w64 `gcc` 或 MSVC `cl`，用于执行 `npm run build:native` 编译 `native/ak-cap` 与 `native/ak-win`（若仅开发 UI/引擎而不重编原生工具，可直接运行 `npm run build && npm run app`）
 - **Npcap 驱动**：仅实时监听抓包时需要；离线开发与回放调试不需要
 
 ### 常用命令
@@ -156,7 +156,7 @@ node scripts/sync-assets.js
 # 将本地 pcapng 转为可回放的 .jsonl 记录
 npm run record -- <battle.pcapng> records/<name>.jsonl --seat 1
 
-# 核心自动化测试（零外部录包依赖，干净克隆可直接运行，需先 npm run build）
+# 核心自动化测试（零外部录包依赖，干净克隆可直接运行，需先 npm run build && npm run build:native）
 npm test
 node scripts/test-battle-ports.js
 node scripts/test-decisions.js

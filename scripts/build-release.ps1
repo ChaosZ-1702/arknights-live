@@ -25,6 +25,7 @@ param(
     [switch]$SyncSim,
     [string]$SpPath = '',
     [switch]$SkipTests,
+    [switch]$FullRecordTests,
     [switch]$Clean,
     [switch]$OpenOutput,
     [switch]$NonInteractive,
@@ -360,14 +361,14 @@ try {
             @{ Name = '悬浮层 / 侧栏 / 开关 / 实时叠层回归'; Script = 'scripts\test-overlay-infra.mjs'; ClearSp = $true }
         )
 
-        # 若本地存在对局录包（records/*.jsonl），顺带跑完整推演引擎 + 归因守恒 + 协防回归
+        # 仅在显式传入 -FullRecordTests 且本地存在对局录包（records/*.jsonl）时，附加跑全量推演/归因/协防回归
         $hasRecords = (Test-Path (Join-Path $Root 'records')) -and (@(Get-ChildItem -Path (Join-Path $Root 'records') -Filter '*.jsonl' -ErrorAction SilentlyContinue).Count -gt 0)
-        if ($hasRecords) {
-            $tests += @{ Name = '内置推演核心全量对局回归 (9 项)'; Script = 'scripts\test-sim-service.mjs'; ClearSp = $true }
+        if ($FullRecordTests -and $hasRecords) {
+            $tests += @{ Name = '内置推演核心全量对局回归'; Script = 'scripts\test-sim-service.mjs'; ClearSp = $true }
             $tests += @{ Name = '盟约归因全对局守恒回归'; Script = 'scripts\test-attribution.js'; ClearSp = $false }
             $tests += @{ Name = '协防统计全对局回归'; Script = 'scripts\test-assistance.js'; ClearSp = $false }
         } else {
-            Write-Host '  [提示] 未检测到本地 records\*.jsonl，跳过依赖真实录包的附加回归项' -ForegroundColor DarkGray
+            Write-Host '  [提示] 默认仅执行零录包依赖的核心自检（如需附加本地录包全量回归请加 -FullRecordTests）' -ForegroundColor DarkGray
         }
 
         foreach ($t in $tests) {

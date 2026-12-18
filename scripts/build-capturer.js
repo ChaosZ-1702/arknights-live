@@ -1,8 +1,8 @@
 /**
  * 编译内置轻量级 Npcap 抓包器（native/ak-cap/ak-cap.c -> bin/ak-cap.exe）。
  *
- * 优先使用 MinGW-w64 gcc（静态链接，零外部 DLL 依赖，产物体积 ~100 KB）；
- * 其次尝试 clang 或 MSVC cl。若产物已比源码新则跳过编译（可传 --force 强制重编）。
+ * 优先使用 MinGW-w64 gcc（静态链接，零外部 DLL 依赖，产物体积 ~24 KB）；
+ * 其次尝试 MSVC cl。若产物已比源码新则跳过编译（可传 --force 强制重编）。
  */
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');

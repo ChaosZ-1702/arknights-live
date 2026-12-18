@@ -3,9 +3,10 @@
   "license": "GPL-3.0-or-later",
   "version": "0.4.2",
   "commit": "a742ce37dc1cd131e0ad74764873d1cfae4dc8da",
+  "upstreamBaseCommit": "7c8cb5db",
   "commitDate": "2026-12-18T00:25:16+08:00",
   "commitSubject": "fix(sim): ceil additive max_factor and apply max_add independently in bondstackmax",
-  "commitNote": "Synced from a local fork patch stack on top of Stronghold-Protocol dev (including fixes under upstream PR review).",
+  "commitNote": "Synced from a local patch stack on top of Stronghold-Protocol dev (base 7c8cb5db, including fixes submitted/under upstream PR review).",
   "syncedAt": "2026-12-17T16:25:32.989Z",
   "versions": [
     "act3autochess-v3_1",
