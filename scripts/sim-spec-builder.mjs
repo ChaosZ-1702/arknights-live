@@ -1,0 +1,593 @@
+/**
+ * 共享战斗推演配置构建器（供 scripts/sim-worker-host.mjs 与 scripts/diagnose-sim.mjs 共用）。
+ * 确保离线诊断工具与采集器实时面板使用 100% 同一套 SimSnapshot -> BattleSpec 映射逻辑。
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const DUCK_ENEMY_IDS = new Set([
+  'enemy_2001_duckmi_2', 'enemy_2002_bearmi_2', 'enemy_2034_sythef_2', 'enemy_2085_skzjxd_2',
+]);
+
+export const DIR_NAMES = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
+export const MIN_ACTION_INTERVAL_RATIO = 0.05;
+
+export const own = (obj, k) => (obj && typeof obj === 'object' && typeof k === 'string' && Object.hasOwn(obj, k) ? obj[k] : null);
+
+export function versionToSpId(ver) {
+  if (ver === 'V3_1') return 'act3autochess@V3_1';
+  if (ver === 'V3_1_1') return 'act3autochess@V3_1_1';
+  return 'act3autochess@V3_1_1';
+}
+
+/**
+ * 解析 Stronghold-Protocol / vendor 引擎根目录（对齐客户端优先级）：
+ *   显式参数 > SP_ROOT 环境变量 > vendor/stronghold-sim > ../Stronghold-Protocol > ../arknights/Stronghold-Protocol
+ */
+export function resolveSpRoot(explicitSpRoot = '') {
+  if (explicitSpRoot) return path.resolve(explicitSpRoot);
+  if (process.env.SP_ROOT) return path.resolve(process.env.SP_ROOT);
+  const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  const cands = [
+    path.resolve(here, '..', 'vendor', 'stronghold-sim'),
+    path.resolve(here, '..', '..', 'Stronghold-Protocol'),
+    path.resolve(here, '..', '..', 'arknights', 'Stronghold-Protocol'),
+  ];
+  return cands.find((d) => fs.existsSync(path.join(d, 'server', 'data.js'))) || cands[0];
+}
+
+export async function loadSimModules(spRoot) {
+  const spUrl = (rel) => pathToFileURL(path.join(spRoot, rel)).href;
+  const [
+    dataMod,
+    poolMod,
+    gdMod,
+    simdataMod,
+    specMod,
+    wavesMod,
+    choicesMod,
+    diyMod,
+    rulesMod,
+    potentialMod,
+    constantsMod,
+    simConstantsMod,
+    dirMod,
+    targetingMod,
+    supportMod,
+  ] = await Promise.all([
+    import(spUrl('server/data.js')),
+    import(spUrl('server/workers/pool.js')),
+    import(spUrl('server/match/gamedata.js')),
+    import(spUrl('server/sim/simdata.js')),
+    import(spUrl('server/sim/spec.js')),
+    import(spUrl('server/match/waves.js')),
+    import(spUrl('server/sim/content/choices.js')),
+    import(spUrl('server/match/player/diy.js')),
+    import(spUrl('shared/plugins/rules.js')),
+    import(spUrl('shared/potential.js')),
+    import(spUrl('shared/constants.js')),
+    import(spUrl('server/sim/constants.js')),
+    import(spUrl('server/sim/dir.js')),
+    import(spUrl('server/sim/targeting.js')),
+    import(spUrl('server/sim/content/support/index.js')),
+  ]);
+  return {
+    getVersionData: dataMod.getVersionData,
+    setData: dataMod.setData,
+    SimulationPool: poolMod.SimulationPool,
+    GameData: gdMod.GameData,
+    DataSource: simdataMod.DataSource,
+    buildBattleSpec: specMod.buildBattleSpec,
+    createBattleFromSpec: specMod.createBattleFromSpec,
+    roundMods: wavesMod.roundMods,
+    withBounties: wavesMod.withBounties,
+    classOf: wavesMod.classOf,
+    bountyOf: choicesMod.bountyOf,
+    mapAliases: choicesMod.mapAliases,
+    hasBattlePart: choicesMod.hasBattlePart,
+    gateOf: choicesMod.gateOf,
+    benchGate: choicesMod.benchGate,
+    diyGameData: diyMod.diyGameData,
+    grantedBondsByMorph: rulesMod.grantedBondsByMorph,
+    CULTIVATE_EFFECTS: potentialMod.CULTIVATE_EFFECTS,
+    GEO: constantsMod.GEO,
+    BOND_LAYER_CAP: constantsMod.BOND_LAYER_CAP,
+    COLS: simConstantsMod.COLS,
+    frontOf: dirMod.frontOf,
+    absoluteRangeKeys: targetingMod.absoluteRangeKeys,
+    unitBonds: supportMod.unitBonds,
+    isMember: supportMod.isMember,
+    tierOf: supportMod.tierOf,
+    rowMates: supportMod.rowMates,
+    setGameData: supportMod.setGameData,
+  };
+}
+
+export function createSpecBuilder(mods) {
+  const {
+    GameData,
+    buildBattleSpec,
+    roundMods,
+    withBounties,
+    classOf,
+    bountyOf,
+    mapAliases,
+    hasBattlePart,
+    gateOf,
+    benchGate,
+    diyGameData,
+    grantedBondsByMorph,
+    CULTIVATE_EFFECTS,
+    GEO,
+  } = mods;
+
+  function getGameData(ctx, modeId) {
+    const effectiveMode = own(ctx.raw.config?.modes, modeId) ? modeId : 'mode_multi_abyss';
+    let gd = ctx.gds.get(effectiveMode);
+    if (!gd) {
+      gd = new GameData(ctx.raw, effectiveMode);
+      ctx.gds.set(effectiveMode, gd);
+    }
+    return { gd, modeId: effectiveMode, modeFallback: effectiveMode !== modeId };
+  }
+
+  function resolveCommandFields(raw, bandId, commandEffectId) {
+    const allSkills = Object.values(raw.bands || {}).flatMap((b) => b.skills || []);
+    const band = own(raw.bands, bandId);
+    let skill = commandEffectId ? allSkills.find((s) => s.effectId === commandEffectId) || null : null;
+    if (!skill && band?.skills?.length) skill = band.skills[0];
+    const overrides = {};
+    const apply = (buffs) => {
+      for (const b of buffs || []) {
+        if (b?.key === 'auto_chess_effect_replace') Object.assign(overrides, { ...(b.bb || {}), ...(b.bbStr || {}) });
+      }
+    };
+    apply(band?.buffs);
+    apply(skill?.buffs);
+    return {
+      bandId: band ? bandId : null,
+      ...(skill ? { commandEffectId: skill.effectId } : {}),
+      ...(Object.keys(overrides).length ? { bondEffectOverrides: overrides } : {}),
+    };
+  }
+
+  function pieceBonds(raw, rec, items) {
+    const bonds = Array.isArray(rec?.bonds) ? rec.bonds.slice() : [];
+    for (const id of grantedBondsByMorph(items, (itemId) => own(raw.items, itemId))) {
+      if (!bonds.includes(id)) bonds.push(id);
+    }
+    return bonds;
+  }
+
+  function buildUnitLoadoutFields(u, raw, ds, hasLoadouts) {
+    const rec = own(raw.chess, u.chessId);
+    if (!rec) return null;
+    const ld = u.loadout || null;
+    const out = {};
+
+    if (rec.isDiy || ld?.charType === 3) {
+      const charId = ld?.charId || u.charId;
+      if (!charId) return null;
+      const diy = { charId, skillIndex: Number.isInteger(ld?.skillIndex) ? ld.skillIndex : 2 };
+      if (ld?.currentEquip) diy.uniEquipId = ld.currentEquip;
+      out.diy = diy;
+      const def = ds.getChess(u.chessId, { diy });
+      if (!def) return null;
+      if (!def.raw?.diyProto) {
+        if (ld) {
+          if (Number.isInteger(ld.potentialRank)) out.potential = Math.max(1, Math.min(6, ld.potentialRank + 1));
+          const ci = CULTIVATE_EFFECTS.indexOf(ld.cultivateEffectId);
+          if (ci >= 0) out.cultivate = ci;
+        } else if (!hasLoadouts) {
+          out.potential = 6;
+          out.cultivate = 3;
+        }
+      }
+      return { fields: out, def };
+    }
+
+    if (ld?.charType === 1) {
+      out.standIn = true;
+      const def = ds.getChess(u.chessId, { standIn: true });
+      return def ? { fields: out, def } : null;
+    }
+
+    if (ld) {
+      if (Number.isInteger(ld.skillIndex) && rec.skills?.some((sk) => sk.index === ld.skillIndex)) {
+        out.skillIndex = ld.skillIndex;
+      }
+      if (ld.currentEquip && rec.modules?.some((m) => m.uniEquipId === ld.currentEquip)) {
+        out.moduleId = ld.currentEquip;
+      } else if (rec.modules?.length) {
+        out.moduleId = 'none';
+      }
+      if (Number.isInteger(ld.potentialRank)) out.potential = Math.max(1, Math.min(6, ld.potentialRank + 1));
+      const ci = CULTIVATE_EFFECTS.indexOf(ld.cultivateEffectId);
+      if (ci >= 0) out.cultivate = ci;
+    } else if (!hasLoadouts) {
+      // 缺少 300 包时退回默认满潜满练（+10% 攻防血）
+      out.potential = 6;
+      out.cultivate = 3;
+    }
+
+    const def = ds.getChess(u.chessId, out);
+    return def ? { fields: out, def } : null;
+  }
+
+  function buildSpecFromSnapshot(snapshot, ctx) {
+    const { raw, ds, spVersion } = ctx;
+    const assumptions = [];
+    if (!snapshot.hasLoadouts) assumptions.push('未捕获开局 300 包，干员按默认技能/满潜/满练估算');
+    if (snapshot.isFutureWave) assumptions.push(`正在使用当前阵容预演第 ${snapshot.round} 回合预告波次`);
+    if (!snapshot.isSelf) assumptions.push(`模拟对象为队友 ${snapshot.seat}P（不含其本回合主动指令标记）`);
+
+    const { gd, modeId, modeFallback } = getGameData(ctx, snapshot.modeId);
+    if (modeFallback) assumptions.push('模式未识别，按多人绝境难度估算');
+
+    const stage = own(raw.stages, snapshot.mapId);
+    if (!stage) throw new Error(`未知地图：${snapshot.mapId}`);
+
+    const round = snapshot.round;
+    const rc = gd.roundCfg(round);
+    const tplId = rc?.template;
+    const tpl = tplId ? gd.wave(tplId) : null;
+    if (!tpl) throw new Error(`缺少第 ${round} 回合波次模板`);
+
+    const scale = gd.enemyScale(round);
+    const baseSpawns = [];
+    const baseActions = [];
+    for (const wa of snapshot.waveActions || []) {
+      const s = tpl.spawns[wa.index];
+      if (!s) continue;
+      const tplCount = Math.max(1, Number.isInteger(s.count) ? s.count : 1);
+      const tplInterval = Math.max(0, Number(s.interval) || 0);
+      const win = tplCount * tplInterval;
+      const count = wa.count;
+      const step = count > 1 ? Math.max(win / count, MIN_ACTION_INTERVAL_RATIO * win) : 0;
+      const slot = s.slot || classOf(gd, wa.id);
+      baseSpawns.push({
+        time: Math.max(0, Number(s.time) || 0),
+        enemyKey: wa.id,
+        routeIndex: Number.isInteger(s.routeIndex) ? s.routeIndex : 0,
+        count,
+        interval: step,
+        mods: { ...roundMods(scale, false), slot },
+        actionIndex: wa.index,
+      });
+      baseActions.push({
+        index: wa.index,
+        key: wa.id,
+        tplKey: s.key ?? s.enemyKey,
+        slot: s.slot ?? null,
+        time: Math.max(0, Number(s.time) || 0),
+        count,
+        tplCount,
+        window: win,
+        routeIndex: Number.isInteger(s.routeIndex) ? s.routeIndex : 0,
+        valid: true,
+        server: !s.group,
+      });
+    }
+    if (!baseSpawns.length) throw new Error(`第 ${round} 回合无有效刷怪条目`);
+
+    const waveObj = {
+      templateId: tplId,
+      spawns: baseSpawns,
+      routes: tpl.routes || [],
+      extraRoutes: tpl.extraRoutes || [],
+      overrides: tpl.overrides || {},
+      timeLimit: gd.combatTimeLimit(round),
+      actions: baseActions,
+    };
+
+    const units = [];
+    const bench = [];
+    const ownerDefs = new Map();
+    const unitMetaByUid = new Map();
+    const usedTiles = new Set();
+    let skippedOps = 0;
+
+    for (const u of snapshot.board || []) {
+      const built = buildUnitLoadoutFields(u, raw, ds, snapshot.hasLoadouts);
+      if (!built) { skippedOps++; continue; }
+      const items = (u.items || []).filter((id) => own(raw.items, id)?.itemType === 'EQUIP');
+      const row = u.x + 7;
+      const col = u.y;
+      const tk = `${row},${col}`;
+      if (usedTiles.has(tk)) continue;
+      usedTiles.add(tk);
+      units.push({
+        uid: u.uid,
+        kind: 'chess',
+        chessId: u.chessId,
+        row,
+        col,
+        dir: DIR_NAMES[u.dir] || 'RIGHT',
+        items,
+        ...built.fields,
+      });
+      ownerDefs.set(u.uid, { chessId: u.chessId, def: built.def, fields: built.fields });
+      unitMetaByUid.set(u.uid, {
+        uid: u.uid,
+        chessId: u.chessId,
+        charId: built.def.charId || u.charId || '',
+        name: u.name || built.def.name || u.chessId,
+        elite: u.chessId.endsWith('_b'),
+      });
+    }
+
+    for (const u of snapshot.bench || []) {
+      const built = buildUnitLoadoutFields(u, raw, ds, snapshot.hasLoadouts);
+      if (!built) continue;
+      const items = (u.items || []).filter((id) => own(raw.items, id)?.itemType === 'EQUIP');
+      bench.push({
+        uid: u.uid,
+        kind: 'chess',
+        chessId: u.chessId,
+        idx: u.slot ?? bench.length,
+        dir: 'RIGHT',
+        items,
+        bonds: pieceBonds(raw, built.def.raw, items),
+        ...built.fields,
+      });
+    }
+
+    if (skippedOps > 0) assumptions.push(`跳过 ${skippedOps} 名未识别干员`);
+    if (!units.length) throw new Error('场上无有效干员');
+
+    // 手动部署召唤物（f === 3）
+    let tokenUid = 900000;
+    const tokenPlacedByOwner = new Map();
+    for (const su of snapshot.summons || []) {
+      const owner = ownerDefs.get(su.ownerUid);
+      if (!owner) continue;
+      const row = su.x + 7;
+      const col = su.y;
+      const tk = `${row},${col}`;
+      if (usedTiles.has(tk)) continue;
+      const ownerGd = owner.fields.diy ? diyGameData(gd, new Map([[owner.chessId, owner.def.raw]])) : gd;
+      const avail = owner.fields.standIn ? [] : ownerGd.placeableTokens(owner.chessId, owner.def.loadout);
+      if (!avail.length) continue;
+      const usedMap = tokenPlacedByOwner.get(su.ownerUid) || new Map();
+      const slot = avail.find((t) => (usedMap.get(t.tokenId) || 0) < (t.count || 1)) || avail[0];
+      usedMap.set(slot.tokenId, (usedMap.get(slot.tokenId) || 0) + 1);
+      tokenPlacedByOwner.set(su.ownerUid, usedMap);
+      usedTiles.add(tk);
+      units.push({
+        uid: ++tokenUid,
+        kind: 'token',
+        tokenId: slot.tokenId,
+        ownerUid: su.ownerUid,
+        row,
+        col,
+        dir: DIR_NAMES[su.dir] || 'RIGHT',
+      });
+    }
+
+    // 盟约表
+    const bonds = {};
+    for (const row of snapshot.bonds || []) {
+      const spBond = own(raw.bonds, row.id);
+      if (!spBond) continue;
+      let tier = 0;
+      if (row.active) {
+        const ths = spBond.thresholds || [];
+        if (spBond.thresholdTemplate === 'count_threshold_downward' || spBond.mode === 'below' || spBond.activeType === 'BELOW') {
+          tier = 1;
+        } else {
+          for (let k = ths.length - 1; k >= 0; k--) {
+            if (row.count >= ths[k]) { tier = k + 1; break; }
+          }
+          if (tier === 0) tier = 1;
+        }
+      }
+      bonds[row.id] = { count: row.count, active: row.active, tier, layers: row.layers };
+    }
+
+    const cmdFields = resolveCommandFields(raw, snapshot.bandId, snapshot.commandEffectId);
+
+    // c2s:376 本回合主动指令战中标记（如 大嘴莫布【全场聚焦】、坚雷【正直教官】）
+    const commandMarks = [];
+    if (snapshot.isSelf && snapshot.cmdUses?.length) {
+      const allSkills = Object.values(raw.bands || {}).flatMap((b) => b.skills || []);
+      let markSeq = 0;
+      for (const use of snapshot.cmdUses) {
+        const sk = allSkills.find((s) => s.effectId === use.id);
+        if (!sk?.buffs?.length) continue;
+        for (const b of sk.buffs) {
+          if (b?.key === 'skill_layer_limit_grow_round' && use.targetEntityId) {
+            const targetUnit = units.find((u) => u.kind === 'chess' && u.uid === use.targetEntityId);
+            if (targetUnit) {
+              targetUnit.commandLayerCapBonus = (targetUnit.commandLayerCapBonus || 0) + round;
+            }
+            continue;
+          }
+          if (b?.key !== 'skill_mark_char_inst_tag' || !b.bbStr?.tag || !use.targetEntityId) continue;
+          const tag = b.bbStr.tag;
+          const targetUnit = units.find((u) => u.kind === 'chess' && u.uid === use.targetEntityId);
+          const tagEff = own(raw.effects, tag);
+          let handledUpgrade = false;
+          for (const tb2 of tagEff?.buffs || []) {
+            if (tb2?.key === 'auto_chess_battle_chess_upgrade' && targetUnit) {
+              const goldId = gd.goldenIdOf(targetUnit.chessId);
+              if (goldId && goldId !== targetUnit.chessId) {
+                const orig = (snapshot.board || []).find((x) => x.uid === targetUnit.uid);
+                const builtGold = orig ? buildUnitLoadoutFields({ ...orig, chessId: goldId }, raw, ds, snapshot.hasLoadouts) : null;
+                if (builtGold) {
+                  targetUnit.chessId = goldId;
+                  delete targetUnit.skillIndex;
+                  delete targetUnit.moduleId;
+                  delete targetUnit.standIn;
+                  delete targetUnit.diy;
+                  Object.assign(targetUnit, builtGold.fields);
+                  const meta = unitMetaByUid.get(targetUnit.uid);
+                  if (meta) { meta.chessId = goldId; meta.elite = true; }
+                }
+              }
+              handledUpgrade = true;
+            }
+          }
+          if (!handledUpgrade && targetUnit) {
+            commandMarks.push({ id: `cmdmark-${++markSeq}`, uid: use.targetEntityId, tag, round });
+          }
+        }
+      }
+    }
+
+    // 机变 Buff 与地形装置覆盖
+    const handUnits = bench.length + (snapshot.looseItems || 0);
+    const deviceOverrides = {};
+    if (cmdFields.bandId && own(raw.bands, cmdFields.bandId)) {
+      for (const [alias, active] of Object.entries(mapAliases(raw.bands[cmdFields.bandId]))) {
+        if (stage.devices?.some((d) => d.alias === alias)) deviceOverrides[alias] = !!active;
+      }
+    }
+    const tacticCards = raw.choices?.cards?.tactic || [];
+    const playerEffects = [];
+    let choiceIdx = 0;
+    for (const picked of snapshot.pickedBuffChoices || []) {
+      const card = tacticCards.find((c) => c.effectId === picked.id);
+      if (!card?.team && picked.seat !== snapshot.seat) continue;
+      const effect = own(raw.effects, picked.id);
+      if (!effect || !hasBattlePart(effect)) continue;
+      for (const [alias, active] of Object.entries(mapAliases(effect))) {
+        if (stage.devices?.some((d) => d.alias === alias)) deviceOverrides[alias] = !!active;
+      }
+      playerEffects.push({
+        id: `choice:${picked.id}#${choiceIdx++}`,
+        key: `choice:${picked.id}`,
+        data: { effectId: picked.id },
+        params: { prepOk: benchGate(gateOf(effect), handUnits) },
+      });
+    }
+
+    if (round >= 5 && snapshot.isFutureWave && (snapshot.matchBands || []).includes('band_ducklord')) {
+      assumptions.push('队伍含鸭爵策略，预告回合第 5 回合起可能随机替换敌人');
+    }
+
+    const playerId = `seat-${snapshot.seat}`;
+    const cards = (snapshot.bounties || []).map(id => bountyOf(own(raw.effects, id))).filter(Boolean);
+    let activeBounties;
+    if (snapshot.hasExtraEnemiesSync && !snapshot.isFutureWave) {
+      // 直接使用服务器每回合针对该玩家下发的特殊/追加敌人表（已精准包含鸭爵替换怪与全部生效悬赏怪）
+      activeBounties = (snapshot.extraEnemies || [])
+        .filter((e) => gd.enemy(e.id))
+        .map((e, i) => {
+          const count = Math.max(1, e.count || 1);
+          const coin = Math.max(0, e.reward || 0);
+          const matches = cards.filter(c => c.enemyKey === e.id);
+          const effect = matches.find(c => c.count === count && c.coin === coin)
+            ?? matches.find(c => c.count === count) ?? matches.find(c => c.coin === coin) ?? matches[0];
+          return {
+            id: `extra-${e.effectInstId || 0}-${i}`,
+            card: { enemyKey: e.id, count, coin, name: effect?.name, payout: effect?.payout ?? 'kill' },
+          };
+        });
+    } else {
+      activeBounties = cards.map((card, i) => ({ id: `bounty-${i}`, card }));
+    }
+    const bountySpecs = activeBounties.map(({ id, card }) => {
+      const enemyId = card.enemyKey;
+      const duck = DUCK_ENEMY_IDS.has(enemyId);
+      if (duck) card.payout = 'kill';
+      return {
+        id, enemyId, count: card.count, coin: card.coin, payout: card.payout,
+        kind: duck ? 'duck' : card.payout === 'perfect' ? 'perfect' : 'bounty',
+        name: card.name || raw.enemies?.[enemyId]?.name || enemyId,
+      };
+    });
+
+    const spawns = activeBounties.length
+      ? withBounties(gd, round, waveObj, activeBounties, playerId)
+      : baseSpawns.map((s) => ({ ...s, mods: { ...s.mods } }));
+
+    const handPieces = bench.map((u) => ({
+      slot: u.idx,
+      id: u.chessId,
+      bonds: u.bonds,
+      uid: u.uid,
+      position: raw.chess[u.chessId]?.position ? String(raw.chess[u.chessId].position).toUpperCase() : null,
+    }));
+
+    const deckCarriers = [];
+    for (const c of snapshot.teammateDeckCarriers || []) {
+      const built = buildUnitLoadoutFields(c, raw, ds, snapshot.hasLoadouts);
+      if (!built) continue;
+      deckCarriers.push({ chessId: c.chessId, ...built.fields });
+    }
+
+    const playerInput = {
+      playerId,
+      seat: 0,
+      side: 'L',
+      colOffset: 0,
+      coords: 'board',
+      units,
+      bonds,
+      ...cmdFields,
+      ...(commandMarks.length ? { commandMarks } : {}),
+      ...(bench.length ? { bench } : {}),
+      playerEffects,
+      deviceOverrides,
+      contentInfo: {
+        round,
+        kind: 'normal',
+        shopLevel: snapshot.shopLevel || 1,
+        funds: snapshot.funds || 0,
+        handUnits,
+        handChess: bench.length,
+        ...(handPieces.length ? { handPieces } : {}),
+        ...(deckCarriers.length ? { deckCarriers } : {}),
+        roundStats: snapshot.roundStats || {},
+        matchBands: snapshot.matchBands || [],
+        teammates: (snapshot.teammateBands || []).map((t) => ({ playerId: `seat-${t.seat}`, bandId: t.bandId })),
+      },
+    };
+
+    const spec = buildBattleSpec({
+      battleId: `live:R${round}:s${snapshot.seat}`,
+      fieldId: `R${round}:s${snapshot.seat}`,
+      kind: 'normal',
+      seed: 1,
+      modeId,
+      round,
+      stageId: snapshot.mapId,
+      rect: GEO.NORMAL_RECT,
+      timeLimit: waveObj.timeLimit,
+      players: [playerInput],
+      spawns,
+      routes: waveObj.routes,
+      flags: { layerGainsEnabled: true, ...gd.dp },
+      enemyOverrides: waveObj.overrides,
+      waveId: tplId,
+      content: 'full',
+      version: spVersion,
+    });
+
+    const scheduledCount = spawns.reduce((acc, s) => acc + (s.count || 1), 0);
+    return {
+      spec,
+      playerId,
+      scheduledCount,
+      assumptions,
+      unitMetaByUid,
+      gd,
+      modeId,
+      modeFallback,
+      scale,
+      spawns,
+      waveObj,
+      activeBounties,
+      bountySpecs,
+    };
+  }
+
+  return {
+    getGameData,
+    resolveCommandFields,
+    buildUnitLoadoutFields,
+    buildSpecFromSnapshot,
+  };
+}

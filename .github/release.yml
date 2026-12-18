@@ -1,0 +1,29 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - dependabot
+  categories:
+    - title: 新功能与界面改进
+      labels:
+        - enhancement
+        - feature
+        - ui
+    - title: 问题修复
+      labels:
+        - bug
+        - fix
+    - title: 战斗推演与数据更新
+      labels:
+        - sim
+        - data
+        - assets
+    - title: 构建、打包与工程优化
+      labels:
+        - build
+        - ci
+        - perf
+    - title: 其他变更
+      labels:
+        - "*"

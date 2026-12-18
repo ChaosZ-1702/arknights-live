@@ -1,0 +1,66 @@
+{
+  "name": "arknights-live",
+  "version": "0.2.1",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "author": "arknights-live contributors",
+  "description": "《明日方舟》卫戍协议对局实时覆盖层、旁路记录回放与战前战斗推演助手",
+  "homepage": "https://github.com/c-x-b/arknights-live#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/c-x-b/arknights-live.git"
+  },
+  "bugs": {
+    "url": "https://github.com/c-x-b/arknights-live/issues"
+  },
+  "keywords": [
+    "arknights",
+    "stronghold-protocol",
+    "electron",
+    "overlay",
+    "pcap",
+    "simulation"
+  ],
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build:cap": "node scripts/build-capturer.js",
+    "build:win": "node scripts/build-winhelper.js",
+    "build:native": "npm run build:cap && npm run build:win",
+    "build:icon": "node scripts/build-icon.js",
+    "build:ui": "node scripts/run-node22.js scripts/build-ui.mjs",
+    "typecheck:ui": "tsc -p tsconfig.ui.json --noEmit",
+    "build": "tsc -p tsconfig.json && npm run build:ui",
+    "test": "node scripts/test-paths.js && node scripts/test-lifecycle.js && node scripts/test-record-cleanup.js && node scripts/test-window-discovery.js && node scripts/test-capturer.js && node scripts/test-overlay-infra.mjs",
+    "start": "npm run build && npm run build:native && node scripts/start.js",
+    "app": "node scripts/start.js",
+    "shot": "npm run build && node scripts/start.js --shot shots/preview.png --at 905 --steps 4",
+    "record": "npm run build && node dist/tools/pcap-to-record.js",
+    "sync-data": "node scripts/sync-gamedata.js",
+    "sync-sim": "node scripts/sync-sim-engine.mjs",
+    "optimize:assets": "node scripts/run-node22.js scripts/optimize-assets.js",
+    "sim:diagnose": "node scripts/run-diagnose.js",
+    "sim:inspect": "node scripts/run-node22.js scripts/inspect-round.mjs",
+    "sim:regression": "node scripts/run-node22.js scripts/sim-regression.mjs",
+    "sim:boss": "node scripts/run-node22.js scripts/validate-boss-sim.mjs",
+    "sim:ledger": "node scripts/run-node22.js scripts/sim-validation-ledger.mjs",
+    "pack:dir": "npm run build && npm run build:native && node scripts/pack.js --dir",
+    "pack:dir:dev": "npm run build && npm run build:native && node scripts/pack.js --dir --dev",
+    "pack:zip": "npm run build && npm run build:native && node scripts/pack.js --target zip",
+    "pack:zip:dev": "npm run build && npm run build:native && node scripts/pack.js --target zip --dev",
+    "pack:patch": "npm run build && npm run build:native && node scripts/pack.js --dir && node scripts/build-patch.js",
+    "pack:patch:code": "npm run build && npm run build:native && node scripts/pack.js --dir && node scripts/build-patch.js --code-only",
+    "pack": "npm run build && npm run build:native && node scripts/pack.js",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@preact/signals": "^2.12.0",
+    "@types/node": "^22.10.2",
+    "electron": "45.3.2",
+    "electron-builder": "^26.18.0",
+    "preact": "^11.3.0",
+    "sharp": "^0.35.5",
+    "typescript": "^5.7.2",
+    "vite": "^6.4.6"
+  }
+}

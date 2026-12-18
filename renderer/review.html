@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>流派攻略工作台 · 卫戍协议</title>
+  <link rel="stylesheet" href="review-cards.css" />
+  <link rel="stylesheet" href="review.css" />
+</head>
+<body>
+  <div id="studio">
+    <header class="st-header">
+      <div class="st-brand">
+        <span class="st-logo">终</span>
+        <div>
+          <div class="st-title">卫戍流派攻略工作台</div>
+          <div class="st-sub" id="st-match-meta">正在加载对局记录…</div>
+        </div>
+      </div>
+
+      <div class="st-rec-wrap">
+        <select id="rec-select" aria-label="选择对局记录"></select>
+      </div>
+
+      <div class="st-actions">
+        <span id="save-status" class="st-status"></span>
+        <button id="btn-copy-md" class="st-btn" title="复制配套小红书纯文本或 Markdown 文案">复制文案</button>
+        <button id="btn-export-dir" class="st-btn" title="选择自定义目录导出套图与文案">另存到…</button>
+        <button id="btn-export" class="st-btn primary" title="一键导出 1080×1440 高清 PNG 套图与文案">⬇ 导出套图</button>
+      </div>
+    </header>
+
+    <div id="export-banner" class="st-banner" hidden>
+      <span id="export-banner-msg"></span>
+      <div class="st-banner-acts">
+        <button id="btn-open-dir" class="st-btn mini primary">打开导出文件夹</button>
+        <button id="btn-close-banner" class="st-btn mini">关闭</button>
+      </div>
+    </div>
+
+    <div class="st-body">
+      <section class="st-left" id="st-left">
+        <div class="st-loading" id="st-loading">正在解析对局结构、升本阵容与历史数据…</div>
+
+        <div id="editor-root" hidden>
+          <!-- 0. 10页开关、主题色与快捷提示 -->
+          <section class="ed-card ed-overview">
+            <div class="ed-head" style="margin-bottom:7px">
+              <h2>10 页流派攻略编排</h2>
+              <span id="video-meta-badge" class="ed-video-badge">正在检测同期录像…</span>
+            </div>
+            <div id="page-toggles" class="ed-page-pills"></div>
+            <div class="ed-overview-foot">
+              <div class="ed-inline-acts">
+                <label class="ed-inline-lbl">强调色
+                  <select id="sel-theme" class="ed-select-sm"></select>
+                </label>
+                <label class="ed-chk"><input id="chk-routes" type="checkbox" checked /> 棋盘出怪路线</label>
+                <label class="ed-chk" title="填得少时自动合并干员+小盟约、道中三段，不留空框；写长评时自动拆页"><input id="chk-compact" type="checkbox" checked /> 精简自适应合页</label>
+              </div>
+              <span class="ed-hint">右图<b>所有子标题可直接点击编辑</b>（清空则隐藏）；正文 <b>**词**</b> 高亮；截图可 <b>Ctrl+V</b></span>
+            </div>
+          </section>
+
+          <!-- P1 封面 -->
+          <details class="ed-sec" open>
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge dark">P1</span>
+              <span class="ed-sec-name">封面海报</span>
+              <span class="ed-sec-desc">阵营图腾光环 · 巨字标题 · 发光盟约章与核心阵容</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="cover">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-form">
+                <div class="ed-row-title">
+                  <label class="ed-field">
+                    <span>主标题（用 | 分行，**词** 主题色高亮）</span>
+                    <input id="in-title" type="text" placeholder="如：苏苏洛 · 强制休整 | **502层 叙拉古**" />
+                  </label>
+                  <div class="ed-field">
+                    <span>封面中部焦点</span>
+                    <div class="ed-seg" id="cover-focus-seg" style="width:fit-content">
+                      <button type="button" data-cf="orbs" class="on" title="高清矢量发光盟约章 + 峰值层数（推荐）">发光盟约章</button>
+                      <button type="button" data-cf="strip" title="裁切实机顶部盟约层数栏截图">实机层数栏</button>
+                      <button type="button" data-cf="none" title="仅显示下方关键干员阵容">仅阵容</button>
+                    </div>
+                  </div>
+                </div>
+                <label class="ed-field">
+                  <span>副标题（可选，留空不显示）</span>
+                  <input id="in-subtitle" type="text" placeholder="可选：一句简洁副标…" />
+                </label>
+                <div class="ed-media-box">
+                  <div class="ed-media-head"><span>封面背景实机图</span></div>
+                  <div id="cover-visual-ctrl" class="ed-vis-row"></div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- P2 战绩与多局叠层高光 -->
+          <details class="ed-sec" open>
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge gold">P2</span>
+              <span class="ed-sec-name">战绩与多局叠层高光</span>
+              <span class="ed-sec-desc">顶部层数栏横条 · 官方战绩截图 · 多局同流派最终层数折线</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="proof">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-subblock">
+                <div class="ed-subhead">
+                  <label class="ed-h-lbl">① 子标题 <input type="text" class="ed-h-in" data-hinput="proofStrips" data-slide="proof" placeholder="清空可隐藏子标题" /></label>
+                  <span class="ed-hint">仅裁上方层数条，可选 1–3 条</span>
+                </div>
+                <div id="proof-shots-ctrl" class="ed-proof-shots"></div>
+              </div>
+
+              <div class="ed-subblock">
+                <div class="ed-subhead">
+                  <label class="ed-h-lbl">② 子标题 <input type="text" class="ed-h-in" data-hinput="proofRecord" data-slide="proof" placeholder="清空可隐藏子标题" /></label>
+                  <div class="ed-seg" id="proof-rec-src">
+                    <button type="button" data-src="image" class="on">官方截图</button>
+                    <button type="button" data-src="skland">森空岛明细</button>
+                    <button type="button" data-src="local">本地明细</button>
+                  </div>
+                </div>
+                <div class="ed-inline-acts">
+                  <button type="button" id="btn-paste-rec" class="st-btn mini primary">📋 粘贴官方战绩截图</button>
+                  <button type="button" id="btn-pick-rec" class="st-btn mini">选择图片…</button>
+                  <span id="proof-rec-file" class="ed-vis-fname"></span>
+                </div>
+                <div id="skland-box" class="ed-skland-box">
+                  <div class="ed-skland-head">
+                    <span id="skland-status-text">森空岛：未配置</span>
+                    <div class="ed-skland-btns">
+                      <button type="button" id="btn-skland-fetch" class="st-btn mini" hidden>↻ 同步官方战绩</button>
+                      <button type="button" id="btn-skland-toggle" class="st-btn mini">配置 cred</button>
+                    </div>
+                  </div>
+                  <div id="skland-form" class="ed-skland-form" hidden>
+                    <div class="ed-row2">
+                      <label class="ed-field">
+                        <span>森空岛 cred（仅存本地 userData）</span>
+                        <input id="in-skland-cred" type="password" placeholder="粘贴 SK_OAUTH_CRED_KEY…" />
+                      </label>
+                      <label class="ed-field">
+                        <span>明日方舟 UID（留空自动识别）</span>
+                        <input id="in-skland-uid" type="text" placeholder="可选" />
+                      </label>
+                    </div>
+                    <div class="ed-inline-acts">
+                      <button type="button" id="btn-skland-save" class="st-btn mini primary">保存并拉取战绩</button>
+                      <button type="button" id="btn-skland-clear" class="st-btn mini">清除凭证</button>
+                      <span id="skland-msg" class="ed-vis-err"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ed-subblock">
+                <div class="ed-subhead">
+                  <label class="ed-h-lbl">③ 子标题 <input type="text" class="ed-h-in" data-hinput="proofChart" data-slide="proof" placeholder="清空可隐藏子标题" /></label>
+                  <div class="ed-seg" id="proof-curve-src">
+                    <button type="button" data-src="chart" class="on">多局折线图</button>
+                    <button type="button" data-src="image">粘贴外部图</button>
+                  </div>
+                </div>
+                <div id="proof-chart-filters" class="ed-inline-acts">
+                  <div class="ed-seg" id="proof-chart-data-src">
+                    <button type="button" data-dsrc="auto" class="on">自动(森空岛优先)</button>
+                    <button type="button" data-dsrc="skland">森空岛</button>
+                    <button type="button" data-dsrc="local">本地实录</button>
+                  </div>
+                  <div class="ed-seg" id="proof-chart-filter">
+                    <button type="button" data-flt="bond" class="on">同主盟约</button>
+                    <button type="button" data-flt="strategy">同策略</button>
+                    <button type="button" data-flt="wins">全部通关</button>
+                    <button type="button" data-flt="all">全部场次</button>
+                  </div>
+                </div>
+                <div id="proof-match-chips" class="ed-match-chips"></div>
+                <div class="ed-inline-acts">
+                  <button type="button" id="btn-paste-curve" class="st-btn mini">📋 粘贴外部曲线图</button>
+                  <button type="button" id="btn-pick-curve" class="st-btn mini">选择图片…</button>
+                  <span id="proof-curve-file" class="ed-vis-fname"></span>
+                </div>
+              </div>
+
+              <label class="ed-field">
+                <span>补充说明（可选，留空不显示）</span>
+                <input id="in-proof-note" type="text" placeholder="可选：补一句说明，支持 **重点高亮**…" />
+              </label>
+            </div>
+          </details>
+
+          <!-- P3 总体思路与升本回合阵容概览 -->
+          <details class="ed-sec">
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge blue">P3</span>
+              <span class="ed-sec-name">总体思路 &amp; 升本阵容概览</span>
+              <span class="ed-sec-desc" id="strat-sum-desc">策略说明 · 玩家面板式升本回合阵容</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="strategy">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-inline-acts" style="justify-content:space-between">
+                <label class="ed-h-lbl">上部子标题 <input type="text" class="ed-h-in" data-hinput="strategyMain" data-slide="strategy" placeholder="清空可隐藏子标题" /></label>
+                <label class="ed-chk"><input id="chk-strat-desc" type="checkbox" checked /> 显示官方说明</label>
+              </div>
+              <div id="strat-info-bar" class="ed-strat-bar"></div>
+              <label class="ed-field">
+                <span>总体思路（由你填写，留空不占位，支持 **重点高亮**）</span>
+                <textarea id="in-strategy-note" rows="3" placeholder="可选：写几句选策略动机、核心发力点或运营思路…"></textarea>
+              </label>
+              <div class="ed-subblock">
+                <div class="ed-subhead">
+                  <label class="ed-h-lbl">下部子标题 <input type="text" class="ed-h-in" data-hinput="upgradeTimeline" data-slide="strategy" placeholder="清空可隐藏子标题" /></label>
+                  <div class="ed-head-acts">
+                    <button type="button" id="btn-add-upgrade" class="st-btn mini">+ 添加回合行</button>
+                    <button type="button" id="btn-reset-upgrade" class="st-btn mini">↻ 按升本节点重填</button>
+                  </div>
+                </div>
+                <div id="upgrade-steps-list" class="ed-upgrade-list"></div>
+              </div>
+            </div>
+          </details>
+
+          <!-- P4 关键干员与特质 -->
+          <details class="ed-sec">
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge gold">P4</span>
+              <span class="ed-sec-name">关键干员与特质</span>
+              <span class="ed-sec-desc" id="op-count-hint">自定义分组小标 · 装备调整 · 超长自动拆页</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="operators">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-inline-acts" style="justify-content:space-between;margin-bottom:6px">
+                <label class="ed-h-lbl">章节标题 <input type="text" class="ed-h-in" data-hinput="operatorsMain" data-slide="operators" placeholder="清空隐藏" /></label>
+                <div class="ed-inline-acts">
+                  <button type="button" id="btn-add-op-group" class="st-btn mini primary">+ 新增分组小标</button>
+                  <label class="ed-chk"><input id="chk-op-traits" type="checkbox" checked /> 显示官方特质</label>
+                </div>
+              </div>
+              <div id="op-groups-ctrl" class="ed-op-groups-ctrl"></div>
+              <div class="ed-inline-acts" style="margin:6px 0">
+                <button type="button" id="btn-ops-final" class="st-btn mini">终局前 6 名</button>
+                <button type="button" id="btn-ops-all-final" class="st-btn mini">全选终局在场</button>
+                <button type="button" id="btn-ops-clear" class="st-btn mini">清空</button>
+                <span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px">
+                  <select id="sel-extra-op" class="ed-select-sm" style="max-width:138px"></select>
+                  <button type="button" id="btn-add-extra-op" class="st-btn mini">+ 加局外干员</button>
+                </span>
+              </div>
+              <div id="op-list" class="ed-op-list"></div>
+            </div>
+          </details>
+
+          <!-- P5 小盟约搭配推荐 -->
+          <details class="ed-sec">
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge good">P5</span>
+              <span class="ed-sec-name">小盟约搭配推荐</span>
+              <span class="ed-sec-desc" id="subbond-count-hint">左文右图标 · 干员勾选</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="subBonds">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-inline-acts" style="margin-bottom:8px">
+                <label class="ed-h-lbl">章节标题 <input type="text" class="ed-h-in" data-hinput="subBondsMain" data-slide="subBonds" placeholder="清空隐藏" /></label>
+                <select id="sel-add-bond" class="ed-select-sm"></select>
+                <button type="button" id="btn-add-bond" class="st-btn mini primary">+ 添加</button>
+                <button type="button" id="btn-reset-bonds" class="st-btn mini">↻ 自动推荐</button>
+                <label class="ed-chk"><input id="chk-bond-desc" type="checkbox" checked /> 显示官方简介</label>
+              </div>
+              <div id="subbond-list" class="ed-subbond-list"></div>
+              <label class="ed-field" style="margin-top:8px">
+                <span>补充提示（可选，留空不显示）</span>
+                <input id="in-subbond-note" type="text" placeholder="可选：写一句拼盟约优先级…" />
+              </label>
+            </div>
+          </details>
+
+          <!-- P6–P8 道中前中后期实机 -->
+          <details class="ed-sec">
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge blue">P6–8</span>
+              <span class="ed-sec-name">道中前 / 中 / 后期实机</span>
+              <span class="ed-sec-desc" id="stages-sum-desc">保留顶部盟约层数栏 · 支持抽帧与棋盘切换</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="stage-early">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-h-grid">
+                <label class="ed-h-lbl">合页标题 <input type="text" class="ed-h-in" data-hinput="stagesCompact" data-slide="stage-early" placeholder="清空隐藏" /></label>
+                <label class="ed-h-lbl">单页阵容标 <input type="text" class="ed-h-in" data-hinput="stageSquad" data-slide="stage-early" placeholder="清空隐藏" /></label>
+                <label class="ed-h-lbl">单页敌情标 <input type="text" class="ed-h-in" data-hinput="stageEnemies" data-slide="stage-early" placeholder="清空隐藏" /></label>
+              </div>
+              <div id="stages-editor" class="ed-round-list"></div>
+              <div class="ed-extra-bar">
+                <span>增补其他道中回合：</span>
+                <select id="sel-extra-round" class="ed-select-sm"></select>
+                <button type="button" id="btn-add-extra-round" class="st-btn mini">+ 增补回合页</button>
+              </div>
+              <div id="extra-rounds-editor" class="ed-round-list"></div>
+            </div>
+          </details>
+
+          <!-- P9 Boss 层数与播报 -->
+          <details class="ed-sec">
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge boss">P9</span>
+              <span class="ed-sec-name">Boss 层数与播报</span>
+              <span class="ed-sec-desc" id="boss-sum-desc">R15 主图（含顶部层数）+ 右侧播报特写</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="boss">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-h-grid two">
+                <label class="ed-h-lbl">章节标题 <input type="text" class="ed-h-in" data-hinput="bossMain" data-slide="boss" placeholder="清空隐藏" /></label>
+                <label class="ed-h-lbl">输出副标 <input type="text" class="ed-h-in" data-hinput="bossRank" data-slide="boss" placeholder="清空隐藏" /></label>
+              </div>
+              <div class="ed-inline-acts" style="margin-bottom:6px">
+                <span class="ed-vis-label">聚焦 Boss 回合：</span>
+                <select id="sel-boss-round" class="ed-select-sm"></select>
+              </div>
+              <div class="ed-media-box">
+                <div class="ed-media-head"><span>① Boss 实机主图（保留顶部盟约层数栏）</span></div>
+                <div id="boss-visual-ctrl" class="ed-vis-row"></div>
+              </div>
+              <div class="ed-media-box">
+                <div class="ed-media-head"><span>② 右侧 Top3 实机播报特写（自动从实机帧右侧精准裁切）</span></div>
+                <div id="boss-broadcast-ctrl" class="ed-vis-row"></div>
+              </div>
+              <label class="ed-field" style="margin-top:4px">
+                <span>Boss 简评（可选，留空不显示）</span>
+                <textarea id="in-boss-note" rows="2" placeholder="可选：写一句 Boss 站位或输出要点…"></textarea>
+              </label>
+            </div>
+          </details>
+
+          <!-- P10 注意要点 -->
+          <details class="ed-sec">
+            <summary class="ed-sec-sum">
+              <span class="ed-pbadge warn">P10</span>
+              <span class="ed-sec-name">注意要点</span>
+              <span class="ed-sec-desc">极简编号条目 · 留白自由发挥</span>
+              <button type="button" class="st-btn mini js-jump" data-jump="tips">预览 ↗</button>
+            </summary>
+            <div class="ed-sec-body">
+              <div class="ed-inline-acts" style="margin-bottom:6px">
+                <label class="ed-h-lbl">章节标题 <input type="text" class="ed-h-in" data-hinput="tipsMain" data-slide="tips" placeholder="清空隐藏" /></label>
+                <button type="button" id="btn-add-tip" class="st-btn mini primary">+ 添加一条</button>
+                <button type="button" id="btn-reset-tips" class="st-btn mini">↻ 填入本局事实草稿</button>
+                <button type="button" id="btn-clear-tips" class="st-btn mini">清空</button>
+              </div>
+              <datalist id="tip-tag-presets">
+                <option value="避坑"></option>
+                <option value="运营"></option>
+                <option value="站位"></option>
+                <option value="装备"></option>
+              </datalist>
+              <div id="tips-list" class="ed-tips-editor"></div>
+              <label class="ed-field" style="margin-top:8px">
+                <span>底部落款/补注（可选，默认留空）</span>
+                <input id="in-closing-cta" type="text" placeholder="可选：留空则不显示任何多余底栏" />
+              </label>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <aside class="st-right">
+        <div class="pv-head">
+          <div class="ed-seg" id="pv-tabs">
+            <button data-tab="slides" class="on" id="tab-slides">套图预览</button>
+            <button data-tab="markdown" id="tab-md">发帖文案</button>
+          </div>
+          <span class="pv-spec" id="pv-spec">3:4 · 1080×1440</span>
+        </div>
+
+        <div id="pv-slides-pane" class="pv-pane">
+          <div class="pv-nav">
+            <button id="pv-prev" class="st-btn mini" title="上一页">‹</button>
+            <div id="pv-pills" class="pv-pills"></div>
+            <button id="pv-next" class="st-btn mini" title="下一页">›</button>
+          </div>
+          <div class="pv-stage" id="pv-stage">
+            <div class="pv-frame" id="pv-frame">
+              <div class="pv-scaler" id="pv-scaler"></div>
+            </div>
+          </div>
+          <div class="pv-foot">
+            <span id="pv-caption"></span>
+            <span id="pv-video-hint" class="dim"></span>
+          </div>
+        </div>
+
+        <div id="pv-md-pane" class="pv-pane" hidden>
+          <div class="pv-md-tools">
+            <div class="ed-seg" id="copy-mode-tabs">
+              <button data-mode="xhs" class="on">小红书纯文本</button>
+              <button data-mode="md-src">MD 源码</button>
+              <button data-mode="md-preview">MD 预览</button>
+            </div>
+            <button id="btn-md-reset" class="st-btn mini">↻ 重新生成</button>
+          </div>
+          <div id="copy-mode-hint" class="pv-copy-hint">小红书发笔记不支持 Markdown，已转为纯文本排版</div>
+          <textarea id="md-editor" class="pv-md-area" spellcheck="false"></textarea>
+          <div id="md-preview" class="pv-md-preview" hidden></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="terrain.js"></script>
+  <script src="routes.js"></script>
+  <script src="damage-model.js"></script>
+  <script src="review-render.js"></script>
+  <script src="review.js"></script>
+</body>
+</html>

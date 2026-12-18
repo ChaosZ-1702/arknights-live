@@ -1,0 +1,814 @@
+{
+ "310": {
+  "consume": false,
+  "desc": "每开启一次技能，获得5%的攻击力加成（最多叠加10次）",
+  "effectId": "eff_acarm040",
+  "effectName": "炎国短刀",
+  "name": "炎国短刀"
+ },
+ "311": {
+  "consume": false,
+  "desc": "攻击力+15%",
+  "effectId": "eff_acarm041",
+  "effectName": "维式重锤",
+  "name": "维式重锤"
+ },
+ "312": {
+  "consume": false,
+  "desc": "攻击力+30%；造成法术伤害时附带相当于10%伤害的灼燃损伤",
+  "effectId": "eff_acarm042",
+  "effectName": "灼燃维式重锤",
+  "name": "灼燃维式重锤"
+ },
+ "313": {
+  "consume": false,
+  "desc": "攻击力+25%；首次受到致命伤害时生命值不低于1，持续8秒",
+  "effectId": "eff_acarm043",
+  "effectName": "坚固维式重锤",
+  "name": "坚固维式重锤"
+ },
+ "314": {
+  "consume": false,
+  "desc": "攻击力+25%；攻击速度+30",
+  "effectId": "eff_acarm044",
+  "effectName": "加速维式重锤",
+  "name": "加速维式重锤"
+ },
+ "315": {
+  "consume": false,
+  "desc": "攻击力+20%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒",
+  "effectId": "eff_acarm045",
+  "effectName": "战栗维式重锤",
+  "name": "战栗维式重锤"
+ },
+ "316": {
+  "consume": false,
+  "desc": "攻击力+40%，攻击速度-10",
+  "effectId": "eff_acarm046",
+  "effectName": "阿戈尔重刃",
+  "name": "阿戈尔重刃"
+ },
+ "317": {
+  "consume": false,
+  "desc": "防御力+20%",
+  "effectId": "eff_acarm047",
+  "effectName": "坚守盾牌",
+  "name": "坚守盾牌"
+ },
+ "318": {
+  "consume": false,
+  "desc": "法术抗性+20，攻击使目标失去特殊能力5秒",
+  "effectId": "eff_acarm048",
+  "effectName": "奥术法阵",
+  "name": "奥术法阵"
+ },
+ "319": {
+  "consume": false,
+  "desc": "生命上限+25%；部署时若身前一格没有其他干员，生命上限额外+15%",
+  "effectId": "eff_acarm049",
+  "effectName": "歌利亚头盔",
+  "name": "歌利亚头盔"
+ },
+ "320": {
+  "consume": false,
+  "desc": "技力自然回复速度+0.15/秒",
+  "effectId": "eff_acarm050",
+  "effectName": "萨尔贡浓茶",
+  "name": "萨尔贡浓茶"
+ },
+ "321": {
+  "consume": false,
+  "desc": "部署时，获得3点技力；每有一个同盟约的其他干员，额外获得3点技力",
+  "effectId": "eff_acarm051",
+  "effectName": "迅捷作战粮",
+  "name": "迅捷作战粮"
+ },
+ "322": {
+  "consume": false,
+  "desc": "更容易受到攻击，生命上限+40%",
+  "effectId": "eff_acarm054",
+  "effectName": "蜂鸣器",
+  "name": "蜂鸣器"
+ },
+ "323": {
+  "consume": false,
+  "desc": "首次受到伤害后获得隐匿，持续15秒",
+  "effectId": "eff_acarm055",
+  "effectName": "伪装服",
+  "name": "伪装服"
+ },
+ "324": {
+  "consume": false,
+  "desc": "再部署时间-30%，生命上限-30%",
+  "effectId": "eff_acarm056",
+  "effectName": "不屈弹射器",
+  "name": "不屈弹射器"
+ },
+ "325": {
+  "consume": false,
+  "desc": "治疗时有10%概率使目标获得1层护盾（最多1层）",
+  "effectId": "eff_acarm061",
+  "effectName": "护盾无人机",
+  "name": "护盾无人机"
+ },
+ "326": {
+  "consume": false,
+  "desc": "造成伤害时有12%概率对目标施加1.5秒的寒冷",
+  "effectId": "eff_acarm062",
+  "effectName": "谢拉格不融冰",
+  "name": "谢拉格不融冰"
+ },
+ "327": {
+  "consume": false,
+  "desc": "攻击距离自身3格及以上的目标时，伤害提高30%",
+  "effectId": "eff_acarm063",
+  "effectName": "精准狙击镜",
+  "name": "精准狙击镜"
+ },
+ "328": {
+  "consume": false,
+  "desc": "每次部署后的10秒内，攻击时使目标晕眩2秒",
+  "effectId": "eff_acarm064",
+  "effectName": "突袭手雷",
+  "name": "突袭手雷"
+ },
+ "329": {
+  "consume": true,
+  "desc": "装备时销毁，并获得1资金",
+  "effectId": "eff_acarm066",
+  "effectName": "盟约之币",
+  "name": "盟约之币"
+ },
+ "330": {
+  "consume": false,
+  "desc": "攻击力+30%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害",
+  "effectId": "eff_acarm067",
+  "effectName": "双模机械臂",
+  "name": "双模机械臂"
+ },
+ "331": {
+  "consume": false,
+  "desc": "战斗阶段被击倒时立刻复活（一场战斗仅1次）",
+  "effectId": "eff_acarm068",
+  "effectName": "M3茧甲",
+  "name": "M3茧甲"
+ },
+ "332": {
+  "consume": true,
+  "desc": "装备时销毁，若已拥有至少2名该初始干员，则再获得1名该初始干员；否则随机获得1名同阶干员",
+  "effectId": "eff_acarm069",
+  "effectName": "拟态物质",
+  "name": "拟态物质"
+ },
+ "333": {
+  "consume": true,
+  "desc": "装备时销毁，最大可部署人数变为9",
+  "effectId": "eff_acarm070",
+  "effectName": "人事部文档",
+  "name": "人事部文档"
+ },
+ "334": {
+  "consume": false,
+  "desc": "装备后下个回合开始时销毁，并使该干员晋升为精锐干员",
+  "effectId": "eff_acarm071",
+  "effectName": "博士投影",
+  "name": "博士投影"
+ },
+ "335": {
+  "consume": false,
+  "desc": "携带者获得额外盟约（由另一件携带装备而定）\n具体对应关系可在模拟中查看本装备天赋栏",
+  "effectId": "eff_acarm073",
+  "effectName": "变形同构体",
+  "name": "变形同构体"
+ },
+ "336": {
+  "consume": true,
+  "desc": "装备时销毁，在调度中心出现至多3名拥有该干员第一盟约的干员，免费获取其中1名（不高于当前调度中心等级）",
+  "effectId": "eff_acarm075",
+  "effectName": "寻呼模块",
+  "name": "寻呼模块"
+ },
+ "337": {
+  "consume": false,
+  "desc": "装备时目标干员和本装备销毁，在调度中心出现2名与目标干员同等阶的干员，免费获取其中1名\n若在同盟模拟中且存在其他队友，下个休整期向相应盟约人数最多的队友发送1个原干员\n相应盟约人数相同则随机发送\n无法装备给自编干员",
+  "effectId": "eff_acarm109",
+  "effectName": "信标",
+  "name": "信标"
+ },
+ "338": {
+  "consume": true,
+  "desc": "装备时销毁，之后每回合开始时额外获得1资金",
+  "effectId": "eff_acarm113",
+  "effectName": "精打细算玩偶",
+  "name": "精打细算玩偶"
+ },
+ "339": {
+  "consume": true,
+  "desc": "装备时销毁，下回合额外获得2资金",
+  "effectId": "eff_acarm116",
+  "effectName": "见钱眼开玩偶",
+  "name": "见钱眼开玩偶"
+ },
+ "340": {
+  "consume": true,
+  "desc": "装备时销毁，随机获得1名拥有该干员第一盟约的干员",
+  "effectId": "eff_acarm114",
+  "effectName": "简易通讯机",
+  "name": "简易通讯机"
+ },
+ "341": {
+  "consume": true,
+  "desc": "装备时销毁，随机获取当前调度中心内的1名干员（调度中心中对应干员消失）",
+  "effectId": "eff_acarm115",
+  "effectName": "紧急调度券",
+  "name": "紧急调度券"
+ },
+ "342": {
+  "consume": false,
+  "desc": "攻击力+50%，若与“天马之盔”同时持有则组合为“天马之耀”",
+  "effectId": "eff_acarm117",
+  "effectName": "天马之枪",
+  "name": "天马之枪"
+ },
+ "343": {
+  "consume": false,
+  "desc": "生命上限+60%，若与“天马之枪”同时持有则组合为“天马之耀”",
+  "effectId": "eff_acarm118",
+  "effectName": "天马之盔",
+  "name": "天马之盔"
+ },
+ "344": {
+  "consume": false,
+  "desc": "部署后15秒内造成的伤害提升至135%，随后逐渐衰减",
+  "effectId": "eff_acarm119",
+  "effectName": "卡西米尔竞技旗",
+  "name": "卡西米尔竞技旗"
+ },
+ "345": {
+  "consume": false,
+  "desc": "攻击速度+15，携带者部署方向左右两侧的我方干员攻击速度+10",
+  "effectId": "eff_acarm121",
+  "effectName": "叙拉古正装",
+  "name": "叙拉古正装"
+ },
+ "346": {
+  "consume": true,
+  "desc": "装备时销毁，并随机获得1~6资金",
+  "effectId": "eff_acarm157",
+  "effectName": "驮兽储蓄罐",
+  "name": "驮兽储蓄罐"
+ },
+ "347": {
+  "consume": true,
+  "desc": "装备时销毁，并使携带者所属盟约层数+3（无需激活盟约）",
+  "effectId": "eff_acarm124",
+  "effectName": "随身身份牌",
+  "name": "随身身份牌"
+ },
+ "348": {
+  "consume": false,
+  "desc": "携带者每秒流失60点生命值，攻击力+40%",
+  "effectId": "eff_acarm125",
+  "effectName": "源石溶剂",
+  "name": "源石溶剂"
+ },
+ "349": {
+  "consume": false,
+  "desc": "每开启一次技能，获得8%的攻击力加成（最多叠加10次）",
+  "effectId": "eff_acgarm040",
+  "effectName": "炎国短刀",
+  "name": "炎国短刀"
+ },
+ "350": {
+  "consume": false,
+  "desc": "攻击力+25%",
+  "effectId": "eff_acgarm041",
+  "effectName": "维式重锤",
+  "name": "维式重锤"
+ },
+ "351": {
+  "consume": false,
+  "desc": "攻击力+50%；造成法术伤害时附带相当于10%伤害的灼燃损伤",
+  "effectId": "eff_acgarm042",
+  "effectName": "灼燃维式重锤",
+  "name": "灼燃维式重锤"
+ },
+ "352": {
+  "consume": false,
+  "desc": "攻击力+45%；首次受到致命伤害时生命值不低于1，持续8秒",
+  "effectId": "eff_acgarm043",
+  "effectName": "坚固维式重锤",
+  "name": "坚固维式重锤"
+ },
+ "353": {
+  "consume": false,
+  "desc": "攻击力+45%；攻击速度+30",
+  "effectId": "eff_acgarm044",
+  "effectName": "加速维式重锤",
+  "name": "加速维式重锤"
+ },
+ "354": {
+  "consume": false,
+  "desc": "攻击力+35%；若携带者是地面干员则攻击时有10%概率使目标战栗2秒",
+  "effectId": "eff_acgarm045",
+  "effectName": "战栗维式重锤",
+  "name": "战栗维式重锤"
+ },
+ "355": {
+  "consume": false,
+  "desc": "攻击力+60%，攻击速度-10",
+  "effectId": "eff_acgarm046",
+  "effectName": "阿戈尔重刃",
+  "name": "阿戈尔重刃"
+ },
+ "356": {
+  "consume": false,
+  "desc": "防御力+35%",
+  "effectId": "eff_acgarm047",
+  "effectName": "坚守盾牌",
+  "name": "坚守盾牌"
+ },
+ "357": {
+  "consume": false,
+  "desc": "法术抗性+30，攻击使目标失去特殊能力5秒",
+  "effectId": "eff_acgarm048",
+  "effectName": "奥术法阵",
+  "name": "奥术法阵"
+ },
+ "358": {
+  "consume": false,
+  "desc": "生命上限+45%；部署时若身前一格没有其他干员，生命上限额外+25%",
+  "effectId": "eff_acgarm049",
+  "effectName": "歌利亚头盔",
+  "name": "歌利亚头盔"
+ },
+ "359": {
+  "consume": false,
+  "desc": "技力自然回复速度+0.25/秒",
+  "effectId": "eff_acgarm050",
+  "effectName": "萨尔贡浓茶",
+  "name": "萨尔贡浓茶"
+ },
+ "360": {
+  "consume": false,
+  "desc": "部署时，获得6点技力；每有一个同盟约的其他干员，额外获得6点技力",
+  "effectId": "eff_acgarm051",
+  "effectName": "迅捷作战粮",
+  "name": "迅捷作战粮"
+ },
+ "361": {
+  "consume": false,
+  "desc": "更容易受到攻击，生命上限+60%",
+  "effectId": "eff_acgarm054",
+  "effectName": "蜂鸣器",
+  "name": "蜂鸣器"
+ },
+ "362": {
+  "consume": false,
+  "desc": "首次受到伤害后获得隐匿，持续25秒",
+  "effectId": "eff_acgarm055",
+  "effectName": "伪装服",
+  "name": "伪装服"
+ },
+ "363": {
+  "consume": false,
+  "desc": "再部署时间-50%，生命上限-30%",
+  "effectId": "eff_acgarm056",
+  "effectName": "不屈弹射器",
+  "name": "不屈弹射器"
+ },
+ "364": {
+  "consume": false,
+  "desc": "治疗时有15%概率使目标获得1层护盾（最多1层）",
+  "effectId": "eff_acgarm061",
+  "effectName": "护盾无人机",
+  "name": "护盾无人机"
+ },
+ "365": {
+  "consume": false,
+  "desc": "造成伤害时有20%概率对目标施加1.5秒的寒冷",
+  "effectId": "eff_acgarm062",
+  "effectName": "谢拉格不融冰",
+  "name": "谢拉格不融冰"
+ },
+ "366": {
+  "consume": false,
+  "desc": "攻击距离自身3格及以上的目标时，伤害提高50%",
+  "effectId": "eff_acgarm063",
+  "effectName": "精准狙击镜",
+  "name": "精准狙击镜"
+ },
+ "367": {
+  "consume": false,
+  "desc": "每次部署后的15秒内，攻击时使目标晕眩2秒",
+  "effectId": "eff_acgarm064",
+  "effectName": "突袭手雷",
+  "name": "突袭手雷"
+ },
+ "368": {
+  "consume": true,
+  "desc": "装备时销毁，并获得2资金",
+  "effectId": "eff_acgarm066",
+  "effectName": "盟约之币",
+  "name": "盟约之币"
+ },
+ "369": {
+  "consume": false,
+  "desc": "攻击力+50%，自身造成物理和法术伤害时，伤害类型转化为弱点伤害",
+  "effectId": "eff_acgarm067",
+  "effectName": "双模机械臂",
+  "name": "双模机械臂"
+ },
+ "370": {
+  "consume": false,
+  "desc": "战斗阶段被击倒时立刻复活（一场战斗仅2次）",
+  "effectId": "eff_acgarm068",
+  "effectName": "M3茧甲",
+  "name": "M3茧甲"
+ },
+ "371": {
+  "consume": true,
+  "desc": "装备时销毁，立即使该干员晋升为精锐干员",
+  "effectId": "eff_acgarm071",
+  "effectName": "博士投影",
+  "name": "博士投影"
+ },
+ "372": {
+  "consume": true,
+  "desc": "装备时销毁，之后每回合开始时额外获得2资金",
+  "effectId": "eff_acgarm113",
+  "effectName": "精打细算玩偶",
+  "name": "精打细算玩偶"
+ },
+ "373": {
+  "consume": true,
+  "desc": "装备时销毁，下回合额外获得4资金",
+  "effectId": "eff_acgarm116",
+  "effectName": "见钱眼开玩偶",
+  "name": "见钱眼开玩偶"
+ },
+ "374": {
+  "consume": true,
+  "desc": "装备时销毁，随机获得2名拥有该干员第一盟约的干员",
+  "effectId": "eff_acgarm114",
+  "effectName": "简易通讯机",
+  "name": "简易通讯机"
+ },
+ "375": {
+  "consume": true,
+  "desc": "装备时销毁，随机获取当前调度中心内的2名干员（调度中心中对应干员消失）",
+  "effectId": "eff_acgarm115",
+  "effectName": "紧急调度券",
+  "name": "紧急调度券"
+ },
+ "376": {
+  "consume": false,
+  "desc": "部署后15秒内造成的伤害提升至160%，随后逐渐衰减",
+  "effectId": "eff_acgarm119",
+  "effectName": "卡西米尔竞技旗",
+  "name": "卡西米尔竞技旗"
+ },
+ "377": {
+  "consume": false,
+  "desc": "攻击速度+25，携带者部署方向左右两侧的我方干员攻击速度+15",
+  "effectId": "eff_acgarm121",
+  "effectName": "叙拉古正装",
+  "name": "叙拉古正装"
+ },
+ "378": {
+  "consume": true,
+  "desc": "装备时销毁，并随机获得2~12资金",
+  "effectId": "eff_acgarm157",
+  "effectName": "驮兽储蓄罐",
+  "name": "驮兽储蓄罐"
+ },
+ "379": {
+  "consume": true,
+  "desc": "装备时销毁，并使携带者所属盟约层数+6（无需激活盟约）",
+  "effectId": "eff_acgarm124",
+  "effectName": "随身身份牌",
+  "name": "随身身份牌"
+ },
+ "380": {
+  "consume": false,
+  "desc": "携带者每秒流失60点生命值，攻击力+60%",
+  "effectId": "eff_acgarm125",
+  "effectName": "源石溶剂",
+  "name": "源石溶剂"
+ },
+ "381": {
+  "consume": false,
+  "desc": "携带者无法被治疗，每秒回复75点生命值",
+  "effectId": "eff_acarm126",
+  "effectName": "虹彩活血饮料",
+  "name": "虹彩活血饮料"
+ },
+ "382": {
+  "consume": false,
+  "desc": "生命上限+15%，使携带者更不容易受到攻击且阻挡数-1",
+  "effectId": "eff_acarm127",
+  "effectName": "雪祀之衣",
+  "name": "雪祀之衣"
+ },
+ "383": {
+  "consume": false,
+  "desc": "休整期结束时，使携带者所属的已激活盟约层数+1",
+  "effectId": "eff_acarm128",
+  "effectName": "卫戍推荐信",
+  "name": "卫戍推荐信"
+ },
+ "384": {
+  "consume": false,
+  "desc": "攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其35%最大生命值",
+  "effectId": "eff_acarm136",
+  "effectName": "聚合急救箱",
+  "name": "聚合急救箱"
+ },
+ "385": {
+  "consume": false,
+  "desc": "部署后每秒攻击速度+2（最多叠加20次），受到伤害时失去该效果",
+  "effectId": "eff_acarm132",
+  "effectName": "灵巧涡轮手套",
+  "name": "灵巧涡轮手套"
+ },
+ "386": {
+  "consume": false,
+  "desc": "阻挡数+1，攻击力+20%，每次再部署时上述加成效果叠加（最多叠加2次）",
+  "effectId": "eff_acarm138",
+  "effectName": "乌萨斯呼吸器",
+  "name": "乌萨斯呼吸器"
+ },
+ "387": {
+  "consume": false,
+  "desc": "携带者每次造成伤害时，自身所属已激活盟约临时层数+1（每场战斗最多叠加12层）",
+  "effectId": "eff_acarm131",
+  "effectName": "多功能补剂",
+  "name": "多功能补剂"
+ },
+ "388": {
+  "consume": false,
+  "desc": "携带者每次造成伤害时，额外造成1次相当于自身攻击力25%的法术伤害",
+  "effectId": "eff_acarm133",
+  "effectName": "伊比利亚骨刺刀",
+  "name": "伊比利亚骨刺刀"
+ },
+ "389": {
+  "consume": true,
+  "desc": "装备时销毁，获得{showtag_value_1}资金（持有时每回合+1）",
+  "effectId": "eff_acarm129",
+  "effectName": "定期存折",
+  "name": "定期存折"
+ },
+ "390": {
+  "consume": false,
+  "desc": "携带者攻击范围内每次有单位被击倒时回复2技力",
+  "effectId": "eff_acarm134",
+  "effectName": "莱塔尼亚小鼓",
+  "name": "莱塔尼亚小鼓"
+ },
+ "391": {
+  "consume": false,
+  "desc": "携带者技能开启所需技力-20%，但技能期间攻击速度-25%",
+  "effectId": "eff_acarm137",
+  "effectName": "可靠怀表",
+  "name": "可靠怀表"
+ },
+ "392": {
+  "consume": true,
+  "desc": "装备时销毁，在调度中心出现3件装备，免费获取其中1件（不高于当前调度中心等级）",
+  "effectId": "eff_acarm130",
+  "effectName": "一次性促销券",
+  "name": "一次性促销券"
+ },
+ "393": {
+  "consume": true,
+  "desc": "装备时销毁，从3个指令中选择1个替换当前指令",
+  "effectId": "eff_acarm139",
+  "effectName": "投机骰子",
+  "name": "投机骰子"
+ },
+ "394": {
+  "consume": false,
+  "desc": "攻击力+30%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性",
+  "effectId": "eff_acarm140",
+  "effectName": "电流维式重锤",
+  "name": "电流维式重锤"
+ },
+ "395": {
+  "consume": false,
+  "desc": "每有一种激活的盟约，使携带者攻击力+6%、生命上限+6%（最多叠加8次）",
+  "effectId": "eff_acarm141",
+  "effectName": "佣兵名牌",
+  "name": "佣兵名牌"
+ },
+ "396": {
+  "consume": true,
+  "desc": "装备时销毁，立刻特殊刷新1次调度中心，优先出现拥有该干员第一盟约的干员（不高于当前调度中心等级）",
+  "effectId": "eff_acarm142",
+  "effectName": "人事部记录",
+  "name": "人事部记录"
+ },
+ "397": {
+  "consume": false,
+  "desc": "携带者对处于元素爆发状态的敌人造成的伤害额外增加30%",
+  "effectId": "eff_acarm158",
+  "effectName": "瓶装烈性反应",
+  "name": "瓶装烈性反应"
+ },
+ "398": {
+  "consume": false,
+  "desc": "携带者对受到晕眩、冻结、恐惧等异常效果影响的敌人造成的伤害提升30%，若与“驱逐者瓦斯”同时持有则组合为“驱逐者防暴装备”",
+  "effectId": "eff_acarm144",
+  "effectName": "驱逐者警棍",
+  "name": "驱逐者警棍"
+ },
+ "399": {
+  "consume": false,
+  "desc": "携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，若与“驱逐者警棍”同时持有则组合为“驱逐者防暴装备”",
+  "effectId": "eff_acarm143",
+  "effectName": "驱逐者瓦斯",
+  "name": "驱逐者瓦斯"
+ },
+ "400": {
+  "consume": false,
+  "desc": "携带者攻击范围内的敌人受到的晕眩、冻结、恐惧等异常状态影响时间提高100%，且对受这类异常状态影响的敌人造成伤害提升30%；携带者处于技能期间时，每次施加这类异常状态时有50%概率将其传递给附近另一名敌人",
+  "effectId": "eff_acarm145",
+  "effectName": "驱逐者防暴装备",
+  "name": "驱逐者防暴装备"
+ },
+ "401": {
+  "consume": false,
+  "desc": "免疫晕眩、冻结等特殊状态，若与“不退者力场”同时持有则组合为“不退者卫护系统”",
+  "effectId": "eff_acarm146",
+  "effectName": "不退者之盾",
+  "name": "不退者之盾"
+ },
+ "402": {
+  "consume": false,
+  "desc": "阻挡数+2，每阻挡一个单位自身生命上限和防御力提升20%，若与“不退者之盾”同时持有则组合为“不退者卫护系统”",
+  "effectId": "eff_acarm147",
+  "effectName": "不退者力场",
+  "name": "不退者力场"
+ },
+ "403": {
+  "consume": false,
+  "desc": "免疫晕眩、冻结等特殊状态，阻挡数+2，每阻挡一个单位自身生命上限和防御力提升20%；携带者开启技能时对自身周围范围内敌人产生一次诱导，持续3秒",
+  "effectId": "eff_acarm148",
+  "effectName": "不退者卫护系统",
+  "name": "不退者卫护系统"
+ },
+ "404": {
+  "consume": false,
+  "desc": "每次攻击或治疗时攻击速度+2（最高60层）；若与“动能单手弩”同时持有则组合为“动能轰击弩”",
+  "effectId": "eff_acarm149",
+  "effectName": "动能加速器",
+  "name": "动能加速器"
+ },
+ "405": {
+  "consume": false,
+  "desc": "造成伤害时有30%概率使该次攻击力提升至130%；若与“动能加速器”同时持有则组合为“动能轰击弩”",
+  "effectId": "eff_acarm150",
+  "effectName": "动能单手弩",
+  "name": "动能单手弩"
+ },
+ "406": {
+  "consume": false,
+  "desc": "造成伤害时有30%概率使攻击力提升至130%；每次攻击后攻击速度+2（最高60层），攻击速度叠加达到上限后每次攻击时有30%概率对攻击范围内随机敌人造成自身攻击力100%的范围物理伤害",
+  "effectId": "eff_acarm151",
+  "effectName": "动能轰击弩",
+  "name": "动能轰击弩"
+ },
+ "407": {
+  "consume": false,
+  "desc": "每次造成伤害时回复相当于造成伤害5%的生命值；若与“汲取者之心”同时持有则组合为“汲取者之镰”",
+  "effectId": "eff_acarm152",
+  "effectName": "汲取者之喙",
+  "name": "汲取者之喙"
+ },
+ "408": {
+  "consume": false,
+  "desc": "攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0）；若与“汲取者之喙”同时持有则组合为“汲取者之镰”",
+  "effectId": "eff_acarm153",
+  "effectName": "汲取者之心",
+  "name": "汲取者之心"
+ },
+ "409": {
+  "consume": false,
+  "desc": "攻击力+30%，攻击速度+30，每秒流失1%最大生命值（不会降至0），每次造成伤害时回复相当于造成伤害5%的生命值；携带者处于技能期间时上述效果翻倍且自身无法被治疗",
+  "effectId": "eff_acarm154",
+  "effectName": "汲取者之镰",
+  "name": "汲取者之镰"
+ },
+ "410": {
+  "consume": false,
+  "desc": "携带者获得当前场上所有维式重锤特殊效果，且每有一种带有特殊效果的维式重锤自身攻击力额外+20%",
+  "effectId": "eff_acarm155",
+  "effectName": "终极维式重锤",
+  "name": "终极维式重锤"
+ },
+ "411": {
+  "consume": false,
+  "desc": "生命上限+60%，每秒恢复8%最大生命值；攻击力+50%，造成伤害时额外造成攻击力30%真实伤害",
+  "effectId": "eff_acarm156",
+  "effectName": "天马之耀",
+  "name": "天马之耀"
+ },
+ "412": {
+  "consume": false,
+  "desc": "携带者无法被治疗，每秒回复150点生命值",
+  "effectId": "eff_acgarm126",
+  "effectName": "虹彩活血饮料",
+  "name": "虹彩活血饮料"
+ },
+ "413": {
+  "consume": false,
+  "desc": "生命上限+25%，使携带者更不容易受到攻击且阻挡数-1",
+  "effectId": "eff_acgarm127",
+  "effectName": "雪祀之衣",
+  "name": "雪祀之衣"
+ },
+ "414": {
+  "consume": false,
+  "desc": "休整期结束时，使携带者所属的已激活盟约层数+2",
+  "effectId": "eff_acgarm128",
+  "effectName": "卫戍推荐信",
+  "name": "卫戍推荐信"
+ },
+ "415": {
+  "consume": false,
+  "desc": "攻击范围内每个友方干员首次生命值低于50%时，立刻治疗其50%最大生命值",
+  "effectId": "eff_acgarm136",
+  "effectName": "聚合急救箱",
+  "name": "聚合急救箱"
+ },
+ "416": {
+  "consume": false,
+  "desc": "部署后每秒攻击速度+3（最多叠加20次），受到伤害时失去该效果",
+  "effectId": "eff_acgarm132",
+  "effectName": "灵巧涡轮手套",
+  "name": "灵巧涡轮手套"
+ },
+ "417": {
+  "consume": false,
+  "desc": "阻挡数+1，攻击力+30%，每次再部署时上述加成效果叠加（最多叠加3次）",
+  "effectId": "eff_acgarm138",
+  "effectName": "乌萨斯呼吸器",
+  "name": "乌萨斯呼吸器"
+ },
+ "418": {
+  "consume": false,
+  "desc": "携带者每次造成伤害时，自身所属已激活盟约临时层数+2（每场战斗最多叠加24层）",
+  "effectId": "eff_acgarm131",
+  "effectName": "多功能补剂",
+  "name": "多功能补剂"
+ },
+ "419": {
+  "consume": false,
+  "desc": "携带者每次造成伤害时，额外造成2次相当于自身攻击力25%的法术伤害",
+  "effectId": "eff_acgarm133",
+  "effectName": "伊比利亚骨刺刀",
+  "name": "伊比利亚骨刺刀"
+ },
+ "420": {
+  "consume": false,
+  "desc": "携带者攻击范围内每次有单位被击倒时回复4技力",
+  "effectId": "eff_acgarm134",
+  "effectName": "莱塔尼亚小鼓",
+  "name": "莱塔尼亚小鼓"
+ },
+ "421": {
+  "consume": false,
+  "desc": "携带者技能开启所需技力-40%，但技能期间攻击速度-25%",
+  "effectId": "eff_acgarm137",
+  "effectName": "可靠怀表",
+  "name": "可靠怀表"
+ },
+ "422": {
+  "consume": true,
+  "desc": "装备时销毁，在调度中心出现6件装备，免费获取其中2件（不高于当前调度中心等级）",
+  "effectId": "eff_acgarm130",
+  "effectName": "一次性促销券",
+  "name": "一次性促销券"
+ },
+ "423": {
+  "consume": false,
+  "desc": "攻击力+50%；造成伤害时有5%概率使目标获得1层麻痹，且对麻痹的敌人造成伤害时无视其30%防御和法术抗性",
+  "effectId": "eff_acgarm140",
+  "effectName": "电流维式重锤",
+  "name": "电流维式重锤"
+ },
+ "424": {
+  "consume": false,
+  "desc": "每有一种激活的盟约，使携带者攻击力+12%、生命上限+12%（最多叠加8次）",
+  "effectId": "eff_acgarm141",
+  "effectName": "佣兵名牌",
+  "name": "佣兵名牌"
+ },
+ "425": {
+  "consume": false,
+  "desc": "携带者对处于元素爆发状态的敌人造成的伤害额外增加50%",
+  "effectId": "eff_acgarm158",
+  "effectName": "瓶装烈性反应",
+  "name": "瓶装烈性反应"
+ }
+}

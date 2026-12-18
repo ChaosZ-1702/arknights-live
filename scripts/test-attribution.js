@@ -1,0 +1,323 @@
+/**
+ * 盟约层数归因全量回归测试：
+ *  1. 校验全部 12 份历史录包均严格满足守恒不变量：baseline + sum(sources.stacks) === total；
+ *  2. 校验全部 12 份录包的非 Boss 战叠层残差为 0（7,922 / 7,922 精确协议或规则+diff 守恒）；
+ *  3. 核对典型对局的多通道来源拆解（339 局内、354 获得、306 复奏刷新/身份牌、302 休整开始/结束、强制休整、盟誓、Boss 战）；
+ *  4. 核对 MatchReview.covenantAttribution 透传与一致性。
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { loadChessData } = require('../dist/engine/chess');
+const { CovenantAttributor } = require('../dist/engine/attribution');
+const { LiveEngine, detectSeat } = require('../dist/engine/engine');
+const { listRecords, readRecord } = require('../dist/engine/record');
+const { buildMatchReview } = require('../dist/engine/review');
+const { resolveChessData } = require('../dist/engine/version');
+
+const root = path.resolve(__dirname, '..');
+const latest = loadChessData(root);
+const records = listRecords(path.join(root, 'records'));
+
+assert(records.length >= 12, '应包含至少 12 份历史录包');
+
+let totalTracked = 0;
+let totalVerified = 0;
+let totalBoss = 0;
+let totalResidual = 0;
+
+const byName = new Map();
+const battlePeakLive = new Map(); // `${meta.name}#R${round}` -> LiveBattleUnitStack[]
+const { parseBattle339 } = require('../dist/engine/attribution');
+let liveChecks = 0, settledChecks = 0, nonStackFiltered = 0;
+
+for (const meta of records) {
+  const rec = readRecord(meta.file);
+  const data = resolveChessData(latest, rec);
+  const stackableByIdent = new Map();
+  for (const b of data.bonds.values()) stackableByIdent.set(b.identifier, b.stack);
+  const seat = detectSeat(rec.frames);
+  const eng = new LiveEngine(data, seat ?? 4, seat !== null);
+  const sumLive = (list, temp) => (list || []).reduce((s, u) => s + (temp ? u.tempStacks : u.stacks), 0);
+  for (const f of rec.frames) {
+    const before = eng.current.covenantAttribution?.liveBattleUnits;
+    eng.push(f);
+    const after = eng.current.covenantAttribution?.liveBattleUnits;
+    if (eng.current.phase === 'battle' && after?.length) {
+      battlePeakLive.set(`${meta.name}#R${eng.current.round}`, after);
+    }
+    if (before?.length && ['waiting', 'prep', 'assist', 'result'].includes(eng.current.phase)) {
+      assert.equal(after, undefined);
+      settledChecks++;
+    }
+    if (f.dir !== 'c2s' || f.msg !== 339 || !after) continue;
+    const pkt = parseBattle339(f.data);
+    if (!pkt) continue;
+    const isOwn = eng.current.board.some(u => u.id === pkt.entityId)
+      || eng.current.bench.some(u => u.id === pkt.entityId)
+      || sumLive(after, false) !== sumLive(before, false)
+      || sumLive(after, true) !== sumLive(before, true);
+    if (!isOwn) continue;
+    const sum = temp => pkt.entries.reduce((s, e) => {
+      if (!!e.isTemp !== temp) return s;
+      if (!temp && stackableByIdent.get(e.bondId) === false) {
+        nonStackFiltered++;
+        return s;
+      }
+      return s + e.delta;
+    }, 0);
+    assert.equal(sumLive(after, false), sumLive(before, false) + sum(false));
+    assert.equal(sumLive(after, true), sumLive(before, true) + sum(true));
+    for (const u of after) {
+      assert.equal(u.bonds.reduce((s, b) => s + b.stacks, 0), u.stacks);
+    }
+    liveChecks++;
+  }
+  const attr = eng.current.covenantAttribution;
+  if (eng.current.round === 0 && !attr) continue; // 跳过未开局录包
+  assert(attr, `${meta.name} 应产出 covenantAttribution`);
+
+  for (const b of attr.bonds) {
+    const sum = b.sources.reduce((s, e) => s + e.stacks, 0);
+    assert.equal(b.baseline + sum, b.total, `${meta.name} ${b.name} 守恒失败: ${b.baseline} + ${sum} !== ${b.total}`);
+    assert.equal(b.tracked, sum, `${meta.name} ${b.name} tracked 与来源和不一致`);
+    assert.equal(b.residualStacks, 0, `${meta.name} ${b.name} 存在未闭合残差: ${b.residualStacks}`);
+  }
+  assert.equal(attr.totalResidual, 0, `${meta.name} 总残差应为 0`);
+
+  totalTracked += attr.totalTracked;
+  totalVerified += attr.totalVerified;
+  totalBoss += attr.totalBoss;
+  totalResidual += attr.totalResidual;
+  byName.set(meta.name, attr);
+}
+
+assert(liveChecks > 0 && settledChecks > 0 && nonStackFiltered > 0);
+console.log('339 live / settled / nonStackFiltered checks', liveChecks, settledChecks, nonStackFiltered);
+assert.equal(totalResidual, 0, '全部 12 局总残差应严格为 0');
+assert(totalVerified > 7500, `应验证通过 >7500 层，实际 ${totalVerified}`);
+assert(totalBoss > 900, `Boss 战层数应被明标，实际 ${totalBoss}`);
+
+// 重点对局明细断言 1：苏苏洛·强制休整 + 安洁莉娜 + 塞雷娅 + 复奏 + 伺夜 + 霍尔海雅 + Boss 战
+{
+  const attr = [...byName.entries()].find(([n]) => n.includes('2026-11-26_21-17-00'))?.[1];
+  assert(attr, '应找到 2026-11-26_21-17-00 录包');
+  const sira = attr.bonds.find((b) => b.bondId === 'siracusaShip');
+  assert(sira && sira.total === 502, `叙拉古应为 502 层，实际 ${sira?.total}`);
+  const src = (name) => sira.sources.find((s) => s.name === name);
+  assert.equal(src('安洁莉娜')?.stacks, 126);
+  assert.equal(src('强制休整')?.stacks, 124);
+  assert.equal(src('强制休整')?.kind, 'band');
+  assert.equal(src('塞雷娅')?.stacks, 100);
+  assert.equal(src('伺夜')?.stacks, 96);
+  assert.equal(src('伺夜')?.confidence, 'exact');
+  assert.equal(src('复奏')?.stacks, 38);
+  assert.equal(src('复奏')?.channels.refresh, 38);
+  assert.equal(src('Boss 战叠层')?.stacks, 16);
+  assert.equal(src('Boss 战叠层')?.confidence, 'boss');
+  assert.equal(src('拉普兰德')?.stacks, 2);
+
+  const preci = attr.bonds.find((b) => b.bondId === 'preciShip');
+  assert(preci && preci.total === 272);
+  assert.equal(preci.sources.find((s) => s.name === '霍尔海雅')?.stacks, 132);
+  assert.equal(preci.sources.find((s) => s.name === '伺夜')?.stacks, 92);
+  assert.equal(preci.sources.find((s) => s.name === 'Boss 战叠层')?.stacks, 40);
+  assert.equal(preci.sources.find((s) => s.name === '灰喉')?.stacks, 8);
+}
+
+// 重点对局明细断言 2：团队盟誓（流明的盟誓 +15）+ 变形同构体赋予迅捷 + 中途抓包 baseline
+{
+  const attr = [...byName.entries()].find(([n]) => n.includes('2026-11-21_18-56-16'))?.[1];
+  assert(attr, '应找到 2026-11-21_18-56-16 录包');
+  assert.equal(attr.hasBaseline, true);
+  const doc = attr.bonds.find((b) => b.bondId === 'docShip');
+  assert(doc && doc.total === 260);
+  const oath = doc.sources.find((s) => s.name === '流明的盟誓');
+  assert.equal(oath?.kind, 'allybuff');
+  assert.equal(oath?.stacks, 15);
+  const swift = attr.bonds.find((b) => b.bondId === 'swiftShip');
+  assert(swift && swift.total === 225);
+  assert(swift.sources.find((s) => s.name === 'Boss 战叠层')?.note?.includes('霍尔海雅'), '变形同构体赋予迅捷后应识别霍尔海雅为 Boss 候选');
+}
+
+// 重点对局明细断言 3：306 随身身份牌（+6 聚合 / +6 灵巧）与 302 决策转休整（空弦/青枳）
+{
+  const attr = [...byName.entries()].find(([n]) => n.includes('2026-11-18'))?.[1];
+  assert(attr);
+  const doc = attr.bonds.find((b) => b.bondId === 'docShip');
+  assert(doc && doc.sources.some((s) => s.kind === 'item' && s.name === '随身身份牌' && s.stacks === 6));
+}
+
+// 重点对局明细断言 4：MatchReview 透传 covenantAttribution
+{
+  const meta = records.find((r) => r.name.includes('2026-11-26_21-17-00'));
+  const rev = buildMatchReview(readRecord(meta.file), latest);
+  assert(rev.covenantAttribution, 'MatchReview 应包含 covenantAttribution');
+  assert.equal(rev.covenantAttribution.totalTracked, 1031);
+  assert.equal(rev.covenantAttribution.totalResidual, 0);
+}
+
+// 重点对局明细断言 5：战中 c2s:339 华法琳与前方干员精确拆分（实时 liveBattleUnits + 战后盟约归因）
+{
+  const findPeak = (substr, round) => {
+    const entry = [...battlePeakLive.entries()].find(([k]) => k.includes(substr) && k.endsWith(`#R${round}`));
+    assert(entry, `应找到 ${substr} R${round} liveBattleUnits`);
+    return entry[1];
+  };
+  const stacksOf = (list, name, golden) =>
+    list.filter(u => u.name === name && (golden === undefined || u.golden === golden)).reduce((s, u) => s + u.stacks, 0);
+
+  // 1) 华法琳★ + 霍尔海雅★（不同步长 2 vs 8，含大嘴莫布临时精锐）
+  const r13Mob = findPeak('2026-12-05_17-49-21', 13);
+  assert.equal(stacksOf(r13Mob, '霍尔海雅', true), 90, '大嘴莫布 R13 霍尔海雅★自身应为 90');
+  assert.equal(stacksOf(r13Mob, '华法琳', true), 60, '大嘴莫布 R13 华法琳★授予应拆分归因到华法琳★ = 60');
+  const r7Mob = findPeak('2026-12-05_17-49-21', 7);
+  assert.equal(stacksOf(r7Mob, '霍尔海雅'), 46, '大嘴莫布 R7 临时精锐霍尔海雅自身应为 46');
+  assert.equal(stacksOf(r7Mob, '华法琳', false), 18, '大嘴莫布 R7 华法琳应拆分得 18');
+
+  // 2) 双华法琳（普通+精锐）同时授予水灯心★（含凛御银灰上限倍率 + 独行过滤）
+  const r12Gol = findPeak('2026-12-12_22-47-41', 12);
+  assert.equal(stacksOf(r12Gol, '华法琳', false), 26, '歌利亚 R12 普通华法琳应得 26');
+  assert.equal(stacksOf(r12Gol, '华法琳', true), 50, '歌利亚 R12 精锐华法琳★应得 50');
+  assert.equal(stacksOf(r12Gol, '水灯心'), 0, '歌利亚 R12 水灯心★自身无永久叠层，不应残留华法琳或独行层数');
+
+  // 3) 华法琳 + 陨星（同步长 +1/+1 与 +2/+2，按同帧触发序 + 上限余量拆分）
+  const r8Met = findPeak('2026-12-09_20-18-08', 8);
+  assert.equal(stacksOf(r8Met, '陨星'), 4, '车尔尼 R8 陨星自身应为 4');
+  assert.equal(stacksOf(r8Met, '华法琳', false), 14, '车尔尼 R8 华法琳应拆分得 14');
+  const r13Met = findPeak('2026-11-23_22-34-14', 13);
+  assert.equal(stacksOf(r13Met, '陨星', true), 4, '阿米娅 R13 陨星★自身应为 4');
+  assert.equal(stacksOf(r13Met, '华法琳', true), 14, '阿米娅 R13 华法琳★应拆分得 14');
+
+  // 4) 华法琳★ -> 仇白★（无自带叠层干员）
+  const r12Qb = findPeak('2026-11-21_21-55-46', 12);
+  assert.equal(stacksOf(r12Qb, '华法琳', true), 57, '坎诺特-渡桥 R12 华法琳★应得 57');
+  assert.equal(stacksOf(r12Qb, '仇白'), 0, '坎诺特-渡桥 R12 仇白★不应残留华法琳层数');
+
+  // 5) 华法琳 -> 佩佩（同步长 +1/+1 控场成对触发）& 华法琳★ -> 霍尔海雅 + 正直教官
+  const r6Pepe = findPeak('2026-11-21_18-56-16', 6);
+  assert.equal(stacksOf(r6Pepe, '佩佩'), 27, '坎诺特-坚雷 R6 佩佩自身应为 27');
+  assert.equal(stacksOf(r6Pepe, '华法琳', false), 1, '坎诺特-坚雷 R6 华法琳应得 1');
+  const r13Can = findPeak('2026-11-21_18-56-16', 13);
+  assert.equal(stacksOf(r13Can, '霍尔海雅'), 96, '坎诺特-坚雷 R13 霍尔海雅自身应为 96');
+  assert.equal(stacksOf(r13Can, '华法琳', true), 102, '坎诺特-坚雷 R13 华法琳★应得 102');
+
+  // 6) 华法琳 -> 水月（混杂阿戈尔吞噬 +4）
+  const r12Pith = findPeak('2026-12-15_22-15-03', 12);
+  assert.equal(stacksOf(r12Pith, '水月'), 4, 'Pith R12 水月应保留阿戈尔吞噬 4');
+  assert.equal(stacksOf(r12Pith, '华法琳', false), 2, 'Pith R12 华法琳应得 2');
+
+  // 7) 战后盟约归因也准确归因到华法琳，且全盘 0 残差
+  const mobAttr = [...byName.entries()].find(([n]) => n.includes('2026-12-05_17-49-21'))?.[1];
+  assert(mobAttr);
+  const mobPreci = mobAttr.bonds.find(b => b.bondId === 'preciShip');
+  const warfSrc = mobPreci?.sources.find(s => s.name === '华法琳');
+  assert(warfSrc && warfSrc.stacks > 0, '大嘴莫布战后精准盟约归因应包含华法琳战中授予层数');
+}
+
+// 重点断言 6：合成 c2s:339 验证双同星华法琳合并归因、白+金独立拆分及阿米娅联动
+{
+  const make339 = (entityId, seq, entries) => {
+    const buf = Buffer.alloc(8 + entries.length * 6);
+    buf.writeUInt32BE(entityId, 0);
+    buf.writeUInt16BE(seq, 4);
+    buf.writeUInt16BE(entries.length, 6);
+    entries.forEach((e, i) => {
+      const off = 8 + i * 6;
+      buf[off] = e.isTemp ? 1 : 0;
+      buf[off + 1] = e.bondId;
+      buf.writeUInt16BE(e.delta, off + 2);
+      buf.writeUInt16BE(e.total ?? e.delta, off + 4);
+    });
+    return buf;
+  };
+
+  const runSynth339 = (board, activeBondIds, packets) => {
+    const attr = new CovenantAttributor(latest);
+    const table = {
+      rows: activeBondIds.map((identifier) => ({ identifier, active: true, count: 4, tier: 1, stackCount: 0, maxCount: 4 })),
+    };
+    const roster = { board, bench: [] };
+    attr.onBondSync({ source: '302', table, round: 10, prevPhase: 'prep', nextPhase: 'prep', prevRoster: null, nextRoster: roster });
+    attr.onBondSync({ source: '302', table, round: 10, prevPhase: 'prep', nextPhase: 'battle', prevRoster: roster, nextRoster: roster });
+    for (const pkt of packets) {
+      attr.onBattle339(make339(pkt.entityId, pkt.seq, pkt.entries), pkt.at);
+    }
+    return attr.snapshot().liveBattleUnits || [];
+  };
+
+  const uQiubai = { id: 50, chess: 228, name: '仇白', av: 'char_4082_qiubai', golden: false, lv: 4, x: 3, y: 4, dn: 1, equipChesses: [] };
+  const uHohey = { id: 50, chess: 153, name: '霍尔海雅', av: 'char_4027_heyak', golden: true, lv: 4, x: 3, y: 4, dn: 1, equipChesses: [] };
+  const uWarfW = (id, x, y, dn) => ({ id, chess: 262, name: '华法琳', av: 'char_171_bldsk', golden: false, lv: 4, x, y, dn, equipChesses: [] });
+  const uWarfG = (id, x, y, dn) => ({ id, chess: 263, name: '华法琳', av: 'char_171_bldsk', golden: true, lv: 4, x, y, dn, equipChesses: [] });
+  const uAmiyaW = (id, x, y, dn) => ({ id, chess: 276, name: '阿米娅', av: 'char_1037_amiya3', golden: false, lv: 5, x, y, dn, equipChesses: [] });
+  const byUid = (list, uid) => list.find((u) => u.uid === uid)?.stacks ?? 0;
+
+  // 6a) 双白华法琳（反序 id=200/100）-> 仇白：+2,+2,+2,+1 归属最小 id=100 共 14 层
+  const live2W = runSynth339(
+    [uQiubai, uWarfW(200, 3, 3, 1), uWarfW(100, 3, 5, 3)],
+    [1, 13],
+    [2, 2, 2, 1].map((d, i) => ({ entityId: 50, seq: i + 1, at: 1000 + i * 5000, entries: [{ bondId: 1, delta: d }, { bondId: 13, delta: d }] })),
+  );
+  assert.equal(byUid(live2W, 100), 14, '双白华法琳应全部归属最小 uid=100');
+  assert.equal(byUid(live2W, 200), 0);
+  assert.equal(byUid(live2W, 50), 0);
+
+  // 6b) 双白华法琳 + 白阿米娅 -> 仇白：+3,+3,+3,+2 共 22 层归属 uid=100
+  const live2WA = runSynth339(
+    [uQiubai, uWarfW(200, 3, 3, 1), uWarfW(100, 3, 5, 3), uAmiyaW(300, 2, 4, 0)],
+    [1, 13],
+    [3, 3, 3, 2].map((d, i) => ({ entityId: 50, seq: i + 1, at: 1000 + i * 5000, entries: [{ bondId: 1, delta: d }, { bondId: 13, delta: d }] })),
+  );
+  assert.equal(byUid(live2WA, 100), 22, '双白华法琳 + 白阿米娅 4 次触发应得 22 层');
+  assert.equal(byUid(live2WA, 200), 0);
+  assert.equal(byUid(live2WA, 300), 0);
+
+  // 6c) 白华法琳 + 金华法琳★ + 白阿米娅 -> 仇白：白 7×2×2=28，金 7×3×2=42
+  const pktsWG = [];
+  for (let i = 0; i < 7; i++) {
+    const t = 1000 + i * 5000;
+    pktsWG.push({ entityId: 50, seq: i * 2 + 1, at: t, entries: [{ bondId: 1, delta: 2 }, { bondId: 13, delta: 2 }] });
+    pktsWG.push({ entityId: 50, seq: i * 2 + 2, at: t, entries: [{ bondId: 1, delta: 3 }, { bondId: 13, delta: 3 }] });
+  }
+  const liveWG = runSynth339([uQiubai, uWarfW(100, 3, 3, 1), uWarfG(200, 3, 5, 3), uAmiyaW(300, 2, 4, 0)], [1, 13], pktsWG);
+  assert.equal(byUid(liveWG, 100), 28, '异星白华法琳 + 白阿米娅应拆分得 28');
+  assert.equal(byUid(liveWG, 200), 42, '异星金华法琳★ + 白阿米娅应拆分得 42');
+  assert.equal(byUid(liveWG, 50), 0);
+
+  // 6d) 双白华法琳 + 白阿米娅 -> 霍尔海雅★（自身 +5 × 8 轮 = 80；双白华法琳 +3,+3,+3,+2 = 22）
+  const pktsHohey = [];
+  const wSeq = [3, 3, 3, 2];
+  for (let i = 0; i < 8; i++) {
+    const t = 1000 + i * 5000;
+    pktsHohey.push({ entityId: 50, seq: pktsHohey.length + 1, at: t, entries: [{ bondId: 26, delta: 5 }, { bondId: 11, delta: 5 }] });
+    if (i < wSeq.length) {
+      pktsHohey.push({ entityId: 50, seq: pktsHohey.length + 1, at: t, entries: [{ bondId: 26, delta: wSeq[i] }, { bondId: 11, delta: wSeq[i] }] });
+    }
+  }
+  const liveHohey = runSynth339([uHohey, uWarfW(200, 3, 3, 1), uWarfW(100, 3, 5, 3), uAmiyaW(300, 2, 4, 0)], [26, 11], pktsHohey);
+  assert.equal(byUid(liveHohey, 50), 80, '霍尔海雅★自身 8 次开技(+5/盟约)应保留 80');
+  assert.equal(byUid(liveHohey, 100), 22, '双白华法琳 + 白阿米娅应拆分归属 uid=100 = 22');
+  assert.equal(byUid(liveHohey, 200), 0);
+
+  // 6e) Mon3tr(+30%) + 薇薇安娜(+7) 混叠顺序无关：白华法琳(base 7 -> ceil(7×1.3)+7 = 17/盟约) + 霍尔海雅(base 8 -> ceil(8×1.3)+7 = 18/盟约)
+  const uHoheyW = { id: 50, chess: 152, name: '霍尔海雅', av: 'char_4027_heyak', golden: false, lv: 4, x: 3, y: 4, dn: 1, equipChesses: [] };
+  const uM3W = { id: 60, chess: 212, name: 'Mon3tr', av: 'char_4179_monstr', golden: false, lv: 5, x: 3, y: 5, dn: 1, equipChesses: [] };
+  const uVivW = { id: 70, chess: 100, name: '薇薇安娜', av: 'char_4098_vvana', golden: false, lv: 5, x: 5, y: 7, dn: 1, equipChesses: [] };
+  for (const pair of [[uM3W, uVivW], [uVivW, uM3W]]) {
+    const pktsMix = [];
+    // 霍尔海雅 5 次开技 (+4,+4,+4,+4,+2 = 18/盟约)，华法琳 17 次 (+1×17 = 17/盟约)
+    const hoSteps = [4, 4, 4, 4, 2];
+    for (let i = 0; i < 17; i++) {
+      const t = 1000 + i * 2000;
+      if (i < hoSteps.length) {
+        pktsMix.push({ entityId: 50, seq: pktsMix.length + 1, at: t, entries: [{ bondId: 26, delta: hoSteps[i] }, { bondId: 11, delta: hoSteps[i] }] });
+      }
+      pktsMix.push({ entityId: 50, seq: pktsMix.length + 1, at: t, entries: [{ bondId: 26, delta: 1 }, { bondId: 11, delta: 1 }] });
+    }
+    const liveMix = runSynth339([...pair, uHoheyW, uWarfW(100, 3, 3, 1)], [26, 11], pktsMix);
+    assert.equal(byUid(liveMix, 50), 36, '霍尔海雅吃 M3+薇 应精确截断在 18×2=36');
+    assert.equal(byUid(liveMix, 100), 34, '华法琳吃 M3+薇 应精确截断在 17×2=34');
+  }
+}
+
+console.log(`PASS test-attribution: ${records.length} 局全部守恒，累计 ${totalTracked} 层（验证精确 ${totalVerified} 层 + Boss 战 ${totalBoss} 层，残差 ${totalResidual} 层）`);

@@ -1,0 +1,734 @@
+{
+  "sourcePage": "https://tunlab.cn/#/doc/level-act3-calculator",
+  "index": "https://tunlab.cn/level-data/ws/maps/_index.json",
+  "downloadedAt": "2026-11-25T14:46:09.343Z",
+  "maps": 10,
+  "stages": [
+    "initial",
+    "unite",
+    "boss"
+  ],
+  "coordinateSystem": "cellRows=site-bottom-up；图片像素 py 向下增加，渲染优先使用每格 px/py。",
+  "sources": [
+    {
+      "file": "maps/m01-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m01-initial.json",
+      "map": "m01",
+      "stage": "initial",
+      "levelId": "act3autochess_m01",
+      "bytes": 12600,
+      "sha256": "30581107c4af87fcc2a6db769ef003a4edf5703589ea6ce5d1cbd8152dea9ee0"
+    },
+    {
+      "file": "maps/m01-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m01-initial.webp",
+      "map": "m01",
+      "stage": "initial",
+      "levelId": "act3autochess_m01",
+      "bytes": 486610,
+      "sha256": "61771bbb8f56dec60595e57987d284482ae1f713f2edef2c25db9180ab59b6fa"
+    },
+    {
+      "file": "spawn-maps/s01.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s01.json",
+      "map": "m01",
+      "stage": "initial",
+      "levelId": "act3autochess_m01",
+      "bytes": 12600,
+      "sha256": "30581107c4af87fcc2a6db769ef003a4edf5703589ea6ce5d1cbd8152dea9ee0"
+    },
+    {
+      "file": "spawn-maps/s01.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s01.webp",
+      "map": "m01",
+      "stage": "initial",
+      "levelId": "act3autochess_m01",
+      "bytes": 486610,
+      "sha256": "61771bbb8f56dec60595e57987d284482ae1f713f2edef2c25db9180ab59b6fa"
+    },
+    {
+      "file": "maps/m01-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m01-unite.json",
+      "map": "m01",
+      "stage": "unite",
+      "levelId": "act3autochess_m01",
+      "bytes": 18517,
+      "sha256": "a029438ce97f6b35d66b71128c82e949e622fb3e492bb482748047eeb7ade971"
+    },
+    {
+      "file": "maps/m01-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m01-unite.webp",
+      "map": "m01",
+      "stage": "unite",
+      "levelId": "act3autochess_m01",
+      "bytes": 736262,
+      "sha256": "adda2034b79e8f300307518feff9680295f59cb12f0b705773a1dc4fceb1e502"
+    },
+    {
+      "file": "maps/m01-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m01-boss.json",
+      "map": "m01",
+      "stage": "boss",
+      "levelId": "act3autochess_m01",
+      "bytes": 21673,
+      "sha256": "b9cf4eeee449a15aeff7e43e89b1cef4dbb135eb8a400328e09f7ac19caf4568"
+    },
+    {
+      "file": "maps/m01-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m01-boss.webp",
+      "map": "m01",
+      "stage": "boss",
+      "levelId": "act3autochess_m01",
+      "bytes": 823894,
+      "sha256": "9ce1920cbbbf0cf4df451c2800d5a0a617a60f24017925a6a0fbe1258f3d1ff9"
+    },
+    {
+      "file": "maps/m02-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m02-initial.json",
+      "map": "m02",
+      "stage": "initial",
+      "levelId": "act3autochess_m02",
+      "bytes": 12552,
+      "sha256": "13fee750d432857dd9f3b924b892ba5274d2858b439bfab01c5e0979cb2d490e"
+    },
+    {
+      "file": "maps/m02-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m02-initial.webp",
+      "map": "m02",
+      "stage": "initial",
+      "levelId": "act3autochess_m02",
+      "bytes": 319324,
+      "sha256": "1927adaad218637699fa195a97c1a2b3a619e0befd798a90db6e7a7404d17de6"
+    },
+    {
+      "file": "spawn-maps/s02.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s02.json",
+      "map": "m02",
+      "stage": "initial",
+      "levelId": "act3autochess_m02",
+      "bytes": 12552,
+      "sha256": "13fee750d432857dd9f3b924b892ba5274d2858b439bfab01c5e0979cb2d490e"
+    },
+    {
+      "file": "spawn-maps/s02.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s02.webp",
+      "map": "m02",
+      "stage": "initial",
+      "levelId": "act3autochess_m02",
+      "bytes": 319324,
+      "sha256": "1927adaad218637699fa195a97c1a2b3a619e0befd798a90db6e7a7404d17de6"
+    },
+    {
+      "file": "maps/m02-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m02-unite.json",
+      "map": "m02",
+      "stage": "unite",
+      "levelId": "act3autochess_m02",
+      "bytes": 18421,
+      "sha256": "0f90bea2d188e6c540adcd5e9ca8110ce0ef509fe592c6c18d8e9ad5d025676d"
+    },
+    {
+      "file": "maps/m02-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m02-unite.webp",
+      "map": "m02",
+      "stage": "unite",
+      "levelId": "act3autochess_m02",
+      "bytes": 406402,
+      "sha256": "71e330ea8547258cbbc82db57b8ee74e8777d39af8fd52504988e9fe8965a721"
+    },
+    {
+      "file": "maps/m02-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m02-boss.json",
+      "map": "m02",
+      "stage": "boss",
+      "levelId": "act3autochess_m02",
+      "bytes": 21577,
+      "sha256": "dee636e126aab07b00ef27d6059a5e5d799b194d54fab98dde774d738f3d0b97"
+    },
+    {
+      "file": "maps/m02-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m02-boss.webp",
+      "map": "m02",
+      "stage": "boss",
+      "levelId": "act3autochess_m02",
+      "bytes": 488772,
+      "sha256": "4f97d1c601783b88d4a11e3f8023df48612650310ef2ad5d95744e7946cced82"
+    },
+    {
+      "file": "maps/m03-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m03-initial.json",
+      "map": "m03",
+      "stage": "initial",
+      "levelId": "act3autochess_m03",
+      "bytes": 12590,
+      "sha256": "cbc1411746c2c22628bfca130a06d2c1fdcdecdc77aab02637a8b1be602560c9"
+    },
+    {
+      "file": "maps/m03-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m03-initial.webp",
+      "map": "m03",
+      "stage": "initial",
+      "levelId": "act3autochess_m03",
+      "bytes": 452766,
+      "sha256": "46c535cc1fed25755c180fda525a0bcb3a91dde97702f785a6293698f6504089"
+    },
+    {
+      "file": "spawn-maps/s03.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s03.json",
+      "map": "m03",
+      "stage": "initial",
+      "levelId": "act3autochess_m03",
+      "bytes": 12580,
+      "sha256": "d749686b6c2ff00646f4983841b990c40e78822f8d46f5ae9bc19b0150968ac3"
+    },
+    {
+      "file": "spawn-maps/s03.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s03.webp",
+      "map": "m03",
+      "stage": "initial",
+      "levelId": "act3autochess_m03",
+      "bytes": 452766,
+      "sha256": "46c535cc1fed25755c180fda525a0bcb3a91dde97702f785a6293698f6504089"
+    },
+    {
+      "file": "maps/m03-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m03-unite.json",
+      "map": "m03",
+      "stage": "unite",
+      "levelId": "act3autochess_m03",
+      "bytes": 18482,
+      "sha256": "5a8d32a7eabe171f3c1c79f39232bd16cd3e04e940679610b248b320023a5e71"
+    },
+    {
+      "file": "maps/m03-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m03-unite.webp",
+      "map": "m03",
+      "stage": "unite",
+      "levelId": "act3autochess_m03",
+      "bytes": 638526,
+      "sha256": "10f43d031bf69f65ba4940f7b8b5a49d62967f73532f42c1cef5158229b0dc1b"
+    },
+    {
+      "file": "maps/m03-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m03-boss.json",
+      "map": "m03",
+      "stage": "boss",
+      "levelId": "act3autochess_m03",
+      "bytes": 21653,
+      "sha256": "02d84e0a8fc8c119cfa4bb3492464994bc0e6a0ad7ff024f8ba7f93ec0dbd906"
+    },
+    {
+      "file": "maps/m03-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m03-boss.webp",
+      "map": "m03",
+      "stage": "boss",
+      "levelId": "act3autochess_m03",
+      "bytes": 770256,
+      "sha256": "a558ad171ab649ec5c48291150304cd8904f801bd6970d6ba1f3247d5a6ad0cd"
+    },
+    {
+      "file": "maps/m04-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m04-initial.json",
+      "map": "m04",
+      "stage": "initial",
+      "levelId": "act3autochess_m04",
+      "bytes": 12574,
+      "sha256": "1ff16e20506f9f890855c385377c3194ae32435c0d7f3a24f7a8be9ea034d4df"
+    },
+    {
+      "file": "maps/m04-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m04-initial.webp",
+      "map": "m04",
+      "stage": "initial",
+      "levelId": "act3autochess_m04",
+      "bytes": 482566,
+      "sha256": "3290998df63701a63e9dc2c528355b98c4917edee245706e84989a1c78cd44e1"
+    },
+    {
+      "file": "spawn-maps/s04.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s04.json",
+      "map": "m04",
+      "stage": "initial",
+      "levelId": "act3autochess_m04",
+      "bytes": 12574,
+      "sha256": "1ff16e20506f9f890855c385377c3194ae32435c0d7f3a24f7a8be9ea034d4df"
+    },
+    {
+      "file": "spawn-maps/s04.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s04.webp",
+      "map": "m04",
+      "stage": "initial",
+      "levelId": "act3autochess_m04",
+      "bytes": 482566,
+      "sha256": "3290998df63701a63e9dc2c528355b98c4917edee245706e84989a1c78cd44e1"
+    },
+    {
+      "file": "maps/m04-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m04-unite.json",
+      "map": "m04",
+      "stage": "unite",
+      "levelId": "act3autochess_m04",
+      "bytes": 18465,
+      "sha256": "962d917555c8860cf66103ed258b058569c7fc7f6d97dc434a09376ecd2f6fd6"
+    },
+    {
+      "file": "maps/m04-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m04-unite.webp",
+      "map": "m04",
+      "stage": "unite",
+      "levelId": "act3autochess_m04",
+      "bytes": 645286,
+      "sha256": "bf8fc927b0ebd8ffb37ceb02466cde6501594715507b2b6daad1c7c61b5822a8"
+    },
+    {
+      "file": "maps/m04-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m04-boss.json",
+      "map": "m04",
+      "stage": "boss",
+      "levelId": "act3autochess_m04",
+      "bytes": 31805,
+      "sha256": "65f5aa85afa0f44c2e4362a0f03151db9c0975917c8a31356a489af18fb37e75"
+    },
+    {
+      "file": "maps/m04-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m04-boss.webp",
+      "map": "m04",
+      "stage": "boss",
+      "levelId": "act3autochess_m04",
+      "bytes": 772552,
+      "sha256": "b3e05f5023f410a6f43afafb5df9309e2bce605ee49322172df8b079c02ae4c1"
+    },
+    {
+      "file": "maps/m05-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m05-initial.json",
+      "map": "m05",
+      "stage": "initial",
+      "levelId": "act3autochess_m05",
+      "bytes": 12592,
+      "sha256": "4d7358b4d5193ac87da36b8b965047af479320fee87ce1ca9f3d5b4eab336499"
+    },
+    {
+      "file": "maps/m05-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m05-initial.webp",
+      "map": "m05",
+      "stage": "initial",
+      "levelId": "act3autochess_m05",
+      "bytes": 523792,
+      "sha256": "77c248d529571c41657d2b202bec798272311840b43aa5880e99b98d73f4646d"
+    },
+    {
+      "file": "spawn-maps/s05.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s05.json",
+      "map": "m05",
+      "stage": "initial",
+      "levelId": "act3autochess_m05",
+      "bytes": 12592,
+      "sha256": "4d7358b4d5193ac87da36b8b965047af479320fee87ce1ca9f3d5b4eab336499"
+    },
+    {
+      "file": "spawn-maps/s05.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s05.webp",
+      "map": "m05",
+      "stage": "initial",
+      "levelId": "act3autochess_m05",
+      "bytes": 523792,
+      "sha256": "77c248d529571c41657d2b202bec798272311840b43aa5880e99b98d73f4646d"
+    },
+    {
+      "file": "maps/m05-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m05-unite.json",
+      "map": "m05",
+      "stage": "unite",
+      "levelId": "act3autochess_m05",
+      "bytes": 18484,
+      "sha256": "fca9e3e1f745d529e1909c5bf4f08ae97bd90ad7a6f221f9d64ce9ecc9eee88c"
+    },
+    {
+      "file": "maps/m05-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m05-unite.webp",
+      "map": "m05",
+      "stage": "unite",
+      "levelId": "act3autochess_m05",
+      "bytes": 689090,
+      "sha256": "ff1d5ba24cfd4baea32f1f183a614455dc1080726f6cc75921d163c9e1ec17e4"
+    },
+    {
+      "file": "maps/m05-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m05-boss.json",
+      "map": "m05",
+      "stage": "boss",
+      "levelId": "act3autochess_m05",
+      "bytes": 21644,
+      "sha256": "a866172e20f0693a719ea85ef21327a6b3cd104bca4c052768302263349daff1"
+    },
+    {
+      "file": "maps/m05-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m05-boss.webp",
+      "map": "m05",
+      "stage": "boss",
+      "levelId": "act3autochess_m05",
+      "bytes": 836394,
+      "sha256": "d4c6aa42c739a4a10b3f07f21267570de1bda91688ec98b1fa4d200d7d257b9e"
+    },
+    {
+      "file": "maps/m06-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m06-initial.json",
+      "map": "m06",
+      "stage": "initial",
+      "levelId": "act3autochess_m06",
+      "bytes": 12615,
+      "sha256": "5a072e98b57a9bab6ee026662111c3b0c0eeaaeb8e03751b0be02e69f85869c5"
+    },
+    {
+      "file": "maps/m06-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m06-initial.webp",
+      "map": "m06",
+      "stage": "initial",
+      "levelId": "act3autochess_m06",
+      "bytes": 483856,
+      "sha256": "e20b369eb1f5af4ba22cda6376c197c0404248d3f79afd19930a076b96d47ddc"
+    },
+    {
+      "file": "spawn-maps/s06.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s06.json",
+      "map": "m06",
+      "stage": "initial",
+      "levelId": "act3autochess_m06",
+      "bytes": 12615,
+      "sha256": "5a072e98b57a9bab6ee026662111c3b0c0eeaaeb8e03751b0be02e69f85869c5"
+    },
+    {
+      "file": "spawn-maps/s06.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s06.webp",
+      "map": "m06",
+      "stage": "initial",
+      "levelId": "act3autochess_m06",
+      "bytes": 483856,
+      "sha256": "e20b369eb1f5af4ba22cda6376c197c0404248d3f79afd19930a076b96d47ddc"
+    },
+    {
+      "file": "maps/m06-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m06-unite.json",
+      "map": "m06",
+      "stage": "unite",
+      "levelId": "act3autochess_m06",
+      "bytes": 18547,
+      "sha256": "0310eca3d2d7244281341e13a6bb97aaec47eb676f9ebd7e887c2301762467ce"
+    },
+    {
+      "file": "maps/m06-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m06-unite.webp",
+      "map": "m06",
+      "stage": "unite",
+      "levelId": "act3autochess_m06",
+      "bytes": 664714,
+      "sha256": "5457baf9316702743fd4efc268a7d3d973c5f204cfe3fc89b866cb17a73f36db"
+    },
+    {
+      "file": "maps/m06-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m06-boss.json",
+      "map": "m06",
+      "stage": "boss",
+      "levelId": "act3autochess_m06",
+      "bytes": 21703,
+      "sha256": "be428d58bee04a7554a94b1705a8f5c66ce47fe6fd6057cb4b7fdd8bd3a1efe9"
+    },
+    {
+      "file": "maps/m06-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m06-boss.webp",
+      "map": "m06",
+      "stage": "boss",
+      "levelId": "act3autochess_m06",
+      "bytes": 733270,
+      "sha256": "0c839778067082ee2dd3044870648e262007da4d95b9ec0eeb2eadb625d4fe92"
+    },
+    {
+      "file": "maps/m09-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m09-initial.json",
+      "map": "m09",
+      "stage": "initial",
+      "levelId": "act3autochess_m09",
+      "bytes": 12564,
+      "sha256": "444eac0cd5e101cf15b822265021b60e9021ba12a1ba47431c3a08b13e63556c"
+    },
+    {
+      "file": "maps/m09-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m09-initial.webp",
+      "map": "m09",
+      "stage": "initial",
+      "levelId": "act3autochess_m09",
+      "bytes": 439784,
+      "sha256": "da1fbc73b8d08f600a3c2184a384a95a31736dea59ce981fb58c5184bbc9e914"
+    },
+    {
+      "file": "spawn-maps/s09.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s09.json",
+      "map": "m09",
+      "stage": "initial",
+      "levelId": "act3autochess_m09",
+      "bytes": 12564,
+      "sha256": "444eac0cd5e101cf15b822265021b60e9021ba12a1ba47431c3a08b13e63556c"
+    },
+    {
+      "file": "spawn-maps/s09.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s09.webp",
+      "map": "m09",
+      "stage": "initial",
+      "levelId": "act3autochess_m09",
+      "bytes": 439784,
+      "sha256": "da1fbc73b8d08f600a3c2184a384a95a31736dea59ce981fb58c5184bbc9e914"
+    },
+    {
+      "file": "maps/m09-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m09-unite.json",
+      "map": "m09",
+      "stage": "unite",
+      "levelId": "act3autochess_m09",
+      "bytes": 18446,
+      "sha256": "d11d422ab8595f0ec727d2c5aeab8c131a3c4c2eb4b3a7afa66c607217de06db"
+    },
+    {
+      "file": "maps/m09-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m09-unite.webp",
+      "map": "m09",
+      "stage": "unite",
+      "levelId": "act3autochess_m09",
+      "bytes": 564480,
+      "sha256": "54ba6c683b03af4e9a2c00c0982adeef17fea578b826a27f1943a11fa2eb53ec"
+    },
+    {
+      "file": "maps/m09-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m09-boss.json",
+      "map": "m09",
+      "stage": "boss",
+      "levelId": "act3autochess_m09",
+      "bytes": 21602,
+      "sha256": "38e42ef1ec4361fc7643d37d1f2d107e5633bb63db80c76d1a67bb555d4fd9ae"
+    },
+    {
+      "file": "maps/m09-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m09-boss.webp",
+      "map": "m09",
+      "stage": "boss",
+      "levelId": "act3autochess_m09",
+      "bytes": 734764,
+      "sha256": "7a2d0ee7ee2dff83f754d5759aadcc72f09116dc3e91e39609d660af13fcaa58"
+    },
+    {
+      "file": "maps/m10-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m10-initial.json",
+      "map": "m10",
+      "stage": "initial",
+      "levelId": "act3autochess_m10",
+      "bytes": 12555,
+      "sha256": "82981ccd0ebcd2c0ece400ab818c1060b8926eb7aa73e416fb4b9e0ba6801d49"
+    },
+    {
+      "file": "maps/m10-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m10-initial.webp",
+      "map": "m10",
+      "stage": "initial",
+      "levelId": "act3autochess_m10",
+      "bytes": 622524,
+      "sha256": "bf7ec020ee614dfa6fd0c888ec06f106b6650e673d1fb6cf537f30a274a4dcdb"
+    },
+    {
+      "file": "spawn-maps/s10.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s10.json",
+      "map": "m10",
+      "stage": "initial",
+      "levelId": "act3autochess_m10",
+      "bytes": 12555,
+      "sha256": "82981ccd0ebcd2c0ece400ab818c1060b8926eb7aa73e416fb4b9e0ba6801d49"
+    },
+    {
+      "file": "spawn-maps/s10.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s10.webp",
+      "map": "m10",
+      "stage": "initial",
+      "levelId": "act3autochess_m10",
+      "bytes": 622524,
+      "sha256": "bf7ec020ee614dfa6fd0c888ec06f106b6650e673d1fb6cf537f30a274a4dcdb"
+    },
+    {
+      "file": "maps/m10-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m10-unite.json",
+      "map": "m10",
+      "stage": "unite",
+      "levelId": "act3autochess_m10",
+      "bytes": 18425,
+      "sha256": "4e5c9ac1a9a2484a23ea7b0141d3b0e7046f392904cce7dbf43b9e9735cb1298"
+    },
+    {
+      "file": "maps/m10-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m10-unite.webp",
+      "map": "m10",
+      "stage": "unite",
+      "levelId": "act3autochess_m10",
+      "bytes": 876164,
+      "sha256": "642a71daa7966976328d821ff7236c995dde7681266f8f53846b245ad9ac9290"
+    },
+    {
+      "file": "maps/m10-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m10-boss.json",
+      "map": "m10",
+      "stage": "boss",
+      "levelId": "act3autochess_m10",
+      "bytes": 21561,
+      "sha256": "a0bea8757ecf32db5484f0940e529780c86df50f50d56b3c8756dfbd10ca35ff"
+    },
+    {
+      "file": "maps/m10-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m10-boss.webp",
+      "map": "m10",
+      "stage": "boss",
+      "levelId": "act3autochess_m10",
+      "bytes": 951312,
+      "sha256": "320e9ae30d68516147a9aeb1f2850821d40ec8ea3b23a2f82c8f009c3d15a75f"
+    },
+    {
+      "file": "maps/m11-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m11-initial.json",
+      "map": "m11",
+      "stage": "initial",
+      "levelId": "act3autochess_m11",
+      "bytes": 12572,
+      "sha256": "a5f3da5527fc0ce91b207b03a6b2f24339f6c85e9909735e71871cebb62920a0"
+    },
+    {
+      "file": "maps/m11-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m11-initial.webp",
+      "map": "m11",
+      "stage": "initial",
+      "levelId": "act3autochess_m11",
+      "bytes": 457584,
+      "sha256": "0125482f0ee0b19fdbb1fc024555eb25cf2abf618bd902d52aed09ec0278e224"
+    },
+    {
+      "file": "spawn-maps/s11.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s11.json",
+      "map": "m11",
+      "stage": "initial",
+      "levelId": "act3autochess_m11",
+      "bytes": 12572,
+      "sha256": "a5f3da5527fc0ce91b207b03a6b2f24339f6c85e9909735e71871cebb62920a0"
+    },
+    {
+      "file": "spawn-maps/s11.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s11.webp",
+      "map": "m11",
+      "stage": "initial",
+      "levelId": "act3autochess_m11",
+      "bytes": 457584,
+      "sha256": "0125482f0ee0b19fdbb1fc024555eb25cf2abf618bd902d52aed09ec0278e224"
+    },
+    {
+      "file": "maps/m11-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m11-unite.json",
+      "map": "m11",
+      "stage": "unite",
+      "levelId": "act3autochess_m11",
+      "bytes": 18462,
+      "sha256": "f062cca155b220afd3fa83b722fbc510e90bbfe5e00744935dbbe09a3f4e93da"
+    },
+    {
+      "file": "maps/m11-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m11-unite.webp",
+      "map": "m11",
+      "stage": "unite",
+      "levelId": "act3autochess_m11",
+      "bytes": 654404,
+      "sha256": "2df62288c8527cae472d62faf58bb90106fe518d9506defbcd02c77ddfd502f6"
+    },
+    {
+      "file": "maps/m11-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m11-boss.json",
+      "map": "m11",
+      "stage": "boss",
+      "levelId": "act3autochess_m11",
+      "bytes": 21598,
+      "sha256": "e0c474d45198366f0073de0821951a9bc8f8ceaff53eab10188dadac6cda2075"
+    },
+    {
+      "file": "maps/m11-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m11-boss.webp",
+      "map": "m11",
+      "stage": "boss",
+      "levelId": "act3autochess_m11",
+      "bytes": 789368,
+      "sha256": "6c1f2ee99e0111cb49a9d9006cc0fdb57255158504c92982b9e5783f59a9234c"
+    },
+    {
+      "file": "maps/m12-initial.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m12-initial.json",
+      "map": "m12",
+      "stage": "initial",
+      "levelId": "act3autochess_m12",
+      "bytes": 12573,
+      "sha256": "d7c3beb535b461876fbd859d1317349a06a4a47e78ac967c4c70505a77f975ca"
+    },
+    {
+      "file": "maps/m12-initial.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m12-initial.webp",
+      "map": "m12",
+      "stage": "initial",
+      "levelId": "act3autochess_m12",
+      "bytes": 653426,
+      "sha256": "989b127ad459b02a3dcf1cca07d008abd92153fd9a89892a3fb095c64320f379"
+    },
+    {
+      "file": "spawn-maps/s12.json",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s12.json",
+      "map": "m12",
+      "stage": "initial",
+      "levelId": "act3autochess_m12",
+      "bytes": 12573,
+      "sha256": "d7c3beb535b461876fbd859d1317349a06a4a47e78ac967c4c70505a77f975ca"
+    },
+    {
+      "file": "spawn-maps/s12.webp",
+      "url": "https://tunlab.cn/level-data/ws/spawn-maps/s12.webp",
+      "map": "m12",
+      "stage": "initial",
+      "levelId": "act3autochess_m12",
+      "bytes": 653426,
+      "sha256": "989b127ad459b02a3dcf1cca07d008abd92153fd9a89892a3fb095c64320f379"
+    },
+    {
+      "file": "maps/m12-unite.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m12-unite.json",
+      "map": "m12",
+      "stage": "unite",
+      "levelId": "act3autochess_m12",
+      "bytes": 18461,
+      "sha256": "f498c9d78afdcd95a42c82092c260259a574229039db211f75070df6f00606cc"
+    },
+    {
+      "file": "maps/m12-unite.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m12-unite.webp",
+      "map": "m12",
+      "stage": "unite",
+      "levelId": "act3autochess_m12",
+      "bytes": 908808,
+      "sha256": "39bbc62e5cae766ed54487479a40305a80299a6dadfedf411af5af024d76ae2d"
+    },
+    {
+      "file": "maps/m12-boss.json",
+      "url": "https://tunlab.cn/level-data/ws/maps/m12-boss.json",
+      "map": "m12",
+      "stage": "boss",
+      "levelId": "act3autochess_m12",
+      "bytes": 21597,
+      "sha256": "edca0bbca3a5bc82a6387b2ee5544025c219f1d59af79394a1f4e09ee7e19f7c"
+    },
+    {
+      "file": "maps/m12-boss.webp",
+      "url": "https://tunlab.cn/level-data/ws/maps/m12-boss.webp",
+      "map": "m12",
+      "stage": "boss",
+      "levelId": "act3autochess_m12",
+      "bytes": 1012196,
+      "sha256": "eac8968442b771e659c5a9a7ca50a85f3cddddcb6e53f431416277b44c516cbf"
+    }
+  ]
+}

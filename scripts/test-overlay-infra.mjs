@@ -1,0 +1,851 @@
+/**
+ * 阶段 1 基础设施自动化回归测试：
+ * 1. overlay-geometry（全屏判定、居中窗口窄侧栏吸附、空隙不足自动隐藏）
+ * 2. OverlayController（默认 forward 穿透、Alt 长按解锁/松开恢复、F9 锁定切换、客户区对齐、全屏隐藏侧栏、切后台隐藏、偏好持久化）
+ * 3. phase-layout（5 阶段自动排布、A/B 混合风格、Boss 卡避开首个盟约圆与 4 人头像、右侧敌情避开技能头像）
+ * 4. board-projection（5×9 单应透视矩阵精度、四角边界、朝向三角与路线投影）
+ *
+ * 运行：node scripts/run-node22.js scripts/test-overlay-infra.mjs
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+
+const { isFullscreenClient, computeRailPlacement, RAIL_MIN_WIDTH } = require(path.join(root, 'dist/main/overlay-geometry.js'));
+const { OverlayController } = require(path.join(root, 'dist/main/overlay-window.js'));
+const { DEFAULT_OVERLAY_PREFERENCES } = require(path.join(root, 'dist/main/overlay-prefs.js'));
+const { resolveBuildFeatures } = require(path.join(root, 'dist/main/features.js'));
+
+// Node 22.17 需启用 NODE_OPTIONS=--experimental-strip-types，Node 24 默认支持。
+const phaseMod = await import('../ui/shared/phase-layout.ts');
+const enemyExpandMod = await import('../ui/shared/enemy-expand.ts');
+const projMod = await import('../ui/shared/board-projection.ts');
+const routesMod = await import('../ui/shared/routes-solver.ts');
+const { LiveEngine } = require(path.join(root, 'dist/engine/engine.js'));
+const { loadChessData } = require(path.join(root, 'dist/engine/chess.js'));
+const { readRecord } = require(path.join(root, 'dist/engine/record.js'));
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`  [PASS] ${name}`);
+}
+
+console.log('=== Stage 1 Overlay & SideRail Infrastructure Tests ===');
+
+test('overlay-geometry: 全屏判定与窗口化外侧窄侧栏计算', () => {
+  const display = { x: 0, y: 0, width: 1920, height: 1080 };
+  const work = { x: 0, y: 0, width: 1920, height: 1040 };
+
+  assert.equal(isFullscreenClient({ x: 0, y: 0, width: 1920, height: 1080 }, display), true);
+  assert.equal(isFullscreenClient({ x: 160, y: 80, width: 1600, height: 900 }, display), false);
+
+  // 全屏时自动隐藏外侧窄侧栏
+  assert.equal(computeRailPlacement({ x: 0, y: 0, width: 1920, height: 1080 }, work, display), null);
+
+  // 居中窗口（1600×900，左右各剩 160px 空隙）→ 正常吸附右侧
+  const centered = computeRailPlacement({ x: 160, y: 70, width: 1600, height: 900 }, work, display, 'right', 156);
+  assert.ok(centered);
+  assert.equal(centered.side, 'right');
+  assert.equal(centered.bounds.width, 156);
+  assert.equal(centered.bounds.x, 160 + 1600 + 4);
+
+  // 左右空隙均不足 RAIL_MIN_WIDTH（如 1820 宽窗口，每侧仅 50px）→ 返回 null
+  const tooNarrow = computeRailPlacement({ x: 50, y: 20, width: 1820, height: 1000 }, work, display);
+  assert.equal(tooNarrow, null);
+
+  // 右侧空间不足但左侧够宽 → 自动切到左侧
+  const leftOnly = computeRailPlacement({ x: 180, y: 60, width: 1700, height: 900 }, work, display, 'right', 156);
+  assert.ok(leftOnly);
+  assert.equal(leftOnly.side, 'left');
+  assert.ok(leftOnly.bounds.width >= RAIL_MIN_WIDTH);
+});
+
+function createMockWindow(handleNum) {
+  const listeners = new Map();
+  const ignoreLog = [];
+  const sent = [];
+  const win = {
+    _visible: false,
+    _destroyed: false,
+    _bounds: { x: 0, y: 0, width: 100, height: 100 },
+    _alwaysOnTop: null,
+    ignoreLog,
+    sent,
+    isDestroyed: () => win._destroyed,
+    isVisible: () => win._visible,
+    showInactive: () => { win._visible = true; },
+    hide: () => { win._visible = false; },
+    destroy: () => { win._destroyed = true; win._visible = false; },
+    setMenu: () => {},
+    setBounds: (b) => { win._bounds = { ...b }; },
+    setAlwaysOnTop: (flag, level) => { win._alwaysOnTop = { flag, level }; },
+    setIgnoreMouseEvents: (ignore, opts) => { ignoreLog.push({ ignore, opts: opts || null }); },
+    getNativeWindowHandle: () => {
+      const buf = Buffer.alloc(8);
+      buf.writeBigUInt64LE(BigInt(handleNum));
+      return buf;
+    },
+    loadFile: async () => {},
+    on: (ev, fn) => { listeners.set(ev, fn); },
+    removeAllListeners: () => { listeners.clear(); },
+    webContents: {
+      send: (ch, payload) => { sent.push({ ch, payload }); },
+    },
+  };
+  return win;
+}
+
+test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 探针、非抢焦侧栏与全屏状态联动', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-ov-test-'));
+  const prefsFile = path.join(tmpDir, 'overlay-prefs.json');
+  const created = [];
+  let f8MarkCount = 0;
+  const escCaptureHistory = [];
+  const displays = {
+    screenToDipRect: (_w, r) => ({ ...r }),
+    getDisplayMatching: () => ({
+      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    }),
+    getPrimaryDisplay: () => ({
+      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    }),
+  };
+
+  let watchCallback = null;
+  const ctrl = new OverlayController({
+    createWindow: (opts) => {
+      const w = createMockWindow(created.length === 0 ? 5001 : 5002);
+      w._opts = opts;
+      created.push(w);
+      return w;
+    },
+    displays,
+    watch: (_hwnd, onSample) => {
+      watchCallback = onSample;
+      return () => { watchCallback = null; };
+    },
+    overlayHtml: 'overlay.html',
+    overlayPreload: 'overlay-preload.js',
+    railHtml: 'rail.html',
+    railPreload: 'rail-preload.js',
+    preferencesFile: prefsFile,
+    onF8Mark: () => { f8MarkCount += 1; },
+    onEscapeCaptureChange: (active) => { escCaptureHistory.push(active); },
+  });
+
+  ctrl.start('12345');
+  assert.equal(created.length, 2);
+  const [overlayWin, railWin] = created;
+  assert.equal(overlayWin._opts.transparent, true);
+  assert.equal(overlayWin._opts.frame, false);
+  assert.equal(railWin._opts.focusable, false, '窗口化侧栏应为 focusable:false 避免抢占游戏焦点');
+  assert.ok(watchCallback);
+
+  // 1) 居中窗口化采样：Overlay 贴合 client 区，默认 forward 穿透，SideRail 在右侧显示（railVisible=true）
+  ctrl.overlayRendererReady();
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '12345',
+    x: 160, y: 70, width: 1600, height: 930,
+    client: { x: 168, y: 100, width: 1584, height: 891 },
+    cursor: { x: 168 + 792, y: 100 + 445 },
+  });
+  assert.equal(overlayWin.isVisible(), true);
+  assert.equal(railWin.isVisible(), true);
+  assert.equal(ctrl.getStatus().railVisible, true);
+  assert.deepEqual(overlayWin._bounds, { x: 168, y: 100, width: 1584, height: 891 });
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: true, opts: { forward: true } });
+  const curMsg = overlayWin.sent.filter((m) => m.ch === 'overlay:cursor').at(-1);
+  assert.ok(curMsg && curMsg.payload.inside === true && Math.abs(curMsg.payload.x - 0.5) < 0.01);
+  assert.equal(ctrl.getStatus().mode, 'windowed');
+  assert.equal(ctrl.getStatus().unlocked, false);
+
+  // 2) 裸 Alt 不再误触发解锁（避免 Alt+Tab 切窗闪烁）
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '12345',
+    x: 160, y: 70, width: 1600, height: 930,
+    client: { x: 168, y: 100, width: 1584, height: 891 },
+    altDown: true,
+  });
+  assert.equal(ctrl.getStatus().unlocked, false, '裸 Alt 不应触发布局解锁');
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: true, opts: { forward: true } });
+
+  // 3) F9 切换布局编辑态 + F8 探针打点去重 + F10 切换全屏顶隙下拉栏 + Esc 探针一键收起
+  assert.equal(ctrl.toggleHotkeyUnlock('ui'), true);
+  assert.equal(ctrl.getStatus().unlockReason, 'hotkey');
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: false, opts: null });
+  assert.equal(ctrl.toggleHotkeyUnlock('ui'), false);
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: true, opts: { forward: true } });
+
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '12345',
+    x: 160, y: 70, width: 1600, height: 930,
+    client: { x: 168, y: 100, width: 1584, height: 891 },
+    f8Pressed: true,
+    f9Pressed: true,
+    f10Pressed: true,
+  });
+  assert.equal(f8MarkCount, 1, 'f8Pressed 探针应触发打点');
+  ctrl.triggerF8Mark('hotkey');
+  assert.equal(f8MarkCount, 1, '280ms 内 F8 globalShortcut 重复回调应防抖忽略');
+  assert.equal(ctrl.getStatus().unlocked, true, '游戏获焦时 f9Pressed 应直接切换解锁');
+  assert.equal(ctrl.toggleHotkeyUnlock('hotkey'), true, '280ms 内 F9 重复回调应被防抖忽略');
+  const drawerToggles = overlayWin.sent.filter((m) => m.ch === 'overlay:drawer:toggle').length;
+  assert.equal(drawerToggles, 1, 'f10Pressed 应触发全屏顶隙下拉栏切换');
+  ctrl.toggleDrawer('hotkey');
+  assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:drawer:toggle').length, 1, '280ms 内 F10 重复回调应防抖忽略');
+
+  // 弹窗与布局解锁解耦：openModal 不应翻转 unlocked，动态捕获 Escape 且 Esc 探针/热键可同时关闭弹窗、退出布局编辑并立刻恢复穿透
+  ctrl.openModal('team');
+  assert.equal(escCaptureHistory.at(-1), true, '有弹窗/解锁态时应动态开启 Escape 捕获');
+  assert.deepEqual(overlayWin.sent.filter((m) => m.ch === 'overlay:modal').at(-1)?.payload, { tab: 'team' });
+  ctrl.setHoverInteractive(true);
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '12345',
+    x: 160, y: 70, width: 1600, height: 930,
+    client: { x: 168, y: 100, width: 1584, height: 891 },
+    escPressed: true,
+  });
+  assert.equal(ctrl.getStatus().unlocked, false, 'escPressed 应退出布局解锁态');
+  assert.equal(escCaptureHistory.at(-1), false, 'Esc 关闭所有浮层后应立即释放 Escape 捕获，避免干扰游戏自身 Esc');
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: true, opts: { forward: true } }, 'Esc 后应立即恢复点击穿透');
+  assert.deepEqual(overlayWin.sent.filter((m) => m.ch === 'overlay:modal').at(-1)?.payload, { tab: null });
+  assert.ok(overlayWin.sent.some((m) => m.ch === 'overlay:escape'), 'escPressed 应通知前端收起下拉栏');
+
+  // 全屏下拉栏展开时动态捕获 Escape，按 Esc 热键立即收起并释放捕获
+  ctrl.setDrawerOpen(true);
+  assert.equal(escCaptureHistory.at(-1), true, '全屏顶隙下拉栏展开时应动态开启 Escape 捕获');
+  assert.equal(ctrl.isEscapeCaptureActive(), true);
+  // 提权热键桥：非目标窗口前台必须忽略
+  assert.equal(ctrl.handleElevatedHotkey('Escape', '999999'), false, '非游戏前台的提权热键应被忽略');
+  assert.equal(ctrl.handleElevatedHotkey('`', '999999'), false, '非游戏前台的提权 ` 热键应被忽略');
+  assert.equal(ctrl.isEscapeCaptureActive(), true);
+  ctrl.handleEscape('ui');
+  assert.equal(escCaptureHistory.at(-1), false, 'handleEscape 后应立即释放 Escape 捕获');
+  assert.equal(ctrl.handleElevatedHotkey('Escape', '12345'), false, '无覆盖层展开时提权 Esc 不应误消费');
+
+  // 3.5) 悬停交互放行（直点按钮 / 方案 B 顶隙下拉栏）：仅放行点击而不触发 unlocked，且 ` 键切全波敌情
+  ctrl.setHoverInteractive(true);
+  assert.equal(ctrl.getStatus().unlocked, false, '悬停直点区域不应翻转 unlocked 解锁态');
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: false, opts: null });
+  ctrl.setHoverInteractive(false);
+  assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: true, opts: { forward: true } });
+
+  const prevWaveToggles = overlayWin.sent.filter((m) => m.ch === 'overlay:wave-plan:toggle').length;
+  assert.equal(ctrl.handleElevatedHotkey('`', '12345'), true, '游戏前台下提权 ` 热键应展开/收起敌情列表');
+  assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:wave-plan:toggle').length, prevWaveToggles + 1, '提权 ` 热键应触发波次展开切换');
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '12345',
+    x: 160, y: 70, width: 1600, height: 930,
+    client: { x: 168, y: 100, width: 1584, height: 891 },
+    waveTogglePressed: true,
+  });
+  ctrl.toggleWavePlanExpand('hotkey');
+  assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:wave-plan:toggle').length, prevWaveToggles + 1, '280ms 内多通道 ` 键重复回调应被防抖忽略');
+
+  // 3.6) 一键隐屏态切换
+  assert.equal(ctrl.toggleWidgetsHidden(), true);
+  assert.equal(ctrl.getStatus().widgetsHidden, true);
+  assert.equal(ctrl.toggleWidgetsHidden(), false);
+  assert.equal(ctrl.getStatus().widgetsHidden, false);
+
+  // 4) 切无边框全屏：Overlay 覆盖全屏，SideRail 自动隐藏（railVisible=false，方案 B 自动接管）
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '12345',
+    x: 0, y: 0, width: 1920, height: 1080,
+    client: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  assert.equal(ctrl.getStatus().mode, 'fullscreen');
+  assert.equal(ctrl.getStatus().railVisible, false);
+  assert.equal(overlayWin.isVisible(), true);
+  assert.equal(railWin.isVisible(), false);
+
+  // 5) 切到其他应用前台：双窗隐藏
+  watchCallback({
+    exists: true, visible: true, minimized: false, foreground: '99999',
+    x: 0, y: 0, width: 1920, height: 1080,
+    client: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  assert.equal(overlayWin.isVisible(), false);
+  assert.equal(railWin.isVisible(), false);
+
+  // 6) 风格固定为 hybrid + 透明度持久化与布局重置（含准备态可选 readyBoardQuad）
+  const customReadyQuad = {
+    topLeft: { x: 0.28, y: 0.24 },
+    topRight: { x: 0.85, y: 0.24 },
+    bottomRight: { x: 0.89, y: 0.66 },
+    bottomLeft: { x: 0.25, y: 0.66 },
+  };
+  ctrl.setPreferences({ themeOverride: 'hud', opacity: 0.85, readyBoardQuad: customReadyQuad });
+  assert.equal(ctrl.getPreferences().themeOverride, 'hybrid', '悬浮窗风格应固定为 A/B 混合');
+  assert.equal(ctrl.getPreferences().opacity, 0.85);
+  assert.deepEqual(ctrl.getPreferences().readyBoardQuad, customReadyQuad);
+  assert.ok(fs.existsSync(prefsFile));
+  ctrl.resetLayout();
+  assert.deepEqual(ctrl.getPreferences().positionOverrides, {});
+  assert.deepEqual(ctrl.getPreferences().boardQuad, DEFAULT_OVERLAY_PREFERENCES.boardQuad);
+  assert.equal(ctrl.getPreferences().readyBoardQuad, null, '重置布局时应清空手动准备态校准，回归自动透视推导');
+
+  // 7) 预览模式限幅在 workArea 内（不压任务栏），复用窗口时主动重推帧与预览状态
+  const prematchPayload = { state: { round: 0, phase: 'prematch', banPool: { source: 'prematch', bonds: [{ id: 'iberiaShip' }], options: [] } } };
+  ctrl.updateFrame(prematchPayload);
+  const prevFrameCount = overlayWin.sent.filter((m) => m.ch === 'overlay:frame').length;
+  const previewSt = ctrl.startPreview();
+  assert.equal(previewSt.attached, true);
+  assert.ok(previewSt.targetTitle.includes('预览'));
+  assert.ok(overlayWin._bounds.y + overlayWin._bounds.height <= 1040, '预览窗口底边不得超出 workArea 被任务栏遮挡');
+  assert.ok(overlayWin.sent.filter((m) => m.ch === 'overlay:frame').length > prevFrameCount, '预览模式应同步最新帧数据');
+  assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:status').at(-1)?.payload?.targetTitle, previewSt.targetTitle);
+
+  ctrl.dispose();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('features: 打包开发者开关（用户版默认关闭、开发态开启、环境变量与 build-features.json 覆盖）', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-feat-test-'));
+  // 未打包本地开发默认开启
+  assert.equal(resolveBuildFeatures({ appRoot: tmpDir, isPackaged: false, env: {} }).devFeatures, true);
+  // 打包态缺省保守关闭
+  assert.equal(resolveBuildFeatures({ appRoot: tmpDir, isPackaged: true, env: {} }).devFeatures, false);
+  // 写入 dist/build-features.json
+  fs.mkdirSync(path.join(tmpDir, 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(tmpDir, 'dist', 'build-features.json'), JSON.stringify({ devFeatures: false }));
+  assert.equal(resolveBuildFeatures({ appRoot: tmpDir, isPackaged: false, env: {} }).devFeatures, false);
+  fs.writeFileSync(path.join(tmpDir, 'dist', 'build-features.json'), JSON.stringify({ devFeatures: true }));
+  assert.equal(resolveBuildFeatures({ appRoot: tmpDir, isPackaged: true, env: {} }).devFeatures, true);
+  // 环境变量优先
+  assert.equal(resolveBuildFeatures({ appRoot: tmpDir, isPackaged: false, env: { AK_DEV_FEATURES: '0' } }).devFeatures, false);
+  assert.equal(resolveBuildFeatures({ appRoot: tmpDir, isPackaged: true, env: { AK_DEV_FEATURES: '1' } }).devFeatures, true);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('phase-layout: 5 阶段自动排布、A/B 混合规则与实机避让红线', () => {
+  assert.equal(phaseMod.resolveOverlayPhase(null), 'idle');
+  // 6 选 1 悬赏/装备/机变决策触发 decision
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 3, phase: 'prep', decision: { round: 3, kind: 'bounty', picked: false, options: [] } }), 'decision');
+  // 休整期三连三选一（state.options）与指令三选一绝不触发 decision，避免压住底部选牌区
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 5, phase: 'prep', options: ['a', 'b', 'c'], picked: null, decision: null }), 'prep');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 5, phase: 'prep', commandChoices: [{ id: 'x' }], decision: null }), 'prep');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 9, phase: 'prep', options: ['a', 'b'], picked: 0, decision: null }), 'prep');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 9, phase: 'battle', decision: null }), 'combat');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 14, phase: 'prep', decision: null }), 'boss_prep');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 14, phase: 'battle', decision: null }), 'boss_combat');
+
+  // R9 休整：推演在左上可遮退出区（风格 A，右缘不碰首个盟约），敌情在右侧技能头像下方（top >= 39%，风格 B）
+  const combat = phaseMod.computePhaseLayout('combat');
+  assert.equal(combat.enemy.anchor.width, 22.5);
+  assert.ok(combat.enemy.anchor.left + combat.enemy.anchor.width < 29.5);
+  const prep = phaseMod.computePhaseLayout('prep');
+  assert.equal(prep.sim.visible, true);
+  assert.equal(prep.sim.theme, 'tactical');
+  assert.ok((prep.sim.anchor.left ?? 0) + prep.sim.anchor.width <= 26.5, 'R9 推演卡不能碰顶部首个盟约');
+  assert.equal(prep.enemy.visible, true);
+  assert.equal(prep.enemy.theme, 'hud');
+  assert.ok((prep.enemy.anchor.top ?? 0) >= 39, '右侧敌情必须位于技能头像(y<=37%)下方');
+
+  // 悬赏决策：敌情滑到底部居中（风格 A），模拟隐藏
+  const dec = phaseMod.computePhaseLayout('decision');
+  assert.equal(dec.enemy.visible, true);
+  assert.equal(dec.enemy.theme, 'tactical');
+  assert.equal(dec.enemy.anchor.centerX, true);
+  assert.equal(dec.sim.visible, false);
+
+  // R14 Boss 休整与作战：Boss 卡必须 top >= 17.5%（绝不遮首个盟约圆）且 left >= 8%（绝不遮最左 4 人头像）
+  const bp = phaseMod.computePhaseLayout('boss_prep');
+  assert.equal(bp.boss_predict.visible, true);
+  assert.ok((bp.boss_predict.anchor.top ?? 0) >= 17.5, 'Boss 预测卡不能遮挡第一个盟约圆');
+  assert.ok((bp.boss_predict.anchor.left ?? 0) >= 8.0, 'Boss 预测卡不能遮挡最左 4 人头像');
+  assert.equal(bp.enemy.theme, 'hud');
+
+  const bc = phaseMod.computePhaseLayout('boss_combat');
+  assert.equal(bc.boss_damage.visible, true);
+  assert.ok((bc.boss_damage.anchor.top ?? 0) >= 17.5, 'Boss 伤害条不能遮挡第一个盟约圆');
+  assert.ok((bc.boss_damage.anchor.left ?? 0) >= 8.0, 'Boss 伤害条不能遮挡最左 4 人头像');
+  assert.equal(bc.boss_predict.visible, false);
+  assert.equal(bc.ban_pool.visible, false, '进入对局后赛前 Ban 悬浮窗必须自动隐藏');
+
+  // 赛前阶段：有 banPool 时进入 prematch（含无 802 时 s2c:300 到达后的 round=0 idle 窗口），贴底左下显示 ban_pool
+  const pmState = { round: 0, phase: 'prematch', banPool: { source: 'prematch', bonds: [{ id: 'iberiaShip' }], options: [] } };
+  assert.equal(phaseMod.resolveOverlayPhase(pmState), 'prematch');
+  const battlePreR1 = { round: 0, phase: 'idle', banPool: { source: 'battle', bonds: [{ id: 'iberiaShip' }], options: [] } };
+  assert.equal(phaseMod.resolveOverlayPhase(battlePreR1), 'prematch', 'R1 未开始但已收到 Ban 池时应进入 prematch');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 0, phase: 'prematch', banPool: null }), 'idle');
+  assert.equal(phaseMod.resolveOverlayPhase({ round: 0, phase: 'idle', banPool: { source: 'battle', bonds: [], options: [] } }), 'idle');
+  const pm = phaseMod.computePhaseLayout('prematch');
+  assert.equal(pm.ban_pool.visible, true);
+  assert.equal(pm.ban_pool.anchor.top, undefined, '赛前 Ban 窗应贴底定位，避免窗口模式下下半截断');
+  assert.ok((pm.ban_pool.anchor.bottom ?? 99) <= 3, '赛前 Ban 窗必须贴近底边（bottom <= 3%）');
+  assert.ok((pm.ban_pool.anchor.left ?? 0) + pm.ban_pool.anchor.width <= 68.5, '赛前 Ban 窗右缘绝不能遮挡右侧地图/敌方领袖/特训敌人');
+  assert.equal(pm.sim.visible, false);
+  assert.equal(pm.enemy.visible, false);
+  assert.equal(pm.boss_predict.visible, false);
+  assert.equal(pm.boss_damage.visible, false);
+  assert.equal(prep.ban_pool.visible, false, '休整期赛前 Ban 窗应隐藏（收进顶栏/侧栏轻量胶囊）');
+});
+
+test('board-projection: 4×9 实战棋盘透视精度（上红门/下红门/蓝门对齐）与朝向三角', () => {
+  const proj = new projMod.BoardProjector(projMod.DEFAULT_BOARD_QUAD);
+  const topLeftTile = proj.tileCenter(5, 2);
+  const topRightTile = proj.tileCenter(5, 10);
+  const botLeftTile = proj.tileCenter(2, 2);
+  const botRightTile = proj.tileCenter(2, 10);
+
+  // 透视近大远小：底排 (row=2) 横跨宽度 > 顶排 (row=5) 横跨宽度
+  const topSpan = topRightTile.x - topLeftTile.x;
+  const botSpan = botRightTile.x - botLeftTile.x;
+  assert.ok(botSpan > topSpan, `预期底排透视宽度(${botSpan.toFixed(3)}) > 顶排(${topSpan.toFixed(3)})`);
+  assert.ok(topRightTile.y < 0.25, `上红门 row=5 应在顶行附近，实测 y=${topRightTile.y.toFixed(3)}`);
+  assert.ok(botLeftTile.y > 0.45 && botLeftTile.y < 0.52, `蓝门/下红门 row=2 应在 0.45..0.52，实测 y=${botLeftTile.y.toFixed(3)}`);
+
+  // 四个朝向尖端均在正确一侧
+  const c = proj.tileCenter(4, 6);
+  assert.ok(proj.tileFacingEdge(4, 6, 0).tip.y < c.y, '朝上尖端 y 应小于中心');
+  assert.ok(proj.tileFacingEdge(4, 6, 1).tip.x > c.x, '朝右尖端 x 应大于中心');
+  assert.ok(proj.tileFacingEdge(4, 6, 2).tip.y > c.y, '朝下尖端 y 应大于中心');
+  assert.ok(proj.tileFacingEdge(4, 6, 3).tip.x < c.x, '朝左尖端 x 应小于中心');
+});
+
+test('routes-solver: 原版 grid.js 流场对齐（m01/m11 垂直、m04 斜走）+ 悬赏单路径去重', () => {
+  const routeData = JSON.parse(fs.readFileSync(path.join(root, 'data', 'routes.json'), 'utf8'));
+  const checkLow = (mName, expected) => {
+    const m = JSON.parse(fs.readFileSync(path.join(root, 'assets/maps/tunlab/maps', `${mName}-initial.json`), 'utf8'));
+    const st = {
+      round: 1, modeId: 'mode_multi_abyss', gameVersion: 'V3_1_1', mapId: `act3autochess_${mName}`,
+      wave: { round: 1, actions: [{ index: 0, id: 'enemy_1007_slime', count: 2 }] },
+    };
+    const res = routesMod.solveRoutesForEnemy(routeData, st, { enemyId: 'enemy_1007_slime', name: '源石虫' }, m.cells);
+    assert.equal(res.length, 1, `${mName} 应去重为 1 条路径`);
+    assert.deepEqual(res[0].segments[0].map((p) => [p.row, p.col]), expected, `${mName} 路径应与官方 grid.js 一致`);
+  };
+  checkLow('m01', [[2, 10], [2, 8], [5, 8], [5, 4], [2, 4], [2, 2]]);
+  checkLow('m04', [[2, 10], [3, 7], [3, 4], [2, 4], [2, 2]]);
+  checkLow('m11', [[2, 10], [2, 9], [3, 9], [3, 6], [2, 6], [2, 2]]);
+
+  // 上红门 (5, 10) 必须按官方 UP/RIGHT/DOWN/LEFT 流场走上方通道，绝不误汇合到下路
+  const checkHigh = (mName, expected) => {
+    const m = JSON.parse(fs.readFileSync(path.join(root, 'assets/maps/tunlab/maps', `${mName}-initial.json`), 'utf8'));
+    const walkable = new Set(m.cells.filter((c) => c.passable === 'ALL').map((c) => `${c.row},${c.col}`));
+    const unblockable = new Set(m.cells.filter((c) => c.passable === 'ALL' && c.buildable && c.buildable !== 'ALL' && c.buildable !== 'MELEE').map((c) => `${c.row},${c.col}`));
+    const pts = routesMod.solveSmoothedWalk(walkable, { row: 5, col: 10 }, { row: 2, col: 2 }, unblockable).map((p) => [p.row, p.col]);
+    assert.deepEqual(pts, expected, `${mName} 上红门路径应走上路并与官方 grid.js 一致`);
+  };
+  checkHigh('m01', [[5, 10], [5, 4], [2, 4], [2, 2]]);
+  checkHigh('m02', [[5, 10], [5, 3], [2, 3], [2, 2]]);
+  checkHigh('m04', [[5, 10], [5, 8], [4, 8], [4, 4], [2, 4], [2, 2]]);
+  checkHigh('m11', [[5, 10], [5, 6], [4, 6], [4, 3], [2, 3], [2, 2]]);
+
+  // R4 含上下双门地面动作时，悬赏怪只走首个地面单路径（不双门、不重复 4 次）
+  const m11 = JSON.parse(fs.readFileSync(path.join(root, 'assets/maps/tunlab/maps/m11-initial.json'), 'utf8'));
+  const r4State = {
+    round: 4, modeId: 'mode_multi_abyss', gameVersion: 'V3_1_1', mapId: 'act3autochess_m11',
+    wave: { round: 4, actions: [{ index: 0, id: 'a', count: 1 }, { index: 1, id: 'b', count: 1 }, { index: 2, id: 'c', count: 1 }, { index: 3, id: 'd', count: 1 }] },
+  };
+  const bountyRes = routesMod.solveRoutesForEnemy(routeData, r4State, { enemyId: 'enemy_1007_slime', name: '术师快艇', isBounty: true }, m11.cells);
+  assert.equal(bountyRes.length, 1, '悬赏怪应固定仅返回 1 条单路径');
+});
+
+test('LiveEngine decision + predictedLayers: 真实录包 R3 两波悬赏 span=2 与实时休整进/出叠层预测', () => {
+  const recPath = path.join(root, 'records', '2026-12-09_21-13-16_卡莱莎_卡屈灵突_通关.jsonl');
+  if (!fs.existsSync(recPath)) return;
+  const data = loadChessData(root);
+  const rec = readRecord(recPath);
+  const eng = new LiveEngine(data, rec.header.seat, true);
+  let sawDecision = false;
+  let sawTwoWaveBounty = false;
+  let clearedAfterDecision = false;
+  let sawPrepEndPred = false;
+  let sawPrepStartPred = false;
+  for (const f of rec.frames) {
+    eng.push(f);
+    const st = eng.current;
+    if (st.round >= 3 && phaseMod.resolveOverlayPhase(st) === 'decision') {
+      sawDecision = true;
+      if (st.round === 3 && st.decision?.kind === 'bounty' && st.decision.options.some((o) => (o.span ?? 1) >= 2)) {
+        sawTwoWaveBounty = true;
+      }
+    } else if (sawDecision && st.round >= 3 && phaseMod.resolveOverlayPhase(st) === 'prep') {
+      clearedAfterDecision = true;
+    }
+    if (st.predictedLayers?.prepEnd?.length) sawPrepEndPred = true;
+    if (st.predictedLayers?.prepStart?.length) sawPrepStartPred = true;
+  }
+  assert.equal(sawDecision, true, '真实录包决策期应触发 decision 阶段');
+  assert.equal(sawTwoWaveBounty, true, 'R3 悬赏决策选项应标注 span >= 2（持续两波）');
+  assert.equal(clearedAfterDecision, true, '进入正式休整后应自动退出 decision 切回 prep');
+  assert.equal(sawPrepEndPred, true, '真实对局休整期应能实时预测休整结束叠层（prepEnd）');
+  assert.ok(sawPrepStartPred || sawPrepEndPred, '应能区分输出休整进入/结束预计叠层');
+
+  // 单人模式 3 选 1 悬赏决策（R3 生效两回合）同样必须触发 decision 且带 span >= 2 + R4 波次计划
+  const singlePath = path.join(root, 'records', '2026-12-12_21-31-23_歌利亚_R3止步.jsonl');
+  if (fs.existsSync(singlePath)) {
+    const sRec = readRecord(singlePath);
+    const sEng = new LiveEngine(data, sRec.header.seat, true);
+    let sTwoWave = false;
+    let sHasR4 = false;
+    for (const f of sRec.frames) {
+      sEng.push(f);
+      const st = sEng.current;
+      if (st.round === 3 && phaseMod.resolveOverlayPhase(st) === 'decision') {
+        if (st.decision?.kind === 'bounty' && st.decision.options.length === 3 && st.decision.options.some((o) => (o.span ?? 1) >= 2)) {
+          sTwoWave = true;
+          sHasR4 = st.wavePlan.some((w) => w.round === 4 && w.enemies.length > 0);
+        }
+      }
+    }
+    assert.equal(sTwoWave, true, '单人 R3 悬赏决策（3 选 1）必须识别为 bounty 且 span >= 2');
+    assert.equal(sHasR4, true, '单人 R3 悬赏决策必须能查到下波 R4 敌情用于双波并排展示');
+  }
+});
+
+test('CovenantAttributor liveBattleDelta: R9 战斗中 c2s:339 逐帧实时递增，进协防后无缝落账不跳变', () => {
+  const recPath = path.join(root, 'records', '2026-12-09_21-13-16_卡莱莎_卡屈灵突_通关.jsonl');
+  if (!fs.existsSync(recPath)) return;
+  const data = loadChessData(root);
+  const rec = readRecord(recPath);
+  const eng = new LiveEngine(data, rec.header.seat, true);
+  const r9Timeline = [];
+  let r9AssistVal = null;
+  let r9AssistLiveLeft = null;
+  for (const f of rec.frames) {
+    eng.push(f);
+    const st = eng.current;
+    if (st.round === 9 && st.phase === 'battle') {
+      const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
+      if (b) {
+        const eff = b.roundDelta + (b.liveBattleDelta ?? 0);
+        if (r9Timeline.length === 0 || r9Timeline.at(-1) !== eff) r9Timeline.push(eff);
+      }
+    } else if (st.round === 9 && st.phase === 'assist' && r9AssistVal === null) {
+      const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
+      if (b) {
+        r9AssistVal = b.roundDelta;
+        r9AssistLiveLeft = b.liveBattleDelta ?? 0;
+      }
+    }
+  }
+  assert.ok(r9Timeline.length >= 5, `R9 战斗期不屈叠层应逐次实时递增多步，实际轨迹: ${JSON.stringify(r9Timeline)}`);
+  assert.equal(r9Timeline.at(-1), r9AssistVal, `R9 战中最终实时叠层(${r9Timeline.at(-1)})应与进协防落账(${r9AssistVal})无缝一致`);
+  assert.equal(r9AssistLiveLeft, 0, '进协防落账后 liveBattleDelta 应归零防止重复计算');
+
+  // 切入 R10 休整瞬间，R9 最终叠层必须完整保留在 prevRound / prevRoundDelta 中不被清零丢失
+  let r10PrevRound = null;
+  let r10PrevBuqu = null;
+  const eng2 = new LiveEngine(data, rec.header.seat, true);
+  for (const f of rec.frames) {
+    eng2.push(f);
+    const st = eng2.current;
+    if (st.round === 10 && st.phase === 'prep' && r10PrevRound === null) {
+      r10PrevRound = st.covenantAttribution?.prevRound ?? null;
+      const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
+      r10PrevBuqu = b?.prevRoundDelta ?? 0;
+      break;
+    }
+  }
+  assert.equal(r10PrevRound, 9, '切入 R10 时 prevRound 应保留为 9');
+  assert.equal(r10PrevBuqu, r9AssistVal, `切入 R10 时上回合不屈叠层(${r10PrevBuqu})应完整保留为 ${r9AssistVal}`);
+});
+
+test('enemy-expand: R1 自动弹完整敌情，未手动收起时 R2 仅展示当前+下回合，且跨回合/跨局不残留', () => {
+  const {
+    INITIAL_ENEMY_EXPAND_STATE,
+    computeWavePlanSig,
+    syncEnemyExpandState,
+    toggleEnemyExpandState,
+    isEnemyPlanExpanded,
+  } = enemyExpandMod;
+
+  const samplePlan = [
+    { round: 1, total: 2, groups: 1, enemies: [{ id: 'e1', name: '源石虫', count: 2 }] },
+    { round: 2, total: 3, groups: 1, enemies: [{ id: 'e2', name: '猎狗', count: 3 }] },
+    { round: 3, total: 4, groups: 1, enemies: [{ id: 'e3', name: '士兵', count: 4 }] },
+  ];
+  const sampleBosses = {
+    normal: { id: 'b14', name: '常规Boss', enemyId: 'eb14', hidden: false },
+    hidden: { id: 'b15', name: '隐秘Boss', enemyId: 'eb15', hidden: true },
+  };
+  const sig = computeWavePlanSig({ wavePlan: samplePlan, plannedBosses: sampleBosses });
+  assert.ok(sig.length > 0);
+
+  // 1) R1 休整自动展开全波敌情
+  let exp = INITIAL_ENEMY_EXPAND_STATE;
+  const r1Prep = { round: 1, phase: 'prep', variant: 'prep', planSig: sig, hasRemainingPlan: true };
+  exp = syncEnemyExpandState(exp, r1Prep);
+  assert.equal(isEnemyPlanExpanded(exp, r1Prep), true, 'R1 休整应自动展开全部敌情');
+
+  // 2) 未手动收起直接进入 R1 战斗 → 立刻收起
+  const r1Battle = { round: 1, phase: 'battle', variant: 'combat', planSig: sig, hasRemainingPlan: true };
+  assert.equal(isEnemyPlanExpanded(exp, r1Battle), false, '进入战斗首帧即收起');
+  exp = syncEnemyExpandState(exp, r1Battle);
+  assert.equal(exp.expandedRound, null);
+
+  // 战斗期间误按 ` 键不应悄悄置起展开态，避免污染 R2
+  exp = toggleEnemyExpandState(exp, r1Battle);
+  assert.equal(exp.expandedRound, null, '非休整期按快捷键不应翻转展开态');
+
+  // 3) 进入 R2 休整 → 必须为收起态（只弹当前 R2 + 下回合 R3），绝不再弹完整敌情
+  const r2Prep = { round: 2, phase: 'prep', variant: 'prep', planSig: sig, hasRemainingPlan: true };
+  exp = syncEnemyExpandState(exp, r2Prep);
+  assert.equal(isEnemyPlanExpanded(exp, r2Prep), false, 'R2 休整默认应只显示当前+下回合');
+
+  // 4) 即便跳过战斗帧直接从 R1 展开态切到 R2 休整，渲染首帧也必须收起
+  const directR1 = syncEnemyExpandState(INITIAL_ENEMY_EXPAND_STATE, r1Prep);
+  assert.equal(isEnemyPlanExpanded(directR1, r2Prep), false, 'R1→R2 跨回合首帧即应收起');
+  const directR2 = syncEnemyExpandState(directR1, r2Prep);
+  assert.equal(directR2.expandedRound, null);
+
+  // 5) R2 休整手动展开后未手动收起，进 R2 战斗 → R3 休整自动回到当前+下回合
+  exp = toggleEnemyExpandState(exp, r2Prep);
+  assert.equal(isEnemyPlanExpanded(exp, r2Prep), true, 'R2 手动点击/按 ` 仍可临时查看完整敌情');
+  exp = syncEnemyExpandState(exp, { round: 2, phase: 'battle', variant: 'combat', planSig: sig, hasRemainingPlan: true });
+  const r3Prep = { round: 3, phase: 'prep', variant: 'prep', planSig: sig, hasRemainingPlan: true };
+  exp = syncEnemyExpandState(exp, r3Prep);
+  assert.equal(isEnemyPlanExpanded(exp, r3Prep), false, 'R2 手动展开未收起时，R3 休整应自动回到当前+下回合');
+
+  // 6) R1 内手动收起后，停留在 R1 休整期间不应再次自动弹出
+  let r1Manual = syncEnemyExpandState(INITIAL_ENEMY_EXPAND_STATE, r1Prep);
+  r1Manual = toggleEnemyExpandState(r1Manual, r1Prep);
+  r1Manual = syncEnemyExpandState(r1Manual, r1Prep);
+  assert.equal(isEnemyPlanExpanded(r1Manual, r1Prep), false, 'R1 手动收起后不应重复自动弹出');
+
+  // 7) 连续监听下一局（哪怕 R1 怪与双 Boss 完全一致）：局间 idle 复位后，新局 R1 重新自动展开、R2 正常收起
+  let nextMatch = toggleEnemyExpandState(exp, r3Prep);
+  assert.equal(isEnemyPlanExpanded(nextMatch, r3Prep), true);
+  nextMatch = syncEnemyExpandState(nextMatch, { round: 0, phase: 'idle', variant: 'prep', planSig: '', hasRemainingPlan: false });
+  assert.equal(nextMatch.expandedRound, null);
+  assert.equal(nextMatch.autoExpandedSig, '');
+  nextMatch = syncEnemyExpandState(nextMatch, r1Prep);
+  assert.equal(isEnemyPlanExpanded(nextMatch, r1Prep), true, '新对局 R1 休整应重新自动展开');
+  nextMatch = syncEnemyExpandState(nextMatch, r1Battle);
+  nextMatch = syncEnemyExpandState(nextMatch, r2Prep);
+  assert.equal(isEnemyPlanExpanded(nextMatch, r2Prep), false, '新对局 R2 休整应仅展示当前+下回合');
+
+  // 8) 真实录包全流程验证（R1 休整展开 → R1 作战收起 → R2 休整收起为当前+下回合）
+  const recPath = path.join(root, 'records', '2026-12-12_21-43-24_百炼嘉维尔_卡屈突灵_通关.jsonl');
+  if (fs.existsSync(recPath)) {
+    const data = loadChessData(root);
+    const rec = readRecord(recPath);
+    const eng = new LiveEngine(data, rec.header.seat, true);
+    let stExp = INITIAL_ENEMY_EXPAND_STATE;
+    let sawR1Expanded = false;
+    let r2ExpandedAtAnyPrepFrame = false;
+    for (const f of rec.frames) {
+      eng.push(f);
+      const st = eng.current;
+      const ovPhase = phaseMod.resolveOverlayPhase(st);
+      const variant = phaseMod.computePhaseLayout(ovPhase).enemy.variant;
+      const plan = (st.wavePlan ?? []).filter((w) => w.round >= 1 && w.round <= 13);
+      const input = {
+        round: st.round,
+        phase: st.phase,
+        variant,
+        planSig: computeWavePlanSig(st),
+        hasRemainingPlan: plan.some((w) => w.round >= st.round),
+      };
+      stExp = syncEnemyExpandState(stExp, input);
+      const active = isEnemyPlanExpanded(stExp, input);
+      if (st.round === 1 && variant === 'prep' && active) sawR1Expanded = true;
+      if (st.round === 2 && variant === 'prep' && active) r2ExpandedAtAnyPrepFrame = true;
+      if (st.round >= 3) break;
+    }
+    assert.equal(sawR1Expanded, true, '真实录包 R1 休整应自动弹出完整敌情');
+    assert.equal(r2ExpandedAtAnyPrepFrame, false, '真实录包未手动收起时 R2 休整绝不应弹出完整敌情');
+  }
+});
+
+test('BanPool 赛前整块展示红线 + 胶囊/侧栏自定义滚动条与防重置不变量', () => {
+  const overlayCss = fs.readFileSync(path.join(root, 'ui/overlay/overlay.css'), 'utf8');
+  const railCss = fs.readFileSync(path.join(root, 'ui/rail/rail.css'), 'utf8');
+  const banTsx = fs.readFileSync(path.join(root, 'ui/shared/BanPoolWidgets.tsx'), 'utf8');
+
+  // 辅助：提取指定 CSS 选择器的声明块内容
+  const cssBlock = (css, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = css.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`, 'm'));
+    assert.ok(m, `未找到 CSS 规则: ${selector}`);
+    return m[1];
+  };
+  const readU = (block, prop) => {
+    const m = block.match(new RegExp(`${prop}\\s*:[^;]*?calc\\(([\\d.]+)\\s*\\*\\s*var\\(--u\\)\\)`));
+    assert.ok(m, `未在 CSS 块中找到 ${prop} 的 var(--u) 数值:\n${block}`);
+    return Number(m[1]);
+  };
+
+  // 1) 赛前面板 .ov-ban-card 始终整块展示：绝不允许裁剪或出现内部滚动条
+  const banCard = cssBlock(overlayCss, '.ov-ban-card');
+  assert.match(banCard, /overflow\s*:\s*visible\s*;/, '赛前 Ban 面板必须 overflow: visible 整块展示');
+  assert.doesNotMatch(banCard, /overflow-y\s*:\s*(auto|scroll)/, '赛前 Ban 面板严禁出现纵向滚动条');
+  assert.doesNotMatch(banCard, /max-height\s*:/, '赛前 Ban 面板严禁设置 max-height 裁剪底部定向栏');
+
+  // 2) 基于真实 CSS 尺寸与锚点宽度做单行容纳与极限高度几何校验（10 人常规单行、12 人紧凑单行、5 排整块 ≤ 44vh）
+  const pmAnchor = phaseMod.computePhaseLayout('prematch').ban_pool.anchor;
+  const cardPadX = Number(banCard.match(/padding\s*:[^;]*?calc\(([\d.]+)\s*\*\s*var\(--u\)\)\s+calc\(([\d.]+)\s*\*\s*var\(--u\)\)/)?.[2] ?? 0);
+  const cardPadY = Number(banCard.match(/padding\s*:[^;]*?calc\(([\d.]+)\s*\*\s*var\(--u\)\)/)?.[1] ?? 0);
+  const gridGap = readU(cssBlock(overlayCss, '.ov-ban-card .bp-overlay-grid'), 'gap');
+  const rowBlock = cssBlock(overlayCss, '.ov-ban-card .bp-row');
+  const rowGap = readU(rowBlock, 'gap');
+  const rowPadY = Number(rowBlock.match(/padding\s*:[^;]*?calc\(([\d.]+)\s*\*\s*var\(--u\)\)/)?.[1] ?? 0);
+  const rowPadX = Number(rowBlock.match(/padding\s*:[^;]*?calc\(([\d.]+)\s*\*\s*var\(--u\)\)\s+calc\(([\d.]+)\s*\*\s*var\(--u\)\)/)?.[2] ?? 0);
+  const leftW = readU(cssBlock(overlayCss, '.ov-ban-card .bp-row-left'), 'width');
+  const stripGap = readU(cssBlock(overlayCss, '.ov-ban-card .bp-ops-strip'), 'gap');
+  const opW = readU(cssBlock(overlayCss, '.ov-ban-card .bp-op.sz-sm'), 'width');
+  const avH = readU(cssBlock(overlayCss, '.ov-ban-card .bp-op.sz-sm .bp-op-av'), 'height');
+  const denseGap = readU(cssBlock(overlayCss, '.ov-ban-card .bp-row.is-dense .bp-ops-strip'), 'gap');
+  const denseOpW = readU(cssBlock(overlayCss, '.ov-ban-card .bp-row.is-dense .bp-op.sz-sm'), 'width');
+
+  const colW = (pmAnchor.width - 2 * cardPadX - gridGap) / 2;
+  const availStripW = colW - 2 * rowPadX - 0.25 - rowGap - leftW;
+  const need10 = 10 * opW + 9 * stripGap;
+  const need12 = 12 * denseOpW + 11 * denseGap;
+  assert.ok(need10 <= availStripW, `常规行应单行容纳 10 名干员，实际需 ${need10.toFixed(2)}u > 可用 ${availStripW.toFixed(2)}u`);
+  assert.ok(need12 <= availStripW, `is-dense 紧凑档应单行容纳 12 名干员，实际需 ${need12.toFixed(2)}u > 可用 ${availStripW.toFixed(2)}u`);
+
+  // 极限 5 排（10 个非空被 Ban 盟约）+ 2 行定向条总高须 ≤ 44vh（16:9 下 1u = 1.7778vh）
+  const singleRowH = avH + 0.06 + 0.58 + 2 * rowPadY + 0.12;
+  const worstTotalU = 1.65 + 5 * singleRowH + 4 * gridGap + 2.95 + 2 * cardPadY + 0.12;
+  const worstTotalVh = worstTotalU * 1.7778;
+  assert.ok(worstTotalVh <= 44, `极限 5 排赛前 Ban 面板整块高度应 ≤ 44vh，实测 ${worstTotalVh.toFixed(1)}vh`);
+
+  // 3) 赛前面板合并同行定向条 + 战中 + 号按内容签名复位（严禁依赖易变的 [pool] 对象引用）
+  assert.match(banTsx, /bp-recruit-bar/, '赛前覆盖层应将电话机与寻呼必出合并到同行 .bp-recruit-bar');
+  assert.match(banTsx, /isDense\s*=\s*!isStudio\s*&&\s*!spanFull\s*&&\s*cnt\s*>=\s*11/, '超过 10 名剩余干员应自动启用 is-dense 单行紧凑档');
+  assert.match(banTsx, /useEffect\(\(\)\s*=>\s*\{\s*setShowAllRecruit\(false\);\s*\},\s*\[poolSig\]\)/, '战中 + 号展开态必须按 poolSig 而非 pool 引用复位');
+
+  // 4) 全屏胶囊与窗口侧栏：禁用会触发 Windows 原生灰条的标准 scrollbar-width/color，统一使用 webkit 细条并取消协防嵌套滚动
+  for (const [label, css] of [['overlay.css', overlayCss], ['rail.css', railCss]]) {
+    assert.doesNotMatch(css, /\bscrollbar-width\s*:/, `${label} 严禁使用 scrollbar-width（Chromium/Electron 会覆盖 ::-webkit-scrollbar 退回原生灰条）`);
+    assert.doesNotMatch(css, /\bscrollbar-color\s*:/, `${label} 严禁使用 scrollbar-color（会退回原生滚动条）`);
+    assert.match(css, /\*::-webkit-scrollbar\s*\{[^}]*width\s*:\s*4px/, `${label} 必须声明 4px 细滚动条`);
+    assert.match(css, /\*::-webkit-scrollbar-button\s*\{[^}]*display\s*:\s*none/, `${label} 必须隐藏滚动条上下原生箭头按钮`);
+    assert.match(css, /\*::-webkit-scrollbar-thumb\s*\{/, `${label} 必须声明深色半透明滚动条滑块`);
+  }
+  const drawer = cssBlock(overlayCss, '.ov-top-drawer');
+  const drawerMaxVh = Number(drawer.match(/max-height\s*:\s*([\d.]+)vh/)?.[1] ?? 0);
+  assert.ok(drawerMaxVh >= 90, `全屏右上胶囊 max-height 应 ≥ 90vh 以避免展开时出现滚动条，当前 ${drawerMaxVh}vh`);
+  assert.match(cssBlock(overlayCss, '.ov-top-drawer-body .lr-assist-section'), /overflow-y\s*:\s*visible/, '全屏胶囊内协防区块不得出现嵌套滚动条');
+  assert.match(cssBlock(railCss, '.rail-body .lr-assist-section'), /overflow-y\s*:\s*visible/, '窗口侧栏内协防区块不得出现嵌套滚动条');
+});
+
+test('ready-board-projection: 准备态/观战态棋盘偏移推导、射影不变性及 LiveEngine c2s:307/s2c:310 联调', () => {
+  // 1) 默认常规四角推导准备态四角，精确吻合实测 DEFAULT_READY_BOARD_QUAD
+  const derivedDefault = projMod.deriveReadyBoardQuad(projMod.DEFAULT_BOARD_QUAD);
+  for (const k of ['topLeft', 'topRight', 'bottomRight', 'bottomLeft']) {
+    assert.ok(
+      Math.abs(derivedDefault[k].x - projMod.DEFAULT_READY_BOARD_QUAD[k].x) < 2e-4 &&
+      Math.abs(derivedDefault[k].y - projMod.DEFAULT_READY_BOARD_QUAD[k].y) < 2e-4,
+      `默认推导 ${k} 应与实测一致，实际 ${JSON.stringify(derivedDefault[k])} vs ${JSON.stringify(projMod.DEFAULT_READY_BOARD_QUAD[k])}`,
+    );
+  }
+
+  // 2) 非 16:9 屏幕（如 21:9 带鱼屏）用户校准常规四角后，射影推导自动保持严格对齐
+  const scaleX = 16 / 21;
+  const toUltrawide = (q) => ({
+    topLeft: { x: 0.5 + (q.topLeft.x - 0.5) * scaleX, y: q.topLeft.y },
+    topRight: { x: 0.5 + (q.topRight.x - 0.5) * scaleX, y: q.topRight.y },
+    bottomRight: { x: 0.5 + (q.bottomRight.x - 0.5) * scaleX, y: q.bottomRight.y },
+    bottomLeft: { x: 0.5 + (q.bottomLeft.x - 0.5) * scaleX, y: q.bottomLeft.y },
+  });
+  const uwBase = toUltrawide(projMod.DEFAULT_BOARD_QUAD);
+  const uwExpectedReady = toUltrawide(projMod.DEFAULT_READY_BOARD_QUAD);
+  const uwDerivedReady = projMod.deriveReadyBoardQuad(uwBase);
+  for (const k of ['topLeft', 'topRight', 'bottomRight', 'bottomLeft']) {
+    assert.ok(
+      Math.abs(uwDerivedReady[k].x - uwExpectedReady[k].x) < 2e-4 &&
+      Math.abs(uwDerivedReady[k].y - uwExpectedReady[k].y) < 2e-4,
+      `21:9 推导 ${k} 应保持射影不变，实际 ${JSON.stringify(uwDerivedReady[k])} vs ${JSON.stringify(uwExpectedReady[k])}`,
+    );
+  }
+
+  // 3) 偏移视角判定与 resolveActiveBoardQuad 优先级
+  assert.equal(projMod.isShiftedBoardState({ phase: 'prep', prepReady: false, viewingSeat: null, mySeat: 1 }), false);
+  assert.equal(projMod.isShiftedBoardState({ phase: 'prep', prepReady: true, viewingSeat: null, mySeat: 1 }), true);
+  assert.equal(projMod.isShiftedBoardState({ phase: 'prep', prepReady: false, viewingSeat: 3, mySeat: 1 }), true);
+  assert.equal(projMod.isShiftedBoardState({ phase: 'prep', prepReady: false, viewingSeat: 1, mySeat: 1 }), false);
+  assert.equal(projMod.isShiftedBoardState({ phase: 'battle', prepReady: true, viewingSeat: 3, mySeat: 1 }), false);
+  const customReady = {
+    topLeft: { x: 0.28, y: 0.24 },
+    topRight: { x: 0.85, y: 0.24 },
+    bottomRight: { x: 0.89, y: 0.66 },
+    bottomLeft: { x: 0.25, y: 0.66 },
+  };
+  assert.deepEqual(
+    projMod.resolveActiveBoardQuad({ boardQuad: projMod.DEFAULT_BOARD_QUAD, readyBoardQuad: customReady }, true),
+    customReady,
+    '存在手动校准的 readyBoardQuad 时应优先使用',
+  );
+  assert.deepEqual(
+    projMod.resolveActiveBoardQuad({ boardQuad: projMod.DEFAULT_BOARD_QUAD, readyBoardQuad: customReady }, false),
+    projMod.DEFAULT_BOARD_QUAD,
+    '非偏移态应始终使用常规 boardQuad',
+  );
+
+  // 4) LiveEngine 合成测试：c2s:307 乐观切换 + 500ms 内过滤途中旧 310 + 中途接入 310(state=3) 识别 + 进战斗自动复位
+  const data = loadChessData(root);
+  const eng = new LiveEngine(data, 1, true);
+  const mk302 = (code, round) => {
+    const b = Buffer.alloc(16);
+    b[0] = 1; b[1] = code; b[2] = round;
+    return b;
+  };
+  const mk310 = (seat, state, hp = 25) => {
+    const b = Buffer.alloc(2 + 14);
+    b.writeUInt16BE(1, 0);
+    b[2] = seat; b[5] = 1; b.writeUInt16BE(hp, 6); b[8] = state;
+    return b;
+  };
+  eng.push({ t: 1000, dir: 's2c', msg: 302, data: mk302(3, 1) });
+  assert.equal(eng.current.prepReady, false);
+  eng.push({ t: 2000, dir: 'c2s', msg: 307, data: Buffer.from([1]) });
+  assert.equal(eng.current.prepReady, true, 'c2s:307=01 应立即切至准备态');
+  // 途中旧 310(state=2) 在 500ms 内到达，不得误清准备态
+  eng.push({ t: 2040, dir: 's2c', msg: 310, data: mk310(1, 2) });
+  assert.equal(eng.current.prepReady, true, '500ms 内的途中旧 310(state=2) 不得覆盖刚发出的准备态');
+  // 服务器确认 310(state=3)
+  eng.push({ t: 2080, dir: 's2c', msg: 310, data: mk310(1, 3) });
+  assert.equal(eng.current.prepReady, true);
+  // 取消准备
+  eng.push({ t: 3000, dir: 'c2s', msg: 307, data: Buffer.from([0]) });
+  assert.equal(eng.current.prepReady, false, 'c2s:307=00 应立即取消准备态');
+  eng.push({ t: 3070, dir: 's2c', msg: 310, data: mk310(1, 2) });
+  assert.equal(eng.current.prepReady, false);
+  // 漏抓 c2s:307 时，仅凭 s2c:310(state=3) 也能识别准备态
+  eng.push({ t: 5000, dir: 's2c', msg: 310, data: mk310(1, 3) });
+  assert.equal(eng.current.prepReady, true, '仅收到 s2c:310(state=3) 时应能识别准备态');
+  // 进入战斗后自动复位
+  eng.push({ t: 6000, dir: 's2c', msg: 302, data: mk302(4, 1) });
+  assert.equal(eng.current.prepReady, false, '进入战斗后应自动复位 prepReady');
+
+  // 5) 真实录包全流程验证（准备→取消准备→再准备→开战复位）
+  const recPath = path.join(root, 'records', '2026-12-09_21-13-16_卡莱莎_卡屈灵突_通关.jsonl');
+  if (fs.existsSync(recPath)) {
+    const rec = readRecord(recPath);
+    const liveEng = new LiveEngine(data, rec.header.seat, true);
+    let readyTransitions = 0;
+    let cancelTransitions = 0;
+    let stuckInBattle = false;
+    let prevReady = false;
+    for (const f of rec.frames) {
+      liveEng.push(f);
+      const st = liveEng.current;
+      if (st.phase === 'prep') {
+        if (!prevReady && st.prepReady) readyTransitions++;
+        if (prevReady && !st.prepReady) cancelTransitions++;
+      } else if (st.prepReady) {
+        stuckInBattle = true;
+      }
+      prevReady = st.prepReady;
+    }
+    assert.ok(readyTransitions >= 8, `真实录包应检测到多次进入准备态，实测 ${readyTransitions}`);
+    assert.ok(cancelTransitions >= 2, `真实录包应检测到多次取消准备，实测 ${cancelTransitions}`);
+    assert.equal(stuckInBattle, false, '非休整阶段绝不得残留 prepReady=true');
+  }
+});
+
+console.log(`\n全部通过：${passed} / ${passed}`);

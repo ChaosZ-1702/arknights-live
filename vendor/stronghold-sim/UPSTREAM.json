@@ -1,0 +1,31 @@
+{
+  "sourceRepo": "https://github.com/sganggs/Stronghold-Protocol.git",
+  "license": "GPL-3.0-or-later",
+  "version": "0.4.2",
+  "commit": "a742ce37dc1cd131e0ad74764873d1cfae4dc8da",
+  "commitDate": "2026-12-18T00:25:16+08:00",
+  "commitSubject": "fix(sim): ceil additive max_factor and apply max_add independently in bondstackmax",
+  "commitNote": "Synced from a local fork patch stack on top of Stronghold-Protocol dev (including fixes under upstream PR review).",
+  "syncedAt": "2026-12-17T16:25:32.989Z",
+  "versions": [
+    "act3autochess-v3_1",
+    "act3autochess-v3_1_1"
+  ],
+  "localPatches": [
+    {
+      "summary": "Read-only per-unit garrison layer telemetry hooks (unitLayerGains); no combat/RNG behavior changes",
+      "files": [
+        "server/sim/battle/economy.js",
+        "server/sim/content/garrisons/battle.js",
+        "server/sim/content/support/index.js"
+      ]
+    }
+  ],
+  "stats": {
+    "jsFiles": 494,
+    "jsBytes": 6365447,
+    "dataFiles": 32,
+    "dataBytes": 13204130,
+    "totalBytes": 19569577
+  }
+}

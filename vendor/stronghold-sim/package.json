@@ -1,0 +1,9 @@
+{
+  "name": "stronghold-protocol-sim-core",
+  "version": "0.4.2",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "description": "Trimmed headless simulation engine subset extracted from Stronghold-Protocol for arknights-live",
+  "homepage": "https://github.com/sganggs/Stronghold-Protocol#readme"
+}

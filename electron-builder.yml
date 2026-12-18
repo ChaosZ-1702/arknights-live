@@ -1,0 +1,79 @@
+appId: com.arknights.live.sidebar
+productName: Arknights Live
+copyright: Copyright (c) 2026 arknights-live contributors
+
+directories:
+  output: release
+
+asar: false
+compression: maximum
+
+npmRebuild: false
+electronLanguages:
+  - zh-CN
+  - en-US
+
+files:
+  - dist/**/*
+  - renderer/**/*
+  - data/**/*
+  - package.json
+  - "!assets/**"
+  - "!**/*.map"
+  - "!scripts/**"
+  - "!bin/**"
+  - "!build/**"
+  - "!native/**"
+  - "!vendor/**"
+  - "!records/**"
+  - "!shots/**"
+  - "!exports/**"
+  - "!src/**"
+  - "!release/**"
+
+extraResources:
+  - from: bin/ak-cap.exe
+    to: bin/ak-cap.exe
+  - from: bin/ak-win.exe
+    to: bin/ak-win.exe
+  - from: scripts/live-capture.ps1
+    to: scripts/live-capture.ps1
+  - from: scripts/watch-window.ps1
+    to: scripts/watch-window.ps1
+  - from: scripts/sim-worker-host.mjs
+    to: scripts/sim-worker-host.mjs
+  - from: scripts/sim-spec-builder.mjs
+    to: scripts/sim-spec-builder.mjs
+  - from: vendor/stronghold-sim
+    to: vendor/stronghold-sim
+  - from: assets
+    to: assets
+  - from: ASSETS.md
+    to: ASSETS.md
+  - from: LICENSE
+    to: LICENSE
+
+win:
+  executableName: arknights-live
+  icon: build/icon.ico
+  target:
+    - target: zip
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Arknights Live
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  artifactName: ${name}-${version}-win-${arch}-setup.${ext}
+
+artifactName: ${name}-${version}-win-${arch}.${ext}

@@ -1,0 +1,334 @@
+/**
+ * 运行编译后的主进程、真实 ReplayController / LiveEngine / OverlayController 发送逻辑。
+ * 只替换 Electron、外部抓包和 worker，所有写入（含删除试验）限定在临时目录。
+ */
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL('../', import.meta.url));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-dual-'));
+const records = path.join(tmp, 'records');
+const captureDir = path.join(records, 'live', '2026-01-02_03-04-05');
+const pcap = path.join(captureDir, 'battle.pcapng');
+const matchDir = path.join(records, 'live', '2026-01-02_04-00-00');
+process.env.AK_RECORDS_DIR = records;
+process.env.AK_DEV_FEATURES = '0';
+const app = Object.assign(new EventEmitter(), {
+  whenReady: async () => {}, getPath: () => tmp, disableHardwareAcceleration() {},
+});
+const ipc = new Map(), shortcuts = new Map(), messages = [], output = [], dialogs = [];
+const invoke = (channel, ...args) => ipc.get(channel)({}, ...args);
+const last = name => messages.findLast(m => m.name === name)?.payload;
+const frame = () => last('frame');
+const display = { workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
+let session, overlay, menu, trashed;
+class Window extends EventEmitter {
+  webContents = { send: (name, payload) => messages.push({ name, payload: structuredClone(payload) }) };
+  isDestroyed() { return false; }
+  isMaximized() { return false; }
+  getBounds() { return display.workArea; }
+  setMaximizable() {}
+  setMinimumSize() {}
+  setBounds() {}
+  setMenu() {}
+  loadFile() {}
+  hide() {}
+}
+class Tray extends EventEmitter {
+  setToolTip() {}
+  setContextMenu() {}
+  isDestroyed() { return false; }
+  destroy() {}
+}
+const electron = {
+  app, BrowserWindow: Window, Tray,
+  ipcMain: { handle: (name, handler) => ipc.set(name, handler) },
+  screen: { getPrimaryDisplay: () => display, getDisplayMatching: () => display },
+  globalShortcut: {
+    register: (key, fn) => shortcuts.set(key, fn), isRegistered: key => shortcuts.has(key),
+    unregisterAll: () => shortcuts.clear(),
+  },
+  Menu: { buildFromTemplate: items => ({ popup: () => { menu = items; } }) },
+  nativeImage: { createEmpty: () => ({}) },
+  dialog: { showMessageBox: async (_, props) => { dialogs.push(props); return { response: 0 }; } },
+  shell: { trashItem: async file => {
+    assert.equal(path.dirname(file), records);
+    trashed = file; // 只验证传给系统回收站的路径，不操作系统回收站。
+  } },
+};
+require.cache[require.resolve('electron')] = { exports: electron };
+
+class Session extends EventEmitter {
+  current = { phase: 'waiting', dir: captureDir, capture: { pcap }, frames: 0 };
+  constructor() { super(); session = this; }
+  async start() { this.emit('status', this.current); }
+  async stop() {
+    this.current = { ...this.current, phase: 'saved' };
+    this.emit('saved', { continuing: false, file: path.join(records, 'final.jsonl') });
+    this.emit('finished', this.current);
+    return this.current;
+  }
+  hasElevatedHotkeys() { return false; }
+  begin(batch) {
+    this.current = { ...this.current, phase: 'playing', dir: matchDir, frames: 0 };
+    this.emit('match-start', { prematchFrames: [] });
+    this.emit('status', this.current);
+    this.current = { ...this.current, frames: batch.length };
+    this.emit('frames', batch);
+  }
+}
+require('../dist/live/session.js').LiveSession = Session;
+
+// 使用原有 updateFrame / updateSim，同时验证两扇窗口的实际 IPC。
+const windows = require('../dist/main/overlay-window.js');
+windows.OverlayController = class extends windows.OverlayController {
+  constructor(options) {
+    super(options);
+    overlay = this;
+    const sink = { isDestroyed: () => false, webContents: {
+      send: (name, payload) => output.push({ name, payload }),
+    } };
+    this.overlayWin = this.railWin = sink;
+    this.overlayReady = this.railReady = true;
+  }
+  start() {
+    assert.equal(this.lastFramePayload.listening, true);
+    assert.equal(this.lastFramePayload.state.round, 0);
+    assert.equal(this.lastSimPayload.result, null);
+    this.targetHwnd = '42';
+    this.active = true;
+  }
+  stop() { this.active = false; }
+  dispose() { this.stop(); }
+};
+const sims = require('../dist/main/sim-service.js');
+const jobs = [];
+sims.SimWorkerHostClient = class extends sims.SimWorkerHostClient {
+  run(job) { jobs.push(job); }
+};
+function complete(priority) {
+  const job = jobs.findLast(j => j.priority === priority);
+  assert.ok(job, 'missing job ' + priority);
+  const { round, seat, currentRound, isSelf, isFutureWave } = job.snapshot;
+  job.result({ round, seat, currentRound, isSelf, isFutureWave, seeds: job.seeds, origin: priority });
+}
+function item(file, label) {
+  invoke('records:context-menu', file);
+  return menu.find(i => i.label?.startsWith(label));
+}
+const { readRecord } = require('../dist/engine/record.js');
+const { parseGamePhase } = require('../dist/engine/parsers.js');
+function battle(frame, round) {
+  if (frame.msg !== 302 || frame.dir !== 's2c') return false;
+  const phase = parseGamePhase(frame.data);
+  return phase?.round === round && phase.phase === 'battle';
+}
+
+try {
+  fs.mkdirSync(matchDir, { recursive: true });
+  fs.mkdirSync(captureDir, { recursive: true });
+  fs.writeFileSync(pcap, 'test');
+  const a = path.join(records, 'a.jsonl'), b = path.join(records, 'b.jsonl');
+  fs.copyFileSync(path.join(root, 'records', '2026-12-05_17-49-21_大嘴莫布_莱谢卡维奥灵_通关.jsonl'), a);
+  fs.copyFileSync(path.join(root, 'records', '2026-11-26_21-17-00_苏苏洛_叙精奥_通关.jsonl'), b);
+  const { frames } = readRecord(a);
+  const batch = frames.slice(0, frames.findIndex(f => battle(f, 2)) + 1);
+  const at5 = frames.find(f => battle(f, 5)).t;
+  assert.ok(batch.length);
+  require('../dist/main/main.js');
+  await sleep(0);
+  invoke('ui:ready');
+  invoke('studio:mode:set', 'replay');
+  invoke('record:open', a);
+  invoke('replay:seekAt', at5);
+  complete('low');
+  assert.equal(overlay.lastFramePayload.state.round, 5);
+  assert.equal(overlay.lastSimPayload.result.origin, 'low');
+  output.length = 0;
+  invoke('live:start', {});
+  await sleep(0);
+  assert.equal(last('live:status').listening, true);
+  assert.equal(frame().source, 'replay');
+  assert.equal(frame().state.round, 5);
+  console.log('[PASS 1] offline preview / replace both caches before start / retain replay');
+
+  const before = output.length;
+  invoke('record:open', b);
+  assert.equal(frame().activeRecordFile, b);
+  assert.equal(frame().reset, true);
+  assert.equal(frame().listening, true);
+  invoke('replay:seekAt', frame().marks.find(m => m.round === 4).t);
+  assert.equal(frame().state.round, 4);
+  invoke('replay:restart');
+  assert.equal(frame().progress.t, 0);
+  invoke('replay:step');
+  assert.ok(frame().progress.cursor > 0);
+  invoke('record:open', a);
+  invoke('replay:seek', at5 - frame().t0);
+  invoke('replay:speed', 4);
+  invoke('replay:skipbattle', false);
+  assert.equal(frame().skipBattle, false);
+  assert.equal(frame().speed, 4);
+  const t = frame().progress.t;
+  invoke('replay:play');
+  assert.equal(output.length, before, '回放控制不得写入悬浮窗');
+  const playing = frame();
+  session.emit('prematch', { frames: batch.slice(0, 1) });
+  session.emit('prematch-clear');
+  session.begin(batch);
+  assert.equal(frame(), playing);
+  assert.equal(frame().playing, true);
+  assert.deepEqual(last('live:status').liveMeta, { phase: 'playing', round: 2, frames: batch.length });
+  await sleep(145);
+  invoke('replay:pause');
+  assert.ok(frame().progress.t > t);
+  assert.equal(frame().state.round, 5);
+  assert.equal(overlay.lastFramePayload.state.round, 2);
+  console.log('[PASS 2] waiting / switch files / seek / step / speed / playback through match start');
+
+  invoke('replay:seekAt', at5);
+  assert.match(invoke('sim:get').reason, /暂停自动推演/);
+  invoke('sim:view', { seat: frame().state.mySeat, run: true });
+  complete('low');
+  assert.equal(last('sim:state').result.origin, 'low');
+  complete('high');
+  assert.equal(overlay.lastSimPayload.result.origin, 'high');
+  assert.equal(invoke('sim:get').result.origin, 'low');
+  invoke('sim:run', { force: true });
+  complete('low');
+  assert.equal(overlay.lastSimPayload.result.origin, 'high');
+  // 悬浮窗 / 窄栏在 Studio 浏览回放期间点击 ↻ 重算，必须命中 live 管线而非 replay 管线。
+  const jobsBeforeOverlayRun = jobs.length;
+  ipc.get('sim:run')({ sender: overlay.overlayWin.webContents }, { force: true });
+  assert.equal(jobs.length, jobsBeforeOverlayRun + 1);
+  assert.equal(jobs.at(-1).priority, 'high');
+  assert.equal(jobs.at(-1).snapshot.round, 2);
+  complete('high');
+  assert.equal(overlay.lastSimPayload.result.origin, 'high');
+  assert.equal(invoke('sim:get').result.origin, 'low');
+  console.log('[PASS 3] deferAuto / sim:view / sim:run / overlay sender routing / simultaneous results');
+
+  const mark = invoke('mark:add', 'replay');
+  assert.equal(mark.file, path.join(records, 'markers', 'a.jsonl'));
+  const line = JSON.parse(fs.readFileSync(mark.file, 'utf8'));
+  assert.equal(line.mode, 'replay');
+  assert.equal(line.round, 5);
+  assert.equal(line.recordAt, frame().progress.t);
+  shortcuts.get('F8')();
+  overlay.lastF8At = 0;
+  session.emit('hotkey', { key: 'F8', fg: '42' });
+  const liveMarks = path.join(matchDir, 'markers.jsonl');
+  const rows = fs.readFileSync(liveMarks, 'utf8').trim().split('\n').map(s => JSON.parse(s));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].pcapBytes, 4);
+  assert.ok(rows.every(row => row.round === 2 && row.mode === 'live'));
+  invoke('replay:play');
+  const position = frame().progress.t;
+  invoke('studio:source:set', 'live');
+  assert.equal(frame().source, 'live');
+  assert.ok(frame().reset && frame().history.length);
+  assert.equal(frame().history.filter(s => s.kind === 'mark').length, 2);
+  assert.equal(invoke('mark:add').file, liveMarks);
+  assert.equal(last('sim:state').result.origin, 'high');
+  invoke('studio:source:set', 'replay');
+  assert.equal(frame().playing, false);
+  assert.ok(frame().reset && frame().progress.t >= position);
+  assert.equal(frame().history.filter(s => s.kind === 'mark').length, 1);
+  assert.equal(last('sim:state').result.origin, 'low');
+  console.log('[PASS 4] F8 / UI marker paths / separate histories / pause and restore');
+
+  const savedView = frame();
+  session.emit('saved', { continuing: true, file: path.join(records, 'new.jsonl'), dir: matchDir });
+  assert.equal(last('live:saved').continuing, true);
+  session.current = { phase: 'waiting', frames: 0, dir: captureDir, capture: { pcap } };
+  session.emit('match-end');
+  assert.equal(frame(), savedView);
+  assert.equal(frame().activeRecordFile, a);
+  assert.equal(overlay.lastFramePayload.state.round, 0);
+  session.begin(batch);
+  assert.equal(frame(), savedView);
+  for (const target of ['overlay', 'rail']) {
+    const liveFrames = output.filter(m => m.name === target + ':frame');
+    assert.ok(liveFrames.length && liveFrames.every(m => m.payload.listening && [0, 2].includes(m.payload.state.round)));
+    const results = output.filter(m => m.name === target + ':sim' && m.payload.result);
+    assert.ok(results.length && results.every(m => m.payload.result.origin === 'high'));
+  }
+  console.log('[PASS 5] continuous save / match end / next match / zero replay output on both windows');
+
+  for (const dir of [captureDir, matchDir]) {
+    const linked = path.join(records, path.basename(dir) + '_test.jsonl');
+    fs.writeFileSync(linked, '');
+    item(linked, '完全删除').click();
+    assert.equal(dialogs.at(-1).type, 'error');
+    assert.ok(fs.existsSync(linked) && fs.existsSync(pcap));
+  }
+  assert.equal(item(liveMarks, '移至回收站').enabled, false);
+  item(b, '完全删除').click();
+  await sleep(0);
+  assert.ok(!fs.existsSync(b));
+  assert.equal(frame().activeRecordFile, a);
+  const old = session;
+  await invoke('live:stop');
+  assert.equal(last('live:status').listening, false);
+  assert.equal(frame(), savedView);
+  old.emit('frames', batch);
+  assert.equal(overlay.lastFramePayload.state.round, 5);
+  console.log('[PASS 6] protect capture and match directories / delete old file / stop preserves replay');
+
+  invoke('live:start', {});
+  session.begin(batch);
+  item(a, '移至回收站').click();
+  await sleep(0);
+  assert.equal(dialogs.at(-1).type, 'warning', dialogs.at(-1).message);
+  assert.equal(trashed, a);
+  assert.equal(frame().activeRecordFile, null);
+  assert.equal(frame().source, 'live');
+  assert.equal(frame().state.round, 2);
+  assert.equal(invoke('studio:source:set', 'replay'), 'live');
+  await invoke('live:stop');
+  assert.equal(frame().listening, false);
+  assert.equal(frame().state.round, 0);
+  assert.equal(frame().history.length, 0);
+  console.log('[PASS 7] delete open replay / preserve live engine / stop returns live view to empty');
+  invoke('studio:mode:set', 'compact');
+  invoke('live:start', {});
+  assert.equal(frame().source, 'live');
+  assert.equal(frame().listening, true);
+  session.begin(batch);
+  assert.equal(frame().state.round, 2);
+  const next = path.join(records, 'next.jsonl');
+  fs.copyFileSync(a, next);
+  const count = output.length;
+  invoke('record:open', next);
+  invoke('replay:seekAt', at5);
+  const savedPosition = frame().progress;
+  assert.equal(frame().state.round, 5);
+  assert.equal(output.length, count);
+  assert.match(invoke('sim:get').reason, /暂停自动推演/);
+  invoke('sim:prefs:set', { enabled: false });
+  assert.equal(invoke('sim:get').status, 'disabled');
+  assert.equal(overlay.lastSimPayload.status, 'disabled');
+  invoke('sim:prefs:set', { enabled: true, seeds: 6 });
+  assert.match(invoke('sim:get').reason, /暂停自动推演/);
+  const jobCount = jobs.length;
+  session.current = { phase: 'waiting', dir: captureDir, frames: 0, capture: { pcap } };
+  session.emit('match-end');
+  assert.equal(jobs.length, jobCount + 1);
+  assert.equal(jobs.at(-1).priority, 'low');
+  complete('low');
+  assert.equal(invoke('sim:get').status, 'ready');
+  assert.equal(overlay.lastSimPayload.result, null);
+  assert.deepEqual(frame().progress, savedPosition);
+  await invoke('live:stop');
+  console.log('[PASS 8] fresh start / open during battle / mirrored preferences / auto resumes in waiting');
+} finally {
+  app.emit('will-quit');
+  fs.rmSync(tmp, { recursive: true, force: true });
+}

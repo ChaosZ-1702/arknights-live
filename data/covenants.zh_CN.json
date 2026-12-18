@@ -1,0 +1,357 @@
+{
+ "yanShip": {
+  "identifier": 1,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "炎",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【炎】干员攻击力提升（受层数影响）\n在场6名不同【炎】干员战斗开始时，【炎】干员每次攻击时造成攻击力一定比例的随机元素损伤；全场敌人元素损伤恢复速度提升（受层数影响）"
+ },
+ "sargonShip": {
+  "identifier": 2,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "萨尔贡",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【萨尔贡】干员开启技能时，所有【萨尔贡】干员攻击速度提升（有上限），持续一定时间（受层数影响）\n在场6名不同【萨尔贡】干员【萨尔贡】干员每次开启技能时，将在攻击范围内制造一个流沙地面。位于流沙地面上的敌人受到一定的迟钝效果（受层数影响），每5秒造成一次法术伤害（受层数影响）并束缚1秒；【萨尔贡】干员技能持续期间，攻击范围内的流沙地面使敌人的迟钝效果变为2倍，每秒受到一定法术伤害（受层数影响）"
+ },
+ "victoriaShip": {
+  "identifier": 3,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "维多利亚",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "携带装备的【维多利亚】干员造成的伤害提升（受层数影响）\n每叠加25层获得1件带有随机效果的维式重锤\n在场6名不同【维多利亚】干员【维多利亚】干员每携带1件装备攻击力提升，携带进阶装备时额外提升"
+ },
+ "kjeragShip": {
+  "identifier": 4,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "谢拉格",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【谢拉格】干员造成的伤害提升，对寒冷、冻结敌人获得额外提升（受层数影响）\n每叠加100层获得1件谢拉格不融冰\n在场6名不同【谢拉格】干员战场上每25秒吹过一阵寒风使场上的敌人寒冷一定时间（受层数影响）"
+ },
+ "egirShip": {
+  "identifier": 5,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "阿戈尔",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【阿戈尔】干员生命值提升（受层数影响）\n战斗开始时，【阿戈尔】干员会依次吞噬身前一格干员对其造成5000点物理伤害并获得其基础攻击力和阻挡数，并叠加等于被吞噬者等阶的盟约层数（【阿戈尔】之间优先对更靠左和靠上的干员发起吞噬）\n在场6名不同【阿戈尔】干员前3名【阿戈尔】干员首次被击倒时立刻复活"
+ },
+ "siracusaShip": {
+  "identifier": 6,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "叙拉古",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【叙拉古】干员部署后攻击速度提升，持续一定时间（受层数影响）\n在场6名不同【叙拉古】干员【叙拉古】干员部署后进入等时长的隐匿状态，【叙拉古】干员隐匿状态下和脱离隐匿10秒内对敌人攻击时有3%的概率造成一定真实伤害（受层数影响）并恐惧3秒"
+ },
+ "kazimierzShip": {
+  "identifier": 7,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "卡西米尔",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "每次有干员部署时，【卡西米尔】干员攻击力提升持续至战斗结束（上限受层数影响）\n在场6名不同【卡西米尔】干员【卡西米尔】地面干员被击倒时离场，并召唤整备区最右侧的【卡西米尔】干员上场（不改变当前盟约的激活状态）；【卡西米尔】干员开启技能或部署后30秒内攻击时附带攻击力55%的真实伤害"
+ },
+ "ursusShip": {
+  "identifier": 8,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "乌萨斯",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【乌萨斯】干员攻击力和生命值提升（受层数影响），【乌萨斯】干员击倒其他单位时为【乌萨斯】叠加2层临时层数\n在场6名不同【乌萨斯】干员【乌萨斯】干员所受伤害的一定比例（受层数影响）转化为持续10秒的生命流失，当伤害来源被击倒时不再流失生命；阻挡敌人期间，敌人每秒受到该干员攻击力一定比例的法术伤害（受层数影响）；【乌萨斯】干员击倒其他单位时叠加的临时层数提升至4层"
+ },
+ "iberiaShip": {
+  "identifier": 9,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "伊比利亚",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【伊比利亚】干员或炼金单元每次造成伤害时，使目标每秒受到该单位攻击力一定比例的持续法术伤害（受层数影响），至多叠加10次，持续10秒\n在场6名不同【伊比利亚】干员【伊比利亚】干员或炼金单元造成伤害时附带的持续法术伤害提升至2倍，并使目标移动速度-4%（至多-80%），持续10秒；【伊比利亚】干员或炼金单元每次造成伤害时，有一定概率使该次伤害弹射至周围一定范围内的敌人，造成300%攻击力的法术伤害"
+ },
+ "lethaniaShip": {
+  "identifier": 10,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "莱塔尼亚",
+  "tiers": [
+   3,
+   6
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【莱塔尼亚】干员和召唤物攻击力提升（受层数影响），场上敌方单位被击倒时在附近召唤“一个小节”（场上最多存在10个）\n在场6名不同【莱塔尼亚】干员召唤“一个小节”时有一定概率（受层数影响）改为召唤“一个乐部”，在场时使【莱塔尼亚】干员攻击速度提升，场上【莱塔尼亚】召唤物上限提升至20个；场上我方干员被击倒时会额外召唤“一个小节”"
+ },
+ "preciShip": {
+  "identifier": 11,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "精准",
+  "tiers": [
+   2,
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【精准】干员攻击力提升（受层数影响）\n在场3名不同【精准】干员生效范围变为【精准】干员和所有远程干员，且攻击无视一定的防御力和法术抗性"
+ },
+ "swiftShip": {
+  "identifier": 12,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "迅捷",
+  "tiers": [
+   2
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【迅捷】干员技能结束时有概率（受层数影响）立刻回复12点技力\n达到40层所有干员技能结束时有等概率额外回复15点技力"
+ },
+ "skillfulShip": {
+  "identifier": 13,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "灵巧",
+  "tiers": [
+   2
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【灵巧】干员及周围4格干员攻击速度提升（受层数影响）\n达到40层生效范围变为【灵巧】干员周围8格"
+ },
+ "steadShip": {
+  "identifier": 14,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "坚守",
+  "tiers": [
+   2,
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "所有干员生命值提升（受层数影响）\n在场3名不同【坚守】干员场上非【坚守】干员受到伤害时，所受伤害的40%由所有【坚守】干员平均承担。【坚守】干员受到伤害时，伤害来源将受到一定法术伤害（受层数影响，每0.2秒至多触发1次）和持续5秒的40%脆弱效果"
+ },
+ "deputShip": {
+  "identifier": 15,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "助力",
+  "tiers": [
+   2,
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "所有干员防御力提升（受层数影响），再部署时间减少\n休整期结束时，使当前所有已激活盟约层数+2\n在场3名不同【助力】干员改为层数+4"
+ },
+ "visiShip": {
+  "identifier": 16,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "远见",
+  "tiers": [
+   2
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": true,
+  "desc": "每叠加10层获得一次2资金\n首次达到80层所有【远见】干员购买价格永久-1资金\n首次达到150层所有【远见】干员购买价格额外永久-1资金\n（整备区的【远见】干员也可用于激活盟约）"
+ },
+ "miraShip": {
+  "identifier": 17,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "奇迹",
+  "tiers": [
+   2
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": true,
+  "desc": "刷新调度中心时，有概率使下次刷新不消耗资金（受层数影响）\n首次达到100层调度中心刷新时至少出现一名等同于当前调度中心等级的干员\n（整备区的【奇迹】干员也可用于激活盟约）"
+ },
+ "investShip": {
+  "identifier": 18,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "投资人",
+  "tiers": [
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": true,
+  "desc": "干员的“获得时”类特质每次触发2次\n达到100层“获得时”类特质每次触发3次\n（整备区的【投资人】干员也可用于激活盟约）"
+ },
+ "raidShip": {
+  "identifier": 19,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "突袭",
+  "tiers": [
+   2
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【突袭】干员10秒内未进行攻击或技能就绪时，若范围内没有敌人，则保留技力立即再部署至一名地面敌人周围，期间攻击力和生命值提升（受层数影响）\n达到50层所有干员攻击速度+50"
+ },
+ "indomShip": {
+  "identifier": 20,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "不屈",
+  "tiers": [
+   2,
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "地面干员被击倒时，有概率立即重新部署（受层数影响）\n在场3名不同【不屈】干员地面干员被击倒时使场上所有干员技力+5"
+ },
+ "maniShip": {
+  "identifier": 21,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "调和",
+  "tiers": [
+   1
+  ],
+  "stack": false,
+  "mode": "above",
+  "bench": false,
+  "desc": "激活时使场上核心盟约的激活人数+1，【调和】干员享受已激活的核心盟约的效果"
+ },
+ "emptyShip": {
+  "identifier": 22,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "协防干员",
+  "tiers": [
+   2
+  ],
+  "stack": false,
+  "mode": "above",
+  "bench": false,
+  "desc": "所有干员受到的物理和法术伤害-20%，【协防干员】伤害提升至120%，精锐【协防干员】造成伤害提升至140%"
+ },
+ "soloShip": {
+  "identifier": 23,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "独行",
+  "tiers": [
+   1
+  ],
+  "stack": false,
+  "mode": "below",
+  "bench": false,
+  "desc": "在场1名【独行】干员【独行】干员攻击力和生命值+60%，初始技力+15（在场2名及以上【独行】干员时失效）"
+ },
+ "suntShip": {
+  "identifier": 24,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "绝技",
+  "tiers": [
+   2,
+   5
+  ],
+  "stack": false,
+  "mode": "golden",
+  "bench": false,
+  "desc": "在场2名精锐状态的干员精锐状态的干员攻击力+30%\n在场5名精锐状态的干员精锐状态的干员技力消耗-30%\n（所有干员的精锐状态均可激活盟约）"
+ },
+ "docShip": {
+  "identifier": 25,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "聚合",
+  "tiers": [
+   2,
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【聚合】干员攻击范围内的我方单位每秒回复相当于该干员一定比例攻击力的生命值和一定比例攻击力的元素损伤（受层数影响）\n在场3名【聚合】干员【聚合】干员攻击范围内的所有干员获得一定比例的庇护（受层数影响）"
+ },
+ "arcaneShip": {
+  "identifier": 26,
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "name": "奥术",
+  "tiers": [
+   2,
+   3
+  ],
+  "stack": true,
+  "mode": "above",
+  "bench": false,
+  "desc": "【奥术】干员造成伤害时，额外附加一次一定攻击力的法术伤害（受层数影响）\n在场3名不同【奥术】干员场上所有敌人每次受到伤害时法术抗性降低（上限受层数影响）；【奥术】干员攻击范围内敌人的隐匿效果失效"
+ }
+}

@@ -1,0 +1,102 @@
+{
+  "activityId": "act3autochess",
+  "version": "V3_1_1",
+  "bosses": {
+    "boss_1": {
+      "round": 14,
+      "enemyId": "enemy_9013_acstmk",
+      "name": "假想敌：胄",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_01"
+    },
+    "boss_2": {
+      "round": 14,
+      "enemyId": "enemy_9017_achunt",
+      "name": "假想敌：铳",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_02"
+    },
+    "boss_3": {
+      "round": 14,
+      "enemyId": "enemy_9021_acduml",
+      "name": "假想敌：管",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_03"
+    },
+    "boss_4": {
+      "round": 14,
+      "enemyId": "enemy_1521_dslily",
+      "name": "盐风主教昆图斯",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_04"
+    },
+    "boss_6": {
+      "round": 14,
+      "enemyId": "enemy_9032_aclionk",
+      "name": "阿利斯泰尔，帝国余晖",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_06"
+    },
+    "boss_7": {
+      "round": 14,
+      "enemyId": "enemy_9033_acdeer",
+      "name": "“萨米的意志”",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_07"
+    },
+    "boss_11": {
+      "round": 14,
+      "enemyId": "enemy_9029_acfnc",
+      "name": "假想敌：械",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_08"
+    },
+    "boss_12": {
+      "round": 14,
+      "enemyId": "enemy_9035_acspider",
+      "name": "假想敌：茧",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_09"
+    },
+    "boss_13": {
+      "round": 14,
+      "enemyId": "enemy_9037_aceel",
+      "name": "假想敌：鳍",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_10"
+    },
+    "boss_17": {
+      "round": 14,
+      "enemyId": "enemy_2124_dyjsfg",
+      "name": "矩兽",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h07_11"
+    },
+    "boss_8": {
+      "round": 15,
+      "enemyId": "enemy_9013_acstmk_2",
+      "name": "假想敌：胄",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h08_01"
+    },
+    "boss_9": {
+      "round": 15,
+      "enemyId": "enemy_9017_achunt_2",
+      "name": "假想敌：铳",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h08_02"
+    },
+    "boss_10": {
+      "round": 15,
+      "enemyId": "enemy_9021_acduml_2",
+      "name": "假想敌：管",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h08_03"
+    },
+    "boss_14": {
+      "round": 15,
+      "enemyId": "enemy_9029_acfnc_2",
+      "name": "假想敌：械",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h08_04"
+    },
+    "boss_15": {
+      "round": 15,
+      "enemyId": "enemy_9035_acspider_2",
+      "name": "假想敌：茧",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h08_05"
+    },
+    "boss_16": {
+      "round": 15,
+      "enemyId": "enemy_9037_aceel_2",
+      "name": "假想敌：鳍",
+      "level": "Activities/ACT3AUTOCHESS/level_act3autochess_h08_06"
+    }
+  }
+}

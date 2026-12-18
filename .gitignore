@@ -1,0 +1,24 @@
+# Build & packaging outputs
+node_modules/
+dist/
+bin/
+release/
+*.log
+
+# Local personal match recordings, captures, screenshots & exports
+records/
+shots/
+exports/
+debug/
+
+# OS / editor / local backups & private agent instructions
+.DS_Store
+Thumbs.db
+.env
+.env.local
+.env.release
+.env.release.*
+AGENTS.md
+.git-backup-*/
+__pycache__/
+*.pyc

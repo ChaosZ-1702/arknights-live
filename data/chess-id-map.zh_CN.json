@@ -1,0 +1,6951 @@
+{
+ "source": "ArknightsGameData/zh_CN/gamedata/excel (activity_table.V3_1_1)",
+ "mode": "act3autochess",
+ "version": "V3_1_1",
+ "counts": {
+  "chess": 428,
+  "bond": 26
+ },
+ "chess": {
+  "chess_char_2_01_a": {
+   "kind": "char",
+   "identifier": 0,
+   "charId": "char_499_kaitou",
+   "name": "折光",
+   "upgradeChessId": "chess_char_2_01_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "preciShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【莱塔尼亚】【精准】层数<@ba.vup>+3</>",
+   "shopLevelSortId": 1,
+   "chessLevel": 2
+  },
+  "chess_char_2_01_b": {
+   "kind": "char",
+   "identifier": 1,
+   "charId": "char_499_kaitou",
+   "name": "折光",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "preciShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【莱塔尼亚】【精准】层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_01_a"
+  },
+  "chess_char_3_01_a": {
+   "kind": "char",
+   "identifier": 2,
+   "charId": "char_4047_pianst",
+   "name": "车尔尼",
+   "upgradeChessId": "chess_char_3_01_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "steadShip"
+   ],
+   "desc": "<获得时>获得一件“莱塔尼亚小鼓”",
+   "shopLevelSortId": 1,
+   "chessLevel": 3
+  },
+  "chess_char_3_01_b": {
+   "kind": "char",
+   "identifier": 3,
+   "charId": "char_4047_pianst",
+   "name": "车尔尼",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "steadShip"
+   ],
+   "desc": "<获得时>获得两件“莱塔尼亚小鼓”",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_01_a"
+  },
+  "chess_char_4_01_a": {
+   "kind": "char",
+   "identifier": 4,
+   "charId": "char_4046_ebnhlz",
+   "backupCharId": "char_612_accast",
+   "name": "黑键",
+   "upgradeChessId": "chess_char_4_01_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】层数<@ba.vup>+1</>（每回合至多叠加14层）",
+   "shopLevelSortId": 1,
+   "chessLevel": 4
+  },
+  "chess_char_4_01_b": {
+   "kind": "char",
+   "identifier": 5,
+   "charId": "char_4046_ebnhlz",
+   "backupCharId": "char_612_accast",
+   "name": "黑键",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】层数<@ba.vup>+2</>（每回合至多叠加28层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_01_a"
+  },
+  "chess_char_3_02_a": {
+   "kind": "char",
+   "identifier": 6,
+   "charId": "char_426_billro",
+   "backupCharId": "char_612_accast",
+   "name": "卡涅利安",
+   "upgradeChessId": "chess_char_3_02_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "sargonShip",
+    "swiftShip"
+   ],
+   "desc": "<获得时>获得一件“迅捷作战粮”",
+   "shopLevelSortId": 2,
+   "chessLevel": 3
+  },
+  "chess_char_3_02_b": {
+   "kind": "char",
+   "identifier": 7,
+   "charId": "char_426_billro",
+   "backupCharId": "char_612_accast",
+   "name": "卡涅利安",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "sargonShip",
+    "swiftShip"
+   ],
+   "desc": "<获得时>获得两件“迅捷作战粮”",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_02_a"
+  },
+  "chess_char_4_02_a": {
+   "kind": "char",
+   "identifier": 8,
+   "charId": "char_180_amgoat",
+   "backupCharId": "char_604_ccast",
+   "name": "艾雅法拉",
+   "upgradeChessId": "chess_char_4_02_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>【莱塔尼亚】【奥术】每叠加2层，本干员技力自然回复速度<@ba.vup>+0.02</>/秒，攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 2,
+   "chessLevel": 4
+  },
+  "chess_char_4_02_b": {
+   "kind": "char",
+   "identifier": 9,
+   "charId": "char_180_amgoat",
+   "backupCharId": "char_604_ccast",
+   "name": "艾雅法拉",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>【莱塔尼亚】【奥术】每叠加1层，本干员技力自然回复速度<@ba.vup>+0.02</>/秒，攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_02_a"
+  },
+  "chess_char_5_01_a": {
+   "kind": "char",
+   "identifier": 10,
+   "charId": "char_1016_agoat2",
+   "backupCharId": "char_613_acmedc",
+   "name": "纯烬艾雅法拉",
+   "upgradeChessId": "chess_char_5_01_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "lethaniaShip",
+    "visiShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】【聚合】层数<@ba.vup>+2</>（每场战斗至多叠加20层）",
+   "shopLevelSortId": 1,
+   "chessLevel": 5
+  },
+  "chess_char_5_01_b": {
+   "kind": "char",
+   "identifier": 11,
+   "charId": "char_1016_agoat2",
+   "backupCharId": "char_613_acmedc",
+   "name": "纯烬艾雅法拉",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "lethaniaShip",
+    "visiShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】【聚合】层数<@ba.vup>+4</>（每场战斗至多叠加40层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_01_a"
+  },
+  "chess_char_1_01_a": {
+   "kind": "char",
+   "identifier": 12,
+   "charId": "char_4207_branch",
+   "name": "折桠",
+   "upgradeChessId": "chess_char_1_01_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "indomShip"
+   ],
+   "desc": "<进入休整期时>转化<@ba.vup>2</>层【乌萨斯】临时层数为固定层数",
+   "shopLevelSortId": 1,
+   "chessLevel": 1
+  },
+  "chess_char_1_01_b": {
+   "kind": "char",
+   "identifier": 13,
+   "charId": "char_4207_branch",
+   "name": "折桠",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "indomShip"
+   ],
+   "desc": "<进入休整期时>转化<@ba.vup>4</>层【乌萨斯】临时层数为固定层数",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_01_a"
+  },
+  "chess_char_3_03_a": {
+   "kind": "char",
+   "identifier": 14,
+   "charId": "char_4224_turdus",
+   "name": "乌啾",
+   "upgradeChessId": "chess_char_3_03_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "docShip"
+   ],
+   "desc": "<进入休整期时>场上每有一名【乌萨斯】干员，转化<@ba.vup>1</>层【乌萨斯】临时层数为固定层数",
+   "shopLevelSortId": 3,
+   "chessLevel": 3
+  },
+  "chess_char_3_03_b": {
+   "kind": "char",
+   "identifier": 15,
+   "charId": "char_4224_turdus",
+   "name": "乌啾",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "docShip"
+   ],
+   "desc": "<进入休整期时>场上每有一名【乌萨斯】干员，转化<@ba.vup>2</>层【乌萨斯】临时层数为固定层数",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_03_a"
+  },
+  "chess_char_4_03_a": {
+   "kind": "char",
+   "identifier": 16,
+   "charId": "char_188_helage",
+   "backupCharId": "char_601_cguard",
+   "name": "赫拉格",
+   "upgradeChessId": "chess_char_4_03_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【乌萨斯】【突袭】层数<@ba.vup>+4</>（每场战斗至多叠加12层）",
+   "shopLevelSortId": 3,
+   "chessLevel": 4
+  },
+  "chess_char_4_03_b": {
+   "kind": "char",
+   "identifier": 17,
+   "charId": "char_188_helage",
+   "backupCharId": "char_601_cguard",
+   "name": "赫拉格",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【乌萨斯】【突袭】层数<@ba.vup>+8</>（每场战斗至多叠加24层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_03_a"
+  },
+  "chess_char_4_04_a": {
+   "kind": "char",
+   "identifier": 18,
+   "charId": "char_4226_veen",
+   "name": "维伊",
+   "upgradeChessId": "chess_char_4_04_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip"
+   ],
+   "desc": "<战斗中>【乌萨斯】每叠加2层，本干员攻击速度<@ba.vup>+1</>",
+   "shopLevelSortId": 4,
+   "chessLevel": 4
+  },
+  "chess_char_4_04_b": {
+   "kind": "char",
+   "identifier": 19,
+   "charId": "char_4226_veen",
+   "name": "维伊",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip"
+   ],
+   "desc": "<战斗中>【乌萨斯】每叠加1层，本干员攻击速度<@ba.vup>+1</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_04_a"
+  },
+  "chess_char_5_02_a": {
+   "kind": "char",
+   "identifier": 20,
+   "charId": "char_1051_headb2",
+   "backupCharId": "char_617_sharp2",
+   "name": "怒潮凛冬",
+   "upgradeChessId": "chess_char_5_02_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "miraShip"
+   ],
+   "desc": "<战斗中>【乌萨斯】【奇迹】每叠加10层，本干员技力自然回复速度<@ba.vup>+0.1</>/秒，攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 2,
+   "chessLevel": 5
+  },
+  "chess_char_5_02_b": {
+   "kind": "char",
+   "identifier": 21,
+   "charId": "char_1051_headb2",
+   "backupCharId": "char_617_sharp2",
+   "name": "怒潮凛冬",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "miraShip"
+   ],
+   "desc": "<战斗中>【乌萨斯】【奇迹】每叠加10层，本干员技力自然回复速度<@ba.vup>+0.2</>/秒，攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_02_a"
+  },
+  "chess_char_2_02_a": {
+   "kind": "char",
+   "identifier": 22,
+   "charId": "char_129_bluep",
+   "name": "蓝毒",
+   "upgradeChessId": "chess_char_2_02_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip"
+   ],
+   "desc": "<战斗中>【伊比利亚】每叠加2层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 2,
+   "chessLevel": 2
+  },
+  "chess_char_2_02_b": {
+   "kind": "char",
+   "identifier": 23,
+   "charId": "char_129_bluep",
+   "name": "蓝毒",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip"
+   ],
+   "desc": "<战斗中>【伊比利亚】每叠加1层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_02_a"
+  },
+  "chess_char_3_04_a": {
+   "kind": "char",
+   "identifier": 24,
+   "charId": "char_4066_highmo",
+   "name": "海沫",
+   "upgradeChessId": "chess_char_3_04_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "skillfulShip"
+   ],
+   "desc": "<休整期结束时>自身售出价格<@ba.vup>+1</>（自身售出价格至多为4）",
+   "shopLevelSortId": 4,
+   "chessLevel": 3
+  },
+  "chess_char_3_04_b": {
+   "kind": "char",
+   "identifier": 25,
+   "charId": "char_4066_highmo",
+   "name": "海沫",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "skillfulShip"
+   ],
+   "desc": "<休整期结束时>自身售出价格<@ba.vup>+2</>（自身售出价格至多为8）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_04_a"
+  },
+  "chess_char_3_05_a": {
+   "kind": "char",
+   "identifier": 26,
+   "charId": "char_4232_hbound",
+   "name": "旅骨",
+   "upgradeChessId": "chess_char_3_05_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "preciShip"
+   ],
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约叠加等同于其售出价格的层数",
+   "shopLevelSortId": 5,
+   "chessLevel": 3
+  },
+  "chess_char_3_05_b": {
+   "kind": "char",
+   "identifier": 27,
+   "charId": "char_4232_hbound",
+   "name": "旅骨",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "preciShip"
+   ],
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约叠加等同于其售出价格2倍的层数",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_05_a"
+  },
+  "chess_char_5_03_a": {
+   "kind": "char",
+   "identifier": 28,
+   "charId": "char_4009_irene",
+   "backupCharId": "char_601_cguard",
+   "name": "艾丽妮",
+   "upgradeChessId": "chess_char_5_03_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "soloShip"
+   ],
+   "desc": "<战斗中>【伊比利亚】每叠加2层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 3,
+   "chessLevel": 5
+  },
+  "chess_char_5_03_b": {
+   "kind": "char",
+   "identifier": 29,
+   "charId": "char_4009_irene",
+   "backupCharId": "char_601_cguard",
+   "name": "艾丽妮",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "soloShip"
+   ],
+   "desc": "<战斗中>【伊比利亚】每叠加1层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_03_a"
+  },
+  "chess_char_4_05_a": {
+   "kind": "char",
+   "identifier": 30,
+   "charId": "char_400_weedy",
+   "backupCharId": "char_615_acspec",
+   "name": "温蒂",
+   "upgradeChessId": "chess_char_4_05_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "steadShip"
+   ],
+   "desc": "售出价格为<@ba.vup>3</>",
+   "shopLevelSortId": 5,
+   "chessLevel": 4
+  },
+  "chess_char_4_05_b": {
+   "kind": "char",
+   "identifier": 31,
+   "charId": "char_400_weedy",
+   "backupCharId": "char_615_acspec",
+   "name": "温蒂",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "steadShip"
+   ],
+   "desc": "售出价格为<@ba.vup>6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_05_a"
+  },
+  "chess_char_4_06_a": {
+   "kind": "char",
+   "identifier": 32,
+   "charId": "char_4042_lumen",
+   "name": "流明",
+   "upgradeChessId": "chess_char_4_06_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "docShip"
+   ],
+   "desc": "<战斗结束时>每有一名存活的我方干员，使已激活的【伊比利亚】【聚合】层数<@ba.vup>+1</>",
+   "shopLevelSortId": 6,
+   "chessLevel": 4
+  },
+  "chess_char_4_06_b": {
+   "kind": "char",
+   "identifier": 33,
+   "charId": "char_4042_lumen",
+   "name": "流明",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "docShip"
+   ],
+   "desc": "<战斗结束时>每有一名存活的我方干员，使已激活的【伊比利亚】【聚合】层数<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_06_a"
+  },
+  "chess_char_5_04_a": {
+   "kind": "char",
+   "identifier": 34,
+   "charId": "char_293_thorns",
+   "backupCharId": "char_617_sharp2",
+   "name": "棘刺",
+   "upgradeChessId": "chess_char_5_04_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "arcaneShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【伊比利亚】【奥术】叠加等同于场上所有干员售出价格的层数（每回合至多叠加16层）",
+   "shopLevelSortId": 4,
+   "chessLevel": 5
+  },
+  "chess_char_5_04_b": {
+   "kind": "char",
+   "identifier": 35,
+   "charId": "char_293_thorns",
+   "backupCharId": "char_617_sharp2",
+   "name": "棘刺",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "arcaneShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【伊比利亚】【奥术】叠加等同于场上所有干员售出价格2倍的层数（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_04_a"
+  },
+  "chess_char_6_01_a": {
+   "kind": "char",
+   "identifier": 36,
+   "charId": "char_1039_thorn2",
+   "backupCharId": "char_615_acspec",
+   "name": "引星棘刺",
+   "upgradeChessId": "chess_char_6_01_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【伊比利亚】【迅捷】层数<@ba.vup>+16</>",
+   "shopLevelSortId": 1,
+   "chessLevel": 6
+  },
+  "chess_char_6_01_b": {
+   "kind": "char",
+   "identifier": 37,
+   "charId": "char_1039_thorn2",
+   "backupCharId": "char_615_acspec",
+   "name": "引星棘刺",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【伊比利亚】【迅捷】层数<@ba.vup>+32</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_01_a"
+  },
+  "chess_char_3_06_a": {
+   "kind": "char",
+   "identifier": 38,
+   "charId": "char_4222_taraxa",
+   "name": "风絮",
+   "upgradeChessId": "chess_char_3_06_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "docShip"
+   ],
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【炎】【聚合】层数<@ba.vup>+2</>（每回合至多叠加16层）",
+   "shopLevelSortId": 6,
+   "chessLevel": 3
+  },
+  "chess_char_3_06_b": {
+   "kind": "char",
+   "identifier": 39,
+   "charId": "char_4222_taraxa",
+   "name": "风絮",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "docShip"
+   ],
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【炎】【聚合】层数<@ba.vup>+4</>（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_06_a"
+  },
+  "chess_char_4_07_a": {
+   "kind": "char",
+   "identifier": 40,
+   "charId": "char_2026_yu",
+   "backupCharId": "char_610_acfend",
+   "name": "余",
+   "upgradeChessId": "chess_char_4_07_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip"
+   ],
+   "desc": "<战斗中>周围八格每有一名敌人触发元素损伤爆发使自身已激活的盟约层数<@ba.vup>+1</>（每回合至多叠加8层）",
+   "shopLevelSortId": 7,
+   "chessLevel": 4
+  },
+  "chess_char_4_07_b": {
+   "kind": "char",
+   "identifier": 41,
+   "charId": "char_2026_yu",
+   "backupCharId": "char_610_acfend",
+   "name": "余",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip"
+   ],
+   "desc": "<战斗中>周围八格每有一名敌人触发元素损伤爆发使自身已激活的盟约层数<@ba.vup>+2</>（每回合至多叠加16层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_07_a"
+  },
+  "chess_char_5_05_a": {
+   "kind": "char",
+   "identifier": 42,
+   "charId": "char_2025_shu",
+   "backupCharId": "char_610_acfend",
+   "name": "黍",
+   "upgradeChessId": "chess_char_5_05_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "visiShip"
+   ],
+   "desc": "<获得时>【炎】层数<@ba.vup>+8</>，【远见】层数<@ba.vup>+4</>",
+   "shopLevelSortId": 5,
+   "chessLevel": 5
+  },
+  "chess_char_5_05_b": {
+   "kind": "char",
+   "identifier": 43,
+   "charId": "char_2025_shu",
+   "backupCharId": "char_610_acfend",
+   "name": "黍",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "visiShip"
+   ],
+   "desc": "<获得时>【炎】层数<@ba.vup>+16</>，【远见】层数<@ba.vup>+8</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_05_a"
+  },
+  "chess_char_6_02_a": {
+   "kind": "char",
+   "identifier": 44,
+   "charId": "char_1040_blaze2",
+   "backupCharId": "char_604_ccast",
+   "name": "烛煌",
+   "upgradeChessId": "chess_char_6_02_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "victoriaShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人触发元素损伤爆发使已激活的【炎】【维多利亚】层数<@ba.vup>+1</>（每回合至多叠加12层）",
+   "shopLevelSortId": 2,
+   "chessLevel": 6
+  },
+  "chess_char_6_02_b": {
+   "kind": "char",
+   "identifier": 45,
+   "charId": "char_1040_blaze2",
+   "backupCharId": "char_604_ccast",
+   "name": "烛煌",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "victoriaShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人触发元素损伤爆发使已激活的【炎】【维多利亚】层数<@ba.vup>+2</>（每回合至多叠加24层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_02_a"
+  },
+  "chess_char_1_02_a": {
+   "kind": "char",
+   "identifier": 46,
+   "charId": "char_127_estell",
+   "name": "艾丝黛尔",
+   "upgradeChessId": "chess_char_1_02_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "soloShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】层数<@ba.vup>+3</>（每回合至多叠加3层）",
+   "shopLevelSortId": 2,
+   "chessLevel": 1
+  },
+  "chess_char_1_02_b": {
+   "kind": "char",
+   "identifier": 47,
+   "charId": "char_127_estell",
+   "name": "艾丝黛尔",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "soloShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】层数<@ba.vup>+6</>（每回合至多叠加6层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_02_a"
+  },
+  "chess_char_2_03_a": {
+   "kind": "char",
+   "identifier": 48,
+   "charId": "char_381_bubble",
+   "name": "泡泡",
+   "upgradeChessId": "chess_char_2_03_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "steadShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【坚守】层数<@ba.vup>+5</>（每回合至多叠加5层）",
+   "shopLevelSortId": 3,
+   "chessLevel": 2
+  },
+  "chess_char_2_03_b": {
+   "kind": "char",
+   "identifier": 49,
+   "charId": "char_381_bubble",
+   "name": "泡泡",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "steadShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【坚守】层数<@ba.vup>+10</>（每回合至多叠加10层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_03_a"
+  },
+  "chess_char_2_04_a": {
+   "kind": "char",
+   "identifier": 50,
+   "charId": "char_4139_papyrs",
+   "name": "莎草",
+   "upgradeChessId": "chess_char_2_04_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "docShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使身前一格干员回复<@ba.vup>2</>点技力",
+   "shopLevelSortId": 4,
+   "chessLevel": 2
+  },
+  "chess_char_2_04_b": {
+   "kind": "char",
+   "identifier": 51,
+   "charId": "char_4139_papyrs",
+   "name": "莎草",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "docShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使身前一格干员回复<@ba.vup>4</>点技力",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_04_a"
+  },
+  "chess_char_4_08_a": {
+   "kind": "char",
+   "identifier": 52,
+   "charId": "char_416_zumama",
+   "backupCharId": "char_609_acguad",
+   "name": "森蚺",
+   "upgradeChessId": "chess_char_4_08_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【萨尔贡】【不屈】盟约层数+6（每回合至多叠加12层）",
+   "shopLevelSortId": 8,
+   "chessLevel": 4
+  },
+  "chess_char_4_08_b": {
+   "kind": "char",
+   "identifier": 53,
+   "charId": "char_416_zumama",
+   "backupCharId": "char_609_acguad",
+   "name": "森蚺",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【萨尔贡】【不屈】盟约层数+12（每回合至多叠加24层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_08_a"
+  },
+  "chess_char_5_06_a": {
+   "kind": "char",
+   "identifier": 54,
+   "charId": "char_4058_pepe",
+   "backupCharId": "char_609_acguad",
+   "name": "佩佩",
+   "upgradeChessId": "chess_char_5_06_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>周围八格每有一名敌人或干员进入沉睡或眩晕时使自身及身后一格干员已激活的盟约层数<@ba.vup>+1</>（每回合至多叠加9层）",
+   "shopLevelSortId": 6,
+   "chessLevel": 5
+  },
+  "chess_char_5_06_b": {
+   "kind": "char",
+   "identifier": 55,
+   "charId": "char_4058_pepe",
+   "backupCharId": "char_609_acguad",
+   "name": "佩佩",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>周围八格每有一名敌人或干员进入沉睡或眩晕时使自身及身后一格干员已激活的盟约层数<@ba.vup>+2</>（每回合至多叠加18层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_06_a"
+  },
+  "chess_char_3_07_a": {
+   "kind": "char",
+   "identifier": 56,
+   "charId": "char_422_aurora",
+   "name": "极光",
+   "upgradeChessId": "chess_char_3_07_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip"
+   ],
+   "desc": "<战斗中>对每名敌人首次造成伤害时使目标陷入<@ba.vup>4秒</>寒冷",
+   "shopLevelSortId": 7,
+   "chessLevel": 3
+  },
+  "chess_char_3_07_b": {
+   "kind": "char",
+   "identifier": 57,
+   "charId": "char_422_aurora",
+   "name": "极光",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip"
+   ],
+   "desc": "<战斗中>对每名敌人首次造成伤害时使目标陷入<@ba.vup>8秒</>寒冷",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_07_a"
+  },
+  "chess_char_2_05_a": {
+   "kind": "char",
+   "identifier": 58,
+   "charId": "char_4211_snhunt",
+   "name": "雪猎",
+   "upgradeChessId": "chess_char_2_05_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "preciShip"
+   ],
+   "desc": "<获得时>【谢拉格】【精准】层数<@ba.vup>+4</>",
+   "shopLevelSortId": 5,
+   "chessLevel": 2
+  },
+  "chess_char_2_05_b": {
+   "kind": "char",
+   "identifier": 59,
+   "charId": "char_4211_snhunt",
+   "name": "雪猎",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "preciShip"
+   ],
+   "desc": "<获得时>【谢拉格】【精准】层数<@ba.vup>+8</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_05_a"
+  },
+  "chess_char_3_08_a": {
+   "kind": "char",
+   "identifier": 60,
+   "charId": "char_4013_kjera",
+   "name": "耶拉",
+   "upgradeChessId": "chess_char_3_08_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "miraShip"
+   ],
+   "desc": "<获得时>获得一件“谢拉格不融冰”",
+   "shopLevelSortId": 8,
+   "chessLevel": 3
+  },
+  "chess_char_3_08_b": {
+   "kind": "char",
+   "identifier": 61,
+   "charId": "char_4013_kjera",
+   "name": "耶拉",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "miraShip"
+   ],
+   "desc": "<获得时>获得两件“谢拉格不融冰”",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_08_a"
+  },
+  "chess_char_3_09_a": {
+   "kind": "char",
+   "identifier": 62,
+   "charId": "char_174_slbell",
+   "name": "初雪",
+   "upgradeChessId": "chess_char_3_09_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "emptyShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人进入冻结使已激活的【谢拉格】层数<@ba.vup>+1</>（每回合至多叠加16层）",
+   "shopLevelSortId": 9,
+   "chessLevel": 3
+  },
+  "chess_char_3_09_b": {
+   "kind": "char",
+   "identifier": 63,
+   "charId": "char_174_slbell",
+   "name": "初雪",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "emptyShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人进入冻结使已激活的【谢拉格】层数<@ba.vup>+2</>（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_09_a"
+  },
+  "chess_char_4_09_a": {
+   "kind": "char",
+   "identifier": 64,
+   "charId": "char_206_gnosis",
+   "backupCharId": "char_614_acsupo",
+   "name": "灵知",
+   "upgradeChessId": "chess_char_4_09_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip"
+   ],
+   "desc": "<获得时>获得一次特殊刷新，下次刷新至少出现一名谢拉格干员",
+   "shopLevelSortId": 9,
+   "chessLevel": 4
+  },
+  "chess_char_4_09_b": {
+   "kind": "char",
+   "identifier": 65,
+   "charId": "char_206_gnosis",
+   "backupCharId": "char_614_acsupo",
+   "name": "灵知",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip"
+   ],
+   "desc": "<获得时>获得一次特殊刷新，下次刷新至少出现两名谢拉格干员",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_09_a"
+  },
+  "chess_char_5_07_a": {
+   "kind": "char",
+   "identifier": 66,
+   "charId": "char_1046_sbell2",
+   "backupCharId": "char_612_accast",
+   "name": "圣聆初雪",
+   "upgradeChessId": "chess_char_5_07_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人陷入冻结自身回复<@ba.vup>1</>点技力，并使已激活的【谢拉格】层数<@ba.vup>+1</>（每回合至多叠加24层）",
+   "shopLevelSortId": 7,
+   "chessLevel": 5
+  },
+  "chess_char_5_07_b": {
+   "kind": "char",
+   "identifier": 67,
+   "charId": "char_1046_sbell2",
+   "backupCharId": "char_612_accast",
+   "name": "圣聆初雪",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人冻结自身回复<@ba.vup>2</>点技力，并使已激活的【谢拉格】层数<@ba.vup>+2</>（每回合至多叠加48层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_07_a"
+  },
+  "chess_char_5_08_a": {
+   "kind": "char",
+   "identifier": 68,
+   "charId": "char_1045_svash2",
+   "backupCharId": "char_608_acpion",
+   "name": "凛御银灰",
+   "upgradeChessId": "chess_char_5_08_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "skillfulShip",
+    "investShip"
+   ],
+   "desc": "<战斗中>自身及身前一格【谢拉格】【灵巧】干员每场战斗的叠层上限<@ba.vup>+75%</>",
+   "shopLevelSortId": 8,
+   "chessLevel": 5
+  },
+  "chess_char_5_08_b": {
+   "kind": "char",
+   "identifier": 69,
+   "charId": "char_1045_svash2",
+   "backupCharId": "char_608_acpion",
+   "name": "凛御银灰",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "skillfulShip",
+    "investShip"
+   ],
+   "desc": "<战斗中>自身及身前一格【谢拉格】【灵巧】干员每场战斗的叠层上限<@ba.vup>+150%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_08_a"
+  },
+  "chess_char_1_03_a": {
+   "kind": "char",
+   "identifier": 70,
+   "charId": "char_143_ghost",
+   "name": "幽灵鲨",
+   "upgradeChessId": "chess_char_1_03_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数<@ba.vup>+1</>（每回合至多叠加1层）",
+   "shopLevelSortId": 3,
+   "chessLevel": 1
+  },
+  "chess_char_1_03_b": {
+   "kind": "char",
+   "identifier": 71,
+   "charId": "char_143_ghost",
+   "name": "幽灵鲨",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数<@ba.vup>+2</>（每回合至多叠加2层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_03_a"
+  },
+  "chess_char_3_10_a": {
+   "kind": "char",
+   "identifier": 72,
+   "charId": "char_4137_udflow",
+   "name": "深巡",
+   "upgradeChessId": "chess_char_3_10_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "steadShip"
+   ],
+   "desc": "<战斗中>部署时【阿戈尔】盟约每叠加20层，使自身及周围四格的干员攻击速度<@ba.vup>+1</>，持续30秒",
+   "shopLevelSortId": 10,
+   "chessLevel": 3
+  },
+  "chess_char_3_10_b": {
+   "kind": "char",
+   "identifier": 73,
+   "charId": "char_4137_udflow",
+   "name": "深巡",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "steadShip"
+   ],
+   "desc": "<战斗中>部署时【阿戈尔】盟约每叠加10层，使自身及周围四格的干员攻击速度<@ba.vup>+1</>，持续30秒",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_10_a"
+  },
+  "chess_char_3_11_a": {
+   "kind": "char",
+   "identifier": 74,
+   "charId": "char_263_skadi",
+   "backupCharId": "char_609_acguad",
+   "name": "斯卡蒂",
+   "upgradeChessId": "chess_char_3_11_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数<@ba.vup>+4</>（每场战斗至多叠加8层）",
+   "shopLevelSortId": 11,
+   "chessLevel": 3
+  },
+  "chess_char_3_11_b": {
+   "kind": "char",
+   "identifier": 75,
+   "charId": "char_263_skadi",
+   "backupCharId": "char_609_acguad",
+   "name": "斯卡蒂",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数<@ba.vup>+8</>（每场战斗至多叠加16层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_11_a"
+  },
+  "chess_char_5_09_a": {
+   "kind": "char",
+   "identifier": 76,
+   "charId": "char_474_glady",
+   "name": "歌蕾蒂娅",
+   "upgradeChessId": "chess_char_5_09_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<进入休整期时>若同一行有3名干员，获得1个幽灵鲨、安哲拉、深巡或斯卡蒂\n",
+   "shopLevelSortId": 9,
+   "chessLevel": 5
+  },
+  "chess_char_5_09_b": {
+   "kind": "char",
+   "identifier": 77,
+   "charId": "char_474_glady",
+   "name": "歌蕾蒂娅",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<进入休整期时>获得1个幽灵鲨、安哲拉、深巡或斯卡蒂\n",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_09_a"
+  },
+  "chess_char_4_10_a": {
+   "kind": "char",
+   "identifier": 78,
+   "charId": "char_1023_ghost2",
+   "backupCharId": "char_615_acspec",
+   "name": "归溟幽灵鲨",
+   "upgradeChessId": "chess_char_4_10_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<战斗中>自身被击倒或与替身发生替换时使周围八格的【阿戈尔】干员回复<@ba.vup>5</>点技力",
+   "shopLevelSortId": 10,
+   "chessLevel": 4
+  },
+  "chess_char_4_10_b": {
+   "kind": "char",
+   "identifier": 79,
+   "charId": "char_1023_ghost2",
+   "backupCharId": "char_615_acspec",
+   "name": "归溟幽灵鲨",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<战斗中>自身被击倒或与替身发生替换时使周围八格的【阿戈尔】干员回复<@ba.vup>10</>点技力",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_10_a"
+  },
+  "chess_char_5_10_a": {
+   "kind": "char",
+   "identifier": 80,
+   "charId": "char_4145_ulpia",
+   "backupCharId": "char_601_cguard",
+   "name": "乌尔比安",
+   "upgradeChessId": "chess_char_5_10_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<战斗中>部署时【阿戈尔】盟约每叠加20层，使自身及周围四格的干员攻击力<@ba.vup>+1%</>，持续30秒",
+   "shopLevelSortId": 10,
+   "chessLevel": 5
+  },
+  "chess_char_5_10_b": {
+   "kind": "char",
+   "identifier": 81,
+   "charId": "char_4145_ulpia",
+   "backupCharId": "char_601_cguard",
+   "name": "乌尔比安",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<战斗中>部署时【阿戈尔】盟约每叠加10层，使自身及周围四格的干员攻击力<@ba.vup>+1%</>，持续30秒",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_10_a"
+  },
+  "chess_char_6_03_a": {
+   "kind": "char",
+   "identifier": 82,
+   "charId": "char_1012_skadi2",
+   "backupCharId": "char_614_acsupo",
+   "name": "浊心斯卡蒂",
+   "upgradeChessId": "chess_char_6_03_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "docShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名我方干员部署使已激活的【阿戈尔】层数<@ba.vup>+2</>（每场战斗至多叠加20层）",
+   "shopLevelSortId": 3,
+   "chessLevel": 6
+  },
+  "chess_char_6_03_b": {
+   "kind": "char",
+   "identifier": 83,
+   "charId": "char_1012_skadi2",
+   "backupCharId": "char_614_acsupo",
+   "name": "浊心斯卡蒂",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "docShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名我方干员部署使已激活的【阿戈尔】层数<@ba.vup>+4</>（每场战斗至多叠加40层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_03_a"
+  },
+  "chess_char_6_04_a": {
+   "kind": "char",
+   "identifier": 84,
+   "charId": "char_4231_clemnt",
+   "backupCharId": "char_617_sharp2",
+   "name": "克莱门莎",
+   "upgradeChessId": "chess_char_6_04_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<战斗开始时>【阿戈尔】盟约每叠加20层，使场上所有敌人侵蚀损伤冷却恢复速度<@ba.vup>+1%</>",
+   "shopLevelSortId": 4,
+   "chessLevel": 6
+  },
+  "chess_char_6_04_b": {
+   "kind": "char",
+   "identifier": 85,
+   "charId": "char_4231_clemnt",
+   "backupCharId": "char_617_sharp2",
+   "name": "克莱门莎",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip"
+   ],
+   "desc": "<战斗开始时>【阿戈尔】盟约每叠加10层，使场上所有敌人侵蚀损伤冷却恢复速度<@ba.vup>+1%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_04_a"
+  },
+  "chess_char_4_11_a": {
+   "kind": "char",
+   "identifier": 86,
+   "charId": "char_437_mizuki",
+   "backupCharId": "char_615_acspec",
+   "name": "水月",
+   "upgradeChessId": "chess_char_4_11_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>【阿戈尔】盟约每叠加20层，自身及周围四格干员每次造成伤害时使目标移动速度<@ba.vdown>-1%</>，持续3秒",
+   "shopLevelSortId": 11,
+   "chessLevel": 4
+  },
+  "chess_char_4_11_b": {
+   "kind": "char",
+   "identifier": 87,
+   "charId": "char_437_mizuki",
+   "backupCharId": "char_615_acspec",
+   "name": "水月",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>【阿戈尔】盟约每叠加10层，自身及周围四格干员每次造成伤害时使目标移动速度<@ba.vdown>-1%</>，持续3秒",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_11_a"
+  },
+  "chess_char_2_06_a": {
+   "kind": "char",
+   "identifier": 88,
+   "charId": "char_237_gravel",
+   "name": "砾",
+   "upgradeChessId": "chess_char_2_06_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】【不屈】层数<@ba.vup>+2</>（每场战斗至多叠加12层）",
+   "shopLevelSortId": 6,
+   "chessLevel": 2
+  },
+  "chess_char_2_06_b": {
+   "kind": "char",
+   "identifier": 89,
+   "charId": "char_237_gravel",
+   "name": "砾",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】【不屈】层数<@ba.vup>+4</>（每场战斗至多叠加24层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_06_a"
+  },
+  "chess_char_1_04_a": {
+   "kind": "char",
+   "identifier": 90,
+   "charId": "char_496_wildmn",
+   "name": "野鬃",
+   "upgradeChessId": "chess_char_1_04_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "deputShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】层数<@ba.vup>+1</>（每回合至多叠加2层）",
+   "shopLevelSortId": 4,
+   "chessLevel": 1
+  },
+  "chess_char_1_04_b": {
+   "kind": "char",
+   "identifier": 91,
+   "charId": "char_496_wildmn",
+   "name": "野鬃",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "deputShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】层数<@ba.vup>+2</>（每回合至多叠加4层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_04_a"
+  },
+  "chess_char_3_12_a": {
+   "kind": "char",
+   "identifier": 92,
+   "charId": "char_423_blemsh",
+   "backupCharId": "char_602_cdfend",
+   "name": "瑕光",
+   "upgradeChessId": "chess_char_3_12_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使自身已激活的盟约层数<@ba.vup>+3</>（每场战斗至多叠加9层）\n",
+   "shopLevelSortId": 12,
+   "chessLevel": 3
+  },
+  "chess_char_3_12_b": {
+   "kind": "char",
+   "identifier": 93,
+   "charId": "char_423_blemsh",
+   "backupCharId": "char_602_cdfend",
+   "name": "瑕光",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使自身已激活的盟约层数<@ba.vup>+6</>（每场战斗至多叠加18层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_12_a"
+  },
+  "chess_char_4_12_a": {
+   "kind": "char",
+   "identifier": 94,
+   "charId": "char_430_fartth",
+   "backupCharId": "char_611_acnipe",
+   "name": "远牙",
+   "upgradeChessId": "chess_char_4_12_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使攻击范围内及整备区中的干员再部署时间<@ba.vup>-3秒</>",
+   "shopLevelSortId": 12,
+   "chessLevel": 4
+  },
+  "chess_char_4_12_b": {
+   "kind": "char",
+   "identifier": 95,
+   "charId": "char_430_fartth",
+   "backupCharId": "char_611_acnipe",
+   "name": "远牙",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使攻击范围内及整备区中的干员再部署时间<@ba.vup>-6秒</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_12_a"
+  },
+  "chess_char_4_13_a": {
+   "kind": "char",
+   "identifier": 96,
+   "charId": "char_4064_mlynar",
+   "backupCharId": "char_617_sharp2",
+   "name": "玛恩纳",
+   "upgradeChessId": "chess_char_4_13_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip"
+   ],
+   "desc": "<战斗中>【卡西米尔】每叠加5层，本干员部署后100秒内基础攻击力<@ba.vup>+10</>、基础生命上限<@ba.vup>+50</>",
+   "shopLevelSortId": 13,
+   "chessLevel": 4
+  },
+  "chess_char_4_13_b": {
+   "kind": "char",
+   "identifier": 97,
+   "charId": "char_4064_mlynar",
+   "backupCharId": "char_617_sharp2",
+   "name": "玛恩纳",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip"
+   ],
+   "desc": "<战斗中>【卡西米尔】每叠加5层，本干员部署后100秒内基础攻击力<@ba.vup>+20</>、基础生命上限<@ba.vup>+100</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_13_a"
+  },
+  "chess_char_6_05_a": {
+   "kind": "char",
+   "identifier": 98,
+   "charId": "char_1014_nearl2",
+   "backupCharId": "char_601_cguard",
+   "name": "耀骑士临光",
+   "upgradeChessId": "chess_char_6_05_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>被击倒时召唤整备区最右侧的【卡西米尔】【突袭】干员上场，并使自身及被召唤干员已激活的盟约层数<@ba.vup>+6</>（每名干员每回合至多叠加12层）",
+   "shopLevelSortId": 5,
+   "chessLevel": 6
+  },
+  "chess_char_6_05_b": {
+   "kind": "char",
+   "identifier": 99,
+   "charId": "char_1014_nearl2",
+   "backupCharId": "char_601_cguard",
+   "name": "耀骑士临光",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>被击倒时召唤整备区最右侧的【卡西米尔】【突袭】干员上场，并使自身及被召唤干员已激活的盟约层数<@ba.vup>+12</>（每名干员每回合至多叠加24层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_05_a"
+  },
+  "chess_char_5_11_a": {
+   "kind": "char",
+   "identifier": 100,
+   "charId": "char_4098_vvana",
+   "backupCharId": "char_608_acpion",
+   "name": "薇薇安娜",
+   "upgradeChessId": "chess_char_5_11_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "kazimierzShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>场上其他与自身拥有相同盟约的干员在本回合战斗期的叠层上限<@ba.vup>+7</>",
+   "shopLevelSortId": 11,
+   "chessLevel": 5
+  },
+  "chess_char_5_11_b": {
+   "kind": "char",
+   "identifier": 101,
+   "charId": "char_4098_vvana",
+   "backupCharId": "char_608_acpion",
+   "name": "薇薇安娜",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "kazimierzShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>场上其他与自身拥有相同盟约的干员在本回合战斗期的叠层上限<@ba.vup>+14</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_11_a"
+  },
+  "chess_char_2_07_a": {
+   "kind": "char",
+   "identifier": 102,
+   "charId": "char_4031_liesel",
+   "name": "复奏",
+   "upgradeChessId": "chess_char_2_07_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "siracusaShip",
+    "miraShip"
+   ],
+   "desc": "<刷新时>若为本回合首次主动刷新，使已激活的【莱塔尼亚】【叙拉古】层数<@ba.vup>+3</>（此干员在整备区也生效）",
+   "shopLevelSortId": 7,
+   "chessLevel": 2
+  },
+  "chess_char_2_07_b": {
+   "kind": "char",
+   "identifier": 103,
+   "charId": "char_4031_liesel",
+   "name": "复奏",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "siracusaShip",
+    "miraShip"
+   ],
+   "desc": "<刷新时>若为本回合首次主动刷新，使已激活的【叙拉古】【莱塔尼亚】层数<@ba.vup>+6</>（此干员在整备区也生效）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_07_a"
+  },
+  "chess_char_2_08_a": {
+   "kind": "char",
+   "identifier": 104,
+   "charId": "char_346_aosta",
+   "name": "奥斯塔",
+   "upgradeChessId": "chess_char_2_08_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip"
+   ],
+   "desc": "<获得时>获得<@ba.vup>1</>次免费刷新（触发2次后升级，至多获得3次免费刷新）",
+   "shopLevelSortId": 8,
+   "chessLevel": 2
+  },
+  "chess_char_2_08_b": {
+   "kind": "char",
+   "identifier": 105,
+   "charId": "char_346_aosta",
+   "name": "奥斯塔",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip"
+   ],
+   "desc": "<获得时>获得<@ba.vup>1</>次免费刷新（触发2次后升级，至多获得3次免费刷新）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_08_a"
+  },
+  "chess_char_3_13_a": {
+   "kind": "char",
+   "identifier": 106,
+   "charId": "char_4026_vulpis",
+   "backupCharId": "char_608_acpion",
+   "name": "忍冬",
+   "upgradeChessId": "chess_char_3_13_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "swiftShip"
+   ],
+   "desc": "<获得时>自身所属盟约层数<@ba.vup>+6</>（无需激活盟约）",
+   "shopLevelSortId": 13,
+   "chessLevel": 3
+  },
+  "chess_char_3_13_b": {
+   "kind": "char",
+   "identifier": 107,
+   "charId": "char_4026_vulpis",
+   "backupCharId": "char_608_acpion",
+   "name": "忍冬",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "swiftShip"
+   ],
+   "desc": "<获得时>自身所属盟约层数<@ba.vup>+12</>（无需激活盟约）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_13_a"
+  },
+  "chess_char_3_14_a": {
+   "kind": "char",
+   "identifier": 108,
+   "charId": "char_427_vigil",
+   "name": "伺夜",
+   "upgradeChessId": "chess_char_3_14_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）；\n每击倒一名敌人使已激活的【叙拉古】【精准】层数<@ba.vup>+2</>（每回合至多叠加8层）",
+   "shopLevelSortId": 14,
+   "chessLevel": 3
+  },
+  "chess_char_3_14_b": {
+   "kind": "char",
+   "identifier": 109,
+   "charId": "char_427_vigil",
+   "name": "伺夜",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）；\n每击倒一名敌人使已激活的【叙拉古】【精准】层数<@ba.vup>+4</>（每回合至多叠加16层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_14_a"
+  },
+  "chess_char_5_12_a": {
+   "kind": "char",
+   "identifier": 110,
+   "charId": "char_358_lisa",
+   "backupCharId": "char_614_acsupo",
+   "name": "铃兰",
+   "upgradeChessId": "chess_char_5_12_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "docShip"
+   ],
+   "desc": "<进入休整期时>触发身前一格的其他干员的“获得时”类效果",
+   "shopLevelSortId": 12,
+   "chessLevel": 5
+  },
+  "chess_char_5_12_b": {
+   "kind": "char",
+   "identifier": 111,
+   "charId": "char_358_lisa",
+   "backupCharId": "char_614_acsupo",
+   "name": "铃兰",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "docShip"
+   ],
+   "desc": "<进入休整期时>触发身前两格的其他干员的“获得时”类效果",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_12_a"
+  },
+  "chess_char_5_13_a": {
+   "kind": "char",
+   "identifier": 112,
+   "charId": "char_4037_demetr",
+   "backupCharId": "char_609_acguad",
+   "name": "贝洛内",
+   "upgradeChessId": "chess_char_5_13_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>【叙拉古】【突袭】每叠加2层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 13,
+   "chessLevel": 5
+  },
+  "chess_char_5_13_b": {
+   "kind": "char",
+   "identifier": 113,
+   "charId": "char_4037_demetr",
+   "backupCharId": "char_609_acguad",
+   "name": "贝洛内",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "raidShip"
+   ],
+   "desc": "<战斗中>【叙拉古】【突袭】每叠加2层，本干员攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_13_a"
+  },
+  "chess_char_6_06_a": {
+   "kind": "char",
+   "identifier": 114,
+   "charId": "char_1038_whitw2",
+   "backupCharId": "char_612_accast",
+   "name": "荒芜拉普兰德",
+   "upgradeChessId": "chess_char_6_06_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>每击倒一名敌人使已激活的【叙拉古】层数<@ba.vup>+2</>（每场战斗至多叠加20层）\n<@ba.acrem>（晋升为精锐状态时，使所有【叙拉古】干员获得此效果）</>",
+   "shopLevelSortId": 6,
+   "chessLevel": 6
+  },
+  "chess_char_6_06_b": {
+   "kind": "char",
+   "identifier": 115,
+   "charId": "char_1038_whitw2",
+   "backupCharId": "char_612_accast",
+   "name": "荒芜拉普兰德",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "arcaneShip"
+   ],
+   "desc": "<战斗中>所有【叙拉古】干员每击倒一名敌人使已激活的【叙拉古】层数<@ba.vup>+4</>（每场战斗至多叠加40层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_06_a"
+  },
+  "chess_char_1_05_a": {
+   "kind": "char",
+   "identifier": 116,
+   "charId": "char_185_frncat",
+   "name": "慕斯",
+   "upgradeChessId": "chess_char_1_05_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【维多利亚】层数<@ba.vup>+3</>",
+   "shopLevelSortId": 5,
+   "chessLevel": 1
+  },
+  "chess_char_1_05_b": {
+   "kind": "char",
+   "identifier": 117,
+   "charId": "char_185_frncat",
+   "name": "慕斯",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【维多利亚】层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_05_a"
+  },
+  "chess_char_3_15_a": {
+   "kind": "char",
+   "identifier": 118,
+   "charId": "char_4177_brigid",
+   "name": "水灯心",
+   "upgradeChessId": "chess_char_3_15_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "soloShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型） ",
+   "shopLevelSortId": 15,
+   "chessLevel": 3
+  },
+  "chess_char_3_15_b": {
+   "kind": "char",
+   "identifier": 119,
+   "charId": "char_4177_brigid",
+   "name": "水灯心",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "soloShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型） ",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_15_a"
+  },
+  "chess_char_2_09_a": {
+   "kind": "char",
+   "identifier": 120,
+   "charId": "char_4198_christ",
+   "name": "Miss.Christine",
+   "upgradeChessId": "chess_char_2_09_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "arcaneShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【维多利亚】【奥术】层数<@ba.vup>+3</>",
+   "shopLevelSortId": 9,
+   "chessLevel": 2
+  },
+  "chess_char_2_09_b": {
+   "kind": "char",
+   "identifier": 121,
+   "charId": "char_4198_christ",
+   "name": "Miss.Christine",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "arcaneShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【维多利亚】【奥术】层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_09_a"
+  },
+  "chess_char_4_14_a": {
+   "kind": "char",
+   "identifier": 122,
+   "charId": "char_1034_jesca2",
+   "backupCharId": "char_610_acfend",
+   "name": "涤火杰西卡",
+   "upgradeChessId": "chess_char_4_14_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "steadShip"
+   ],
+   "desc": "<休整期结束时>场上每有一名携带装备的干员，使已激活的【维多利亚】【坚守】层数<@ba.vup>+2</>",
+   "shopLevelSortId": 14,
+   "chessLevel": 4
+  },
+  "chess_char_4_14_b": {
+   "kind": "char",
+   "identifier": 123,
+   "charId": "char_1034_jesca2",
+   "backupCharId": "char_610_acfend",
+   "name": "涤火杰西卡",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "steadShip"
+   ],
+   "desc": "<休整期结束时>场上每有一名携带装备的干员，使已激活的【维多利亚】【坚守】层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_14_a"
+  },
+  "chess_char_4_15_a": {
+   "kind": "char",
+   "identifier": 124,
+   "charId": "char_4072_ironmn",
+   "backupCharId": "char_614_acsupo",
+   "name": "白铁",
+   "upgradeChessId": "chess_char_4_15_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "deputShip"
+   ],
+   "desc": "<进入休整期时>使自身携带的装备变为精锐版本",
+   "shopLevelSortId": 15,
+   "chessLevel": 4
+  },
+  "chess_char_4_15_b": {
+   "kind": "char",
+   "identifier": 125,
+   "charId": "char_4072_ironmn",
+   "backupCharId": "char_614_acsupo",
+   "name": "白铁",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "deputShip"
+   ],
+   "desc": "<进入休整期时>使自身携带的装备变为精锐版本",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_15_a"
+  },
+  "chess_char_6_07_a": {
+   "kind": "char",
+   "identifier": 126,
+   "charId": "char_1042_phatm2",
+   "backupCharId": "char_614_acsupo",
+   "name": "酒神",
+   "upgradeChessId": "chess_char_6_07_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip"
+   ],
+   "desc": "<进入休整期时>获得一件随机装备（不高于当前调度中心等级）",
+   "shopLevelSortId": 7,
+   "chessLevel": 6
+  },
+  "chess_char_6_07_b": {
+   "kind": "char",
+   "identifier": 127,
+   "charId": "char_1042_phatm2",
+   "backupCharId": "char_614_acsupo",
+   "name": "酒神",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip"
+   ],
+   "desc": "<进入休整期时>获得两件随机装备（不高于当前调度中心等级）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_07_a"
+  },
+  "chess_char_5_14_a": {
+   "kind": "char",
+   "identifier": 128,
+   "charId": "char_1019_siege2",
+   "backupCharId": "char_617_sharp2",
+   "name": "维娜·维多利亚",
+   "upgradeChessId": "chess_char_5_14_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "miraShip"
+   ],
+   "desc": "<休整期结束时>场上每有一名不同阶的【维多利亚】干员，使已激活的【维多利亚】【奇迹】层数<@ba.vup>+2</>",
+   "shopLevelSortId": 14,
+   "chessLevel": 5
+  },
+  "chess_char_5_14_b": {
+   "kind": "char",
+   "identifier": 129,
+   "charId": "char_1019_siege2",
+   "backupCharId": "char_617_sharp2",
+   "name": "维娜·维多利亚",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "miraShip"
+   ],
+   "desc": "<休整期结束时>场上每有一名不同阶的【维多利亚】干员，使已激活的【维多利亚】【奇迹】层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_14_a"
+  },
+  "chess_char_1_06_a": {
+   "kind": "char",
+   "identifier": 130,
+   "charId": "char_199_yak",
+   "name": "角峰",
+   "upgradeChessId": "chess_char_1_06_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "steadShip"
+   ],
+   "desc": "<获得时>【谢拉格】层数<@ba.vup>+1</>（每次触发后升级，至多叠加8层）",
+   "shopLevelSortId": 6,
+   "chessLevel": 1
+  },
+  "chess_char_1_06_b": {
+   "kind": "char",
+   "identifier": 131,
+   "charId": "char_199_yak",
+   "name": "角峰",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kjeragShip",
+    "steadShip"
+   ],
+   "desc": "<获得时>【谢拉格】层数<@ba.vup>+1</>（每次触发后升级，至多叠加8层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_06_a"
+  },
+  "chess_char_2_10_a": {
+   "kind": "char",
+   "identifier": 132,
+   "charId": "char_4114_harold",
+   "name": "哈洛德",
+   "upgradeChessId": "chess_char_2_10_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "kjeragShip"
+   ],
+   "desc": "<获得时>自身所属盟约层数<@ba.vup>+4</>（无需激活盟约）；<战斗中>【维多利亚】【谢拉格】每叠加5层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 10,
+   "chessLevel": 2
+  },
+  "chess_char_2_10_b": {
+   "kind": "char",
+   "identifier": 133,
+   "charId": "char_4114_harold",
+   "name": "哈洛德",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "kjeragShip"
+   ],
+   "desc": "<获得时>自身所属盟约层数<@ba.vup>+8</>（无需激活盟约）；<战斗中>【维多利亚】【谢拉格】每叠加5层，本干员攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_10_a"
+  },
+  "chess_char_4_16_a": {
+   "kind": "char",
+   "identifier": 134,
+   "charId": "char_4065_judge",
+   "backupCharId": "char_610_acfend",
+   "name": "斥罪",
+   "upgradeChessId": "chess_char_4_16_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>【叙拉古】【不屈】每叠加3层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 16,
+   "chessLevel": 4
+  },
+  "chess_char_4_16_b": {
+   "kind": "char",
+   "identifier": 135,
+   "charId": "char_4065_judge",
+   "backupCharId": "char_610_acfend",
+   "name": "斥罪",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>【叙拉古】【不屈】每叠加3层，本干员攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_16_a"
+  },
+  "chess_char_6_08_a": {
+   "kind": "char",
+   "identifier": 136,
+   "charId": "char_4133_logos",
+   "backupCharId": "char_612_accast",
+   "name": "逻各斯",
+   "upgradeChessId": "chess_char_6_08_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "visiShip"
+   ],
+   "desc": "<获得时>【奥术】层数<@ba.vup>+10</>，【远见】层数<@ba.vup>+5</>\n<战斗中>【奥术】【远见】每叠加3层，本干员攻击速度<@ba.vup>+1</>",
+   "shopLevelSortId": 8,
+   "chessLevel": 6
+  },
+  "chess_char_6_08_b": {
+   "kind": "char",
+   "identifier": 137,
+   "charId": "char_4133_logos",
+   "backupCharId": "char_612_accast",
+   "name": "逻各斯",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "visiShip"
+   ],
+   "desc": "<获得时>【奥术】层数<@ba.vup>+20</>，【远见】层数<@ba.vup>+10</>\n<战斗中>【奥术】【远见】每叠加3层，本干员攻击速度<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_08_a"
+  },
+  "chess_char_3_16_a": {
+   "kind": "char",
+   "identifier": 138,
+   "charId": "char_332_archet",
+   "backupCharId": "char_611_acnipe",
+   "name": "空弦",
+   "upgradeChessId": "chess_char_3_16_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "visiShip"
+   ],
+   "desc": "<进入休整期时>使自身及身前一格干员已激活的盟约层数<@ba.vup>+3</>",
+   "shopLevelSortId": 16,
+   "chessLevel": 3
+  },
+  "chess_char_3_16_b": {
+   "kind": "char",
+   "identifier": 139,
+   "charId": "char_332_archet",
+   "backupCharId": "char_611_acnipe",
+   "name": "空弦",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "visiShip"
+   ],
+   "desc": "<进入休整期时>使自身及身前一格干员已激活的盟约层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_16_a"
+  },
+  "chess_char_5_15_a": {
+   "kind": "char",
+   "identifier": 140,
+   "charId": "char_391_rosmon",
+   "backupCharId": "char_611_acnipe",
+   "name": "迷迭香",
+   "upgradeChessId": "chess_char_5_15_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【精准】【助力】层数<@ba.vup>+10</>",
+   "shopLevelSortId": 15,
+   "chessLevel": 5
+  },
+  "chess_char_5_15_b": {
+   "kind": "char",
+   "identifier": 141,
+   "charId": "char_391_rosmon",
+   "backupCharId": "char_611_acnipe",
+   "name": "迷迭香",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【精准】【助力】层数<@ba.vup>+20</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_15_a"
+  },
+  "chess_char_6_09_a": {
+   "kind": "char",
+   "identifier": 142,
+   "charId": "char_4204_mantra",
+   "backupCharId": "char_604_ccast",
+   "name": "真言",
+   "upgradeChessId": "chess_char_6_09_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip"
+   ],
+   "desc": "<战斗中>【萨尔贡】每叠加5层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 9,
+   "chessLevel": 6
+  },
+  "chess_char_6_09_b": {
+   "kind": "char",
+   "identifier": 143,
+   "charId": "char_4204_mantra",
+   "backupCharId": "char_604_ccast",
+   "name": "真言",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip"
+   ],
+   "desc": "<战斗中>【萨尔贡】每叠加5层，本干员攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_09_a"
+  },
+  "chess_char_1_07_a": {
+   "kind": "char",
+   "identifier": 144,
+   "charId": "char_367_swllow",
+   "name": "灰喉",
+   "upgradeChessId": "chess_char_1_07_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip"
+   ],
+   "desc": "<获得时>【精准】层数<@ba.vup>+2</>",
+   "shopLevelSortId": 7,
+   "chessLevel": 1
+  },
+  "chess_char_1_07_b": {
+   "kind": "char",
+   "identifier": 145,
+   "charId": "char_367_swllow",
+   "name": "灰喉",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip"
+   ],
+   "desc": "<获得时>【精准】层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_07_a"
+  },
+  "chess_char_3_17_a": {
+   "kind": "char",
+   "identifier": 146,
+   "charId": "char_4203_kichi",
+   "name": "吉星",
+   "upgradeChessId": "chess_char_3_17_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "miraShip"
+   ],
+   "desc": "<售出时>进行一次<@ba.vup>I阶</>干员的免费特殊招募\n本干员合成为精锐状态后，上述特殊招募变为<@ba.vup>V阶</>干员",
+   "shopLevelSortId": 17,
+   "chessLevel": 3
+  },
+  "chess_char_3_17_b": {
+   "kind": "char",
+   "identifier": 147,
+   "charId": "char_4203_kichi",
+   "name": "吉星",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "miraShip"
+   ],
+   "desc": "<售出时>进行一次<@ba.vup>V阶</>干员的免费特殊招募",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_17_a"
+  },
+  "chess_char_6_10_a": {
+   "kind": "char",
+   "identifier": 148,
+   "charId": "char_4146_nymph",
+   "backupCharId": "char_604_ccast",
+   "name": "妮芙",
+   "upgradeChessId": "chess_char_6_10_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "swiftShip",
+    "visiShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人陷入恐惧使已激活的【迅捷】层数<@ba.vup>+4</>（每回合至多叠加20层）",
+   "shopLevelSortId": 10,
+   "chessLevel": 6
+  },
+  "chess_char_6_10_b": {
+   "kind": "char",
+   "identifier": 149,
+   "charId": "char_4146_nymph",
+   "backupCharId": "char_604_ccast",
+   "name": "妮芙",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "swiftShip",
+    "visiShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人陷入恐惧使已激活的【迅捷】层数<@ba.vup>+8</>（每回合至多叠加40层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_10_a"
+  },
+  "chess_char_4_17_a": {
+   "kind": "char",
+   "identifier": 150,
+   "charId": "char_113_cqbw",
+   "backupCharId": "char_611_acnipe",
+   "name": "W",
+   "upgradeChessId": "chess_char_4_17_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【迅捷】层数<@ba.vup>+12</>",
+   "shopLevelSortId": 17,
+   "chessLevel": 4
+  },
+  "chess_char_4_17_b": {
+   "kind": "char",
+   "identifier": 151,
+   "charId": "char_113_cqbw",
+   "backupCharId": "char_611_acnipe",
+   "name": "W",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【迅捷】层数<@ba.vup>+24</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_17_a"
+  },
+  "chess_char_4_18_a": {
+   "kind": "char",
+   "identifier": 152,
+   "charId": "char_4027_heyak",
+   "backupCharId": "char_612_accast",
+   "name": "霍尔海雅",
+   "upgradeChessId": "chess_char_4_18_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数<@ba.vup>+4</>（每场战斗至多叠加8层）",
+   "shopLevelSortId": 18,
+   "chessLevel": 4
+  },
+  "chess_char_4_18_b": {
+   "kind": "char",
+   "identifier": 153,
+   "charId": "char_4027_heyak",
+   "backupCharId": "char_612_accast",
+   "name": "霍尔海雅",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数<@ba.vup>+8</>（每场战斗至多叠加16层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_18_a"
+  },
+  "chess_char_2_11_a": {
+   "kind": "char",
+   "identifier": 154,
+   "charId": "char_4165_ctrail",
+   "name": "云迹",
+   "upgradeChessId": "chess_char_2_11_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "miraShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数<@ba.vup>+3</>（每回合至多叠加6层）",
+   "shopLevelSortId": 11,
+   "chessLevel": 2
+  },
+  "chess_char_2_11_b": {
+   "kind": "char",
+   "identifier": 155,
+   "charId": "char_4165_ctrail",
+   "name": "云迹",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "miraShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数<@ba.vup>+6</>（每回合至多叠加12层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_11_a"
+  },
+  "chess_char_5_16_a": {
+   "kind": "char",
+   "identifier": 156,
+   "charId": "char_4010_etlchi",
+   "backupCharId": "char_609_acguad",
+   "name": "隐德来希",
+   "upgradeChessId": "chess_char_5_16_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "indomShip"
+   ],
+   "desc": "<休整期结束时>使自身已激活的盟约层数<@ba.vup>+12</>",
+   "shopLevelSortId": 16,
+   "chessLevel": 5
+  },
+  "chess_char_5_16_b": {
+   "kind": "char",
+   "identifier": 157,
+   "charId": "char_4010_etlchi",
+   "backupCharId": "char_609_acguad",
+   "name": "隐德来希",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "indomShip"
+   ],
+   "desc": "<休整期结束时>使自身已激活的盟约层数<@ba.vup>+24</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_16_a"
+  },
+  "chess_char_3_18_a": {
+   "kind": "char",
+   "identifier": 158,
+   "charId": "char_355_ethan",
+   "name": "伊桑",
+   "upgradeChessId": "chess_char_3_18_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "raidShip"
+   ],
+   "desc": "<售出时>随机获得一名当前人数最多盟约的干员（不高于当前调度中心等级；无法获得自身）",
+   "shopLevelSortId": 18,
+   "chessLevel": 3
+  },
+  "chess_char_3_18_b": {
+   "kind": "char",
+   "identifier": 159,
+   "charId": "char_355_ethan",
+   "name": "伊桑",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "raidShip"
+   ],
+   "desc": "<售出时>随机获得一名当前人数最多盟约的干员（不高于当前调度中心等级；无法获得自身）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_18_a"
+  },
+  "chess_char_1_08_a": {
+   "kind": "char",
+   "identifier": 160,
+   "charId": "char_469_indigo",
+   "name": "深靛",
+   "upgradeChessId": "chess_char_1_08_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【伊比利亚】层数+3",
+   "shopLevelSortId": 8,
+   "chessLevel": 1
+  },
+  "chess_char_1_08_b": {
+   "kind": "char",
+   "identifier": 161,
+   "charId": "char_469_indigo",
+   "name": "深靛",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【伊比利亚】层数+6",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_08_a"
+  },
+  "chess_char_1_09_a": {
+   "kind": "char",
+   "identifier": 162,
+   "charId": "char_328_cammou",
+   "name": "卡达",
+   "upgradeChessId": "chess_char_1_09_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "skillfulShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【奥术】【灵巧】层数<@ba.vup>+1</>",
+   "shopLevelSortId": 9,
+   "chessLevel": 1
+  },
+  "chess_char_1_09_b": {
+   "kind": "char",
+   "identifier": 163,
+   "charId": "char_328_cammou",
+   "name": "卡达",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "skillfulShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【奥术】【灵巧】层数<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_09_a"
+  },
+  "chess_char_2_12_a": {
+   "kind": "char",
+   "identifier": 164,
+   "charId": "char_150_snakek",
+   "name": "蛇屠箱",
+   "upgradeChessId": "chess_char_2_12_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【坚守】层数<@ba.vup>+4</>",
+   "shopLevelSortId": 12,
+   "chessLevel": 2
+  },
+  "chess_char_2_12_b": {
+   "kind": "char",
+   "identifier": 165,
+   "charId": "char_150_snakek",
+   "name": "蛇屠箱",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip"
+   ],
+   "desc": "<休整期结束时>使已激活的【坚守】层数<@ba.vup>+8</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_12_a"
+  },
+  "chess_char_3_19_a": {
+   "kind": "char",
+   "identifier": 166,
+   "charId": "char_484_robrta",
+   "name": "罗比菈塔",
+   "upgradeChessId": "chess_char_3_19_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>同一行每有1名干员，使已激活的【坚守】【助力】层数<@ba.vup>+2</>",
+   "shopLevelSortId": 19,
+   "chessLevel": 3
+  },
+  "chess_char_3_19_b": {
+   "kind": "char",
+   "identifier": 167,
+   "charId": "char_484_robrta",
+   "name": "罗比菈塔",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>同一行每有1名干员，使已激活的【坚守】【助力】层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_19_a"
+  },
+  "chess_char_1_10_a": {
+   "kind": "char",
+   "identifier": 168,
+   "charId": "char_4166_varkis",
+   "name": "摆渡人",
+   "upgradeChessId": "chess_char_1_10_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "indomShip"
+   ],
+   "desc": "<获得时>【坚守】【不屈】层数<@ba.vup>+1</>",
+   "shopLevelSortId": 10,
+   "chessLevel": 1
+  },
+  "chess_char_1_10_b": {
+   "kind": "char",
+   "identifier": 169,
+   "charId": "char_4166_varkis",
+   "name": "摆渡人",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "indomShip"
+   ],
+   "desc": "<获得时>【坚守】【不屈】层数<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_10_a"
+  },
+  "chess_char_5_17_a": {
+   "kind": "char",
+   "identifier": 170,
+   "charId": "char_202_demkni",
+   "backupCharId": "char_610_acfend",
+   "name": "塞雷娅",
+   "upgradeChessId": "chess_char_5_17_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "emptyShip"
+   ],
+   "desc": "身前一格干员若为“休整期结束时”特质，本干员的特质与其相同",
+   "shopLevelSortId": 17,
+   "chessLevel": 5
+  },
+  "chess_char_5_17_b": {
+   "kind": "char",
+   "identifier": 171,
+   "charId": "char_202_demkni",
+   "backupCharId": "char_610_acfend",
+   "name": "塞雷娅",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "emptyShip"
+   ],
+   "desc": "身前一格干员若为“休整期结束时”特质，本干员的特质与其相同",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_17_a"
+  },
+  "chess_char_6_11_a": {
+   "kind": "char",
+   "identifier": 172,
+   "charId": "char_4202_haruka",
+   "backupCharId": "char_614_acsupo",
+   "name": "遥",
+   "upgradeChessId": "chess_char_6_11_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "miraShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【聚合】【奇迹】层数<@ba.vup>+1</>（每回合至多叠加12层）",
+   "shopLevelSortId": 11,
+   "chessLevel": 6
+  },
+  "chess_char_6_11_b": {
+   "kind": "char",
+   "identifier": 173,
+   "charId": "char_4202_haruka",
+   "backupCharId": "char_614_acsupo",
+   "name": "遥",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "miraShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【聚合】【奇迹】层数<@ba.vup>+2</>（每回合至多叠加24层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_11_a"
+  },
+  "chess_char_6_12_a": {
+   "kind": "char",
+   "identifier": 174,
+   "charId": "char_4134_cetsyr",
+   "name": "魔王",
+   "upgradeChessId": "chess_char_6_12_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "maniShip"
+   ],
+   "desc": "<休整期结束时>使已激活的核心盟约层数<@ba.vup>+10</>",
+   "shopLevelSortId": 12,
+   "chessLevel": 6
+  },
+  "chess_char_6_12_b": {
+   "kind": "char",
+   "identifier": 175,
+   "charId": "char_4134_cetsyr",
+   "name": "魔王",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "maniShip"
+   ],
+   "desc": "<休整期结束时>使已激活的核心盟约层数<@ba.vup>+20</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_12_a"
+  },
+  "chess_char_2_13_a": {
+   "kind": "char",
+   "identifier": 176,
+   "charId": "char_258_podego",
+   "name": "波登可",
+   "upgradeChessId": "chess_char_2_13_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "swiftShip"
+   ],
+   "desc": "<售出时>下回合额外获得<@ba.vup>1</>资金",
+   "shopLevelSortId": 13,
+   "chessLevel": 2
+  },
+  "chess_char_2_13_b": {
+   "kind": "char",
+   "identifier": 177,
+   "charId": "char_258_podego",
+   "name": "波登可",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "swiftShip"
+   ],
+   "desc": "<售出时>下回合额外获得<@ba.vup>2</>资金",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_13_a"
+  },
+  "chess_char_6_13_a": {
+   "kind": "char",
+   "identifier": 178,
+   "charId": "char_350_surtr",
+   "backupCharId": "char_609_acguad",
+   "name": "史尔特尔",
+   "upgradeChessId": "chess_char_6_13_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【突袭】【不屈】层数<@ba.vup>+4</>（每回合至多叠加16层）",
+   "shopLevelSortId": 13,
+   "chessLevel": 6
+  },
+  "chess_char_6_13_b": {
+   "kind": "char",
+   "identifier": 179,
+   "charId": "char_350_surtr",
+   "backupCharId": "char_609_acguad",
+   "name": "史尔特尔",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip",
+    "indomShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【突袭】【不屈】层数<@ba.vup>+8</>（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_13_a"
+  },
+  "chess_char_2_14_a": {
+   "kind": "char",
+   "identifier": 180,
+   "charId": "char_1027_greyy2",
+   "name": "承曦格雷伊",
+   "upgradeChessId": "chess_char_2_14_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "skillfulShip"
+   ],
+   "desc": "<获得时>获得一件灵巧涡轮手套、精准狙击镜或随身身份牌",
+   "shopLevelSortId": 14,
+   "chessLevel": 2
+  },
+  "chess_char_2_14_b": {
+   "kind": "char",
+   "identifier": 181,
+   "charId": "char_1027_greyy2",
+   "name": "承曦格雷伊",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "skillfulShip"
+   ],
+   "desc": "<获得时>获得一件灵巧涡轮手套、精准狙击镜或随身身份牌，重复一次",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_14_a"
+  },
+  "chess_char_2_15_a": {
+   "kind": "char",
+   "identifier": 182,
+   "charId": "char_4151_tinman",
+   "name": "锡人",
+   "upgradeChessId": "chess_char_2_15_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip"
+   ],
+   "desc": "<获得时>【投资人】层数<@ba.vup>+4</>",
+   "shopLevelSortId": 15,
+   "chessLevel": 2
+  },
+  "chess_char_2_15_b": {
+   "kind": "char",
+   "identifier": 183,
+   "charId": "char_4151_tinman",
+   "name": "锡人",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip"
+   ],
+   "desc": "<获得时>【投资人】层数<@ba.vup>+8</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_15_a"
+  },
+  "chess_char_5_18_a": {
+   "kind": "char",
+   "identifier": 184,
+   "charId": "char_1047_halo2",
+   "name": "溯光星源",
+   "upgradeChessId": "chess_char_5_18_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>本回合每消耗3资金，使已激活的【奥术】层数<@ba.vup>+2</>（每回合至多叠加18层）",
+   "shopLevelSortId": 18,
+   "chessLevel": 5
+  },
+  "chess_char_5_18_b": {
+   "kind": "char",
+   "identifier": 185,
+   "charId": "char_1047_halo2",
+   "name": "溯光星源",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "arcaneShip",
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>本回合每消耗3资金，使已激活的【奥术】层数<@ba.vup>+4</>（每回合至多叠加36层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_18_a"
+  },
+  "chess_char_2_16_a": {
+   "kind": "char",
+   "identifier": 186,
+   "charId": "char_337_utage",
+   "name": "宴",
+   "upgradeChessId": "chess_char_2_16_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "indomShip"
+   ],
+   "desc": "<休整期结束时>自身售出价格<@ba.vup>+1</>（自身售出价格至多为3）",
+   "shopLevelSortId": 16,
+   "chessLevel": 2
+  },
+  "chess_char_2_16_b": {
+   "kind": "char",
+   "identifier": 187,
+   "charId": "char_337_utage",
+   "name": "宴",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "indomShip"
+   ],
+   "desc": "<休整期结束时>自身售出价格<@ba.vup>+2</>（自身售出价格至多为6）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_16_a"
+  },
+  "chess_char_4_19_a": {
+   "kind": "char",
+   "identifier": 188,
+   "charId": "char_264_f12yin",
+   "backupCharId": "char_601_cguard",
+   "name": "山",
+   "upgradeChessId": "chess_char_4_19_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip"
+   ],
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）",
+   "shopLevelSortId": 19,
+   "chessLevel": 4
+  },
+  "chess_char_4_19_b": {
+   "kind": "char",
+   "identifier": 189,
+   "charId": "char_264_f12yin",
+   "backupCharId": "char_601_cguard",
+   "name": "山",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip"
+   ],
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_19_a"
+  },
+  "chess_char_6_14_a": {
+   "kind": "char",
+   "identifier": 190,
+   "charId": "char_4116_blkkgt",
+   "backupCharId": "char_609_acguad",
+   "name": "锏",
+   "upgradeChessId": "chess_char_6_14_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "kjeragShip",
+    "lethaniaShip"
+   ],
+   "desc": "<获得时>自身所属盟约层数<@ba.vup>+8</>（无需激活盟约）\\n<战斗中>部署时使自身已激活的盟约层数<@ba.vup>+8</>（每场战斗至多叠加24层）",
+   "shopLevelSortId": 14,
+   "chessLevel": 6
+  },
+  "chess_char_6_14_b": {
+   "kind": "char",
+   "identifier": 191,
+   "charId": "char_4116_blkkgt",
+   "backupCharId": "char_609_acguad",
+   "name": "锏",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "kjeragShip",
+    "lethaniaShip"
+   ],
+   "desc": "<获得时>自身所属盟约层数<@ba.vup>+16</>（无需激活盟约）\\n<战斗中>部署时使自身已激活的盟约层数<@ba.vup>+16</>（每场战斗至多叠加48层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_14_a"
+  },
+  "chess_char_5_19_a": {
+   "kind": "char",
+   "identifier": 192,
+   "charId": "char_322_lmlee",
+   "backupCharId": "char_615_acspec",
+   "name": "老鲤",
+   "upgradeChessId": "chess_char_5_19_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip",
+    "yanShip"
+   ],
+   "desc": "<休整期结束时>使下个休整期额外获得<@ba.vup>1</>资金（此特质在整备区也生效）",
+   "shopLevelSortId": 19,
+   "chessLevel": 5
+  },
+  "chess_char_5_19_b": {
+   "kind": "char",
+   "identifier": 193,
+   "charId": "char_322_lmlee",
+   "backupCharId": "char_615_acspec",
+   "name": "老鲤",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip",
+    "yanShip"
+   ],
+   "desc": "<休整期结束时>使下个休整期额外获得<@ba.vup>2</>资金（此特质在整备区也生效）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_19_a"
+  },
+  "chess_char_4_20_a": {
+   "kind": "char",
+   "identifier": 194,
+   "charId": "char_1031_slent2",
+   "name": "淬羽赫默",
+   "upgradeChessId": "chess_char_4_20_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使整备区每名干员已激活的盟约层数<@ba.vup>+1</>",
+   "shopLevelSortId": 20,
+   "chessLevel": 4
+  },
+  "chess_char_4_20_b": {
+   "kind": "char",
+   "identifier": 195,
+   "charId": "char_1031_slent2",
+   "name": "淬羽赫默",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使整备区每名干员已激活的盟约层数<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_20_a"
+  },
+  "chess_char_1_11_a": {
+   "kind": "char",
+   "identifier": 196,
+   "charId": "char_492_quercu",
+   "name": "夏栎",
+   "upgradeChessId": "chess_char_1_11_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数<@ba.vup>+1</>（此干员在整备区也生效）",
+   "shopLevelSortId": 11,
+   "chessLevel": 1
+  },
+  "chess_char_1_11_b": {
+   "kind": "char",
+   "identifier": 197,
+   "charId": "char_492_quercu",
+   "name": "夏栎",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数<@ba.vup>+2</>（此干员在整备区也生效）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_11_a"
+  },
+  "chess_char_1_12_a": {
+   "kind": "char",
+   "identifier": 198,
+   "charId": "char_347_jaksel",
+   "name": "杰克",
+   "upgradeChessId": "chess_char_1_12_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip"
+   ],
+   "desc": "<战斗中>攻击力和生命上限+<@ba.vup>25%</>，造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）",
+   "shopLevelSortId": 12,
+   "chessLevel": 1
+  },
+  "chess_char_1_12_b": {
+   "kind": "char",
+   "identifier": 199,
+   "charId": "char_347_jaksel",
+   "name": "杰克",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip"
+   ],
+   "desc": "<战斗中>攻击力和生命上限+<@ba.vup>50%</>，造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_12_a"
+  },
+  "chess_char_4_21_a": {
+   "kind": "char",
+   "identifier": 200,
+   "charId": "char_4088_hodrer",
+   "backupCharId": "char_609_acguad",
+   "name": "赫德雷",
+   "upgradeChessId": "chess_char_4_21_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【突袭】层数<@ba.vup>+4</>（每回合至多叠加16层）",
+   "shopLevelSortId": 21,
+   "chessLevel": 4
+  },
+  "chess_char_4_21_b": {
+   "kind": "char",
+   "identifier": 201,
+   "charId": "char_4088_hodrer",
+   "backupCharId": "char_609_acguad",
+   "name": "赫德雷",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip"
+   ],
+   "desc": "<战斗中>部署时使已激活的【突袭】层数<@ba.vup>+8</>（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_21_a"
+  },
+  "chess_char_4_22_a": {
+   "kind": "char",
+   "identifier": 202,
+   "charId": "char_179_cgbird",
+   "backupCharId": "char_613_acmedc",
+   "name": "夜莺",
+   "upgradeChessId": "chess_char_4_22_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "emptyShip"
+   ],
+   "desc": "<战斗结束时>每有一名存活的我方干员，使自身已激活的盟约层数<@ba.vup>+1</>",
+   "shopLevelSortId": 22,
+   "chessLevel": 4
+  },
+  "chess_char_4_22_b": {
+   "kind": "char",
+   "identifier": 203,
+   "charId": "char_179_cgbird",
+   "backupCharId": "char_613_acmedc",
+   "name": "夜莺",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip",
+    "emptyShip"
+   ],
+   "desc": "<战斗结束时>每有一名存活的我方干员，使自身已激活的盟约层数<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_22_a"
+  },
+  "chess_char_1_13_a": {
+   "kind": "char",
+   "identifier": 204,
+   "charId": "char_193_frostl",
+   "name": "霜叶",
+   "upgradeChessId": "chess_char_1_13_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip"
+   ],
+   "desc": "<获得时>【灵巧】层数<@ba.vup>+2</>",
+   "shopLevelSortId": 13,
+   "chessLevel": 1
+  },
+  "chess_char_1_13_b": {
+   "kind": "char",
+   "identifier": 205,
+   "charId": "char_193_frostl",
+   "name": "霜叶",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip"
+   ],
+   "desc": "<获得时>【灵巧】层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_13_a"
+  },
+  "chess_char_3_20_a": {
+   "kind": "char",
+   "identifier": 206,
+   "charId": "char_1036_fang2",
+   "name": "历阵锐枪芬",
+   "upgradeChessId": "chess_char_3_20_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "visiShip"
+   ],
+   "desc": "<战斗中>被击倒时召唤整备区的一名【卡西米尔】干员（优先选择最右侧）上场，并使整备区干员的当前再部署时间<@ba.vup>-30%</>",
+   "shopLevelSortId": 20,
+   "chessLevel": 3
+  },
+  "chess_char_3_20_b": {
+   "kind": "char",
+   "identifier": 207,
+   "charId": "char_1036_fang2",
+   "name": "历阵锐枪芬",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "visiShip"
+   ],
+   "desc": "<战斗中>被击倒时召唤整备区的一名【卡西米尔】干员（优先选择最右侧）上场，并使整备区干员的当前再部署时间<@ba.vup>-60%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_20_a"
+  },
+  "chess_char_2_17_a": {
+   "kind": "char",
+   "identifier": 208,
+   "charId": "char_4147_mitm",
+   "name": "渡桥",
+   "upgradeChessId": "chess_char_2_17_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "visiShip"
+   ],
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约层数<@ba.vup>+2</>",
+   "shopLevelSortId": 17,
+   "chessLevel": 2
+  },
+  "chess_char_2_17_b": {
+   "kind": "char",
+   "identifier": 209,
+   "charId": "char_4147_mitm",
+   "name": "渡桥",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "visiShip"
+   ],
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_17_a"
+  },
+  "chess_char_5_20_a": {
+   "kind": "char",
+   "identifier": 210,
+   "charId": "char_4179_monstr",
+   "backupCharId": "char_613_acmedc",
+   "name": "Mon3tr",
+   "upgradeChessId": "chess_char_5_20_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<战斗中>周围八格干员每场战斗的叠层上限<@ba.vup>+30%</>",
+   "shopLevelSortId": 20,
+   "chessLevel": 5
+  },
+  "chess_char_5_20_b": {
+   "kind": "char",
+   "identifier": 211,
+   "charId": "char_4179_monstr",
+   "backupCharId": "char_613_acmedc",
+   "name": "Mon3tr",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<战斗中>周围八格干员每场战斗的叠层上限<@ba.vup>+60%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_20_a"
+  },
+  "chess_char_3_21_a": {
+   "kind": "char",
+   "identifier": 212,
+   "charId": "char_4162_cathy",
+   "name": "凯瑟琳",
+   "upgradeChessId": "chess_char_3_21_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "visiShip"
+   ],
+   "desc": "<获得时>获得一件维式重锤，小概率获得特殊维式重锤",
+   "shopLevelSortId": 21,
+   "chessLevel": 3
+  },
+  "chess_char_3_21_b": {
+   "kind": "char",
+   "identifier": 213,
+   "charId": "char_4162_cathy",
+   "name": "凯瑟琳",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "victoriaShip",
+    "visiShip"
+   ],
+   "desc": "<获得时>获得一件特殊维式重锤，小概率获得终极维式重锤",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_21_a"
+  },
+  "chess_char_5_21_a": {
+   "kind": "char",
+   "identifier": 214,
+   "charId": "char_4228_closur",
+   "backupCharId": "char_608_acpion",
+   "name": "可露希尔",
+   "upgradeChessId": "chess_char_5_21_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip"
+   ],
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【投资人】层数<@ba.vup>+2</>（每回合至多叠加16层）",
+   "shopLevelSortId": 21,
+   "chessLevel": 5
+  },
+  "chess_char_5_21_b": {
+   "kind": "char",
+   "identifier": 215,
+   "charId": "char_4228_closur",
+   "backupCharId": "char_608_acpion",
+   "name": "可露希尔",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "investShip"
+   ],
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【投资人】层数<@ba.vup>+4</>（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_21_a"
+  },
+  "chess_char_3_22_a": {
+   "kind": "char",
+   "identifier": 216,
+   "charId": "char_616_pithst",
+   "name": "盟约·辅助干员",
+   "upgradeChessId": "chess_char_3_22_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "maniShip"
+   ],
+   "desc": "<战斗中>攻击力和生命上限+<@ba.vup>20%</>",
+   "shopLevelSortId": 22,
+   "chessLevel": 3
+  },
+  "chess_char_3_22_b": {
+   "kind": "char",
+   "identifier": 217,
+   "charId": "char_616_pithst",
+   "name": "盟约·辅助干员",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "maniShip"
+   ],
+   "desc": "<战斗中>攻击力和生命上限+<@ba.vup>40%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_22_a"
+  },
+  "chess_char_5_22_a": {
+   "kind": "char",
+   "identifier": 218,
+   "charId": "char_618_acrbot",
+   "name": "“暴躁铁皮”",
+   "upgradeChessId": "chess_char_5_22_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 4,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<战斗中>攻击力和生命上限+<@ba.vup>60%</>",
+   "shopLevelSortId": 22,
+   "chessLevel": 5
+  },
+  "chess_char_5_22_b": {
+   "kind": "char",
+   "identifier": 219,
+   "charId": "char_618_acrbot",
+   "name": "“暴躁铁皮”",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 6,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<战斗中>攻击力和生命上限+<@ba.vup>120%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_22_a"
+  },
+  "chess_char_1_14_a": {
+   "kind": "char",
+   "identifier": 220,
+   "charId": "char_325_bison",
+   "name": "拜松",
+   "upgradeChessId": "chess_char_1_14_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "steadShip"
+   ],
+   "desc": "<获得时>【炎】【坚守】层数<@ba.vup>+2</>",
+   "shopLevelSortId": 14,
+   "chessLevel": 1
+  },
+  "chess_char_1_14_b": {
+   "kind": "char",
+   "identifier": 221,
+   "charId": "char_325_bison",
+   "name": "拜松",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "steadShip"
+   ],
+   "desc": "<获得时>【炎】【坚守】层数<@ba.vup>+4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_14_a"
+  },
+  "chess_char_1_15_a": {
+   "kind": "char",
+   "identifier": 222,
+   "charId": "char_4041_chnut",
+   "name": "褐果",
+   "upgradeChessId": "chess_char_1_15_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip"
+   ],
+   "desc": "<售出时>下回合额外获得<@ba.vup>1</>资金",
+   "shopLevelSortId": 15,
+   "chessLevel": 1
+  },
+  "chess_char_1_15_b": {
+   "kind": "char",
+   "identifier": 223,
+   "charId": "char_4041_chnut",
+   "name": "褐果",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "docShip"
+   ],
+   "desc": "<售出时>下回合额外获得<@ba.vup>2</>资金",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_15_a"
+  },
+  "chess_char_3_23_a": {
+   "kind": "char",
+   "identifier": 224,
+   "charId": "char_4016_kazema",
+   "name": "风丸",
+   "upgradeChessId": "chess_char_3_23_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "indomShip"
+   ],
+   "desc": "<战斗中>自身被击倒或与傀儡发生替换时使已激活的【不屈】层数<@ba.vup>+2</>（每回合至多叠加10层）",
+   "shopLevelSortId": 23,
+   "chessLevel": 3
+  },
+  "chess_char_3_23_b": {
+   "kind": "char",
+   "identifier": 225,
+   "charId": "char_4016_kazema",
+   "name": "风丸",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "indomShip"
+   ],
+   "desc": "<战斗中>自身被击倒或与傀儡发生替换时使已激活的【不屈】层数<@ba.vup>+4</>（每回合至多叠加20层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_23_a"
+  },
+  "chess_char_5_23_a": {
+   "kind": "char",
+   "identifier": 226,
+   "charId": "char_4055_bgsnow",
+   "backupCharId": "char_611_acnipe",
+   "name": "鸿雪",
+   "upgradeChessId": "chess_char_5_23_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【精准】层数<@ba.vup>+4</>（每回合至多叠加16层）",
+   "shopLevelSortId": 23,
+   "chessLevel": 5
+  },
+  "chess_char_5_23_b": {
+   "kind": "char",
+   "identifier": 227,
+   "charId": "char_4055_bgsnow",
+   "backupCharId": "char_611_acnipe",
+   "name": "鸿雪",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "preciShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【精准】层数<@ba.vup>+8</>（每回合至多叠加32层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_23_a"
+  },
+  "chess_char_4_23_a": {
+   "kind": "char",
+   "identifier": 228,
+   "charId": "char_4082_qiubai",
+   "backupCharId": "char_609_acguad",
+   "name": "仇白",
+   "upgradeChessId": "chess_char_4_23_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "skillfulShip"
+   ],
+   "desc": "<获得时>【炎】【灵巧】层数<@ba.vup>+6</>",
+   "shopLevelSortId": 23,
+   "chessLevel": 4
+  },
+  "chess_char_4_23_b": {
+   "kind": "char",
+   "identifier": 229,
+   "charId": "char_4082_qiubai",
+   "backupCharId": "char_609_acguad",
+   "name": "仇白",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "skillfulShip"
+   ],
+   "desc": "<获得时>【炎】【灵巧】层数<@ba.vup>+12</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_23_a"
+  },
+  "chess_char_2_18_a": {
+   "kind": "char",
+   "identifier": 230,
+   "charId": "char_274_astesi",
+   "name": "星极",
+   "upgradeChessId": "chess_char_2_18_b",
+   "upgradeNum": 2,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "miraShip"
+   ],
+   "desc": "只需两名本干员即可合成精锐",
+   "shopLevelSortId": 18,
+   "chessLevel": 2
+  },
+  "chess_char_2_18_b": {
+   "kind": "char",
+   "identifier": 231,
+   "charId": "char_274_astesi",
+   "name": "星极",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "miraShip"
+   ],
+   "desc": "只需两名本干员即可合成精锐",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_18_a"
+  },
+  "chess_char_5_24_a": {
+   "kind": "char",
+   "identifier": 232,
+   "charId": "char_420_flamtl",
+   "backupCharId": "char_600_cpione",
+   "name": "焰尾",
+   "upgradeChessId": "chess_char_5_24_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>整备区每有一名干员，使已激活的【卡西米尔】层数<@ba.vup>+2</>，【迅捷】层数<@ba.vup>+1</>",
+   "shopLevelSortId": 24,
+   "chessLevel": 5
+  },
+  "chess_char_5_24_b": {
+   "kind": "char",
+   "identifier": 233,
+   "charId": "char_420_flamtl",
+   "backupCharId": "char_600_cpione",
+   "name": "焰尾",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "kazimierzShip",
+    "swiftShip"
+   ],
+   "desc": "<休整期结束时>整备区每有一名干员，使已激活的【卡西米尔】层数<@ba.vup>+4</>，【迅捷】层数<@ba.vup>+2</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_24_a"
+  },
+  "chess_char_2_19_a": {
+   "kind": "char",
+   "identifier": 234,
+   "charId": "char_4163_rosesa",
+   "name": "瑰盐",
+   "upgradeChessId": "chess_char_2_19_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "docShip"
+   ],
+   "desc": "<战斗中>【伊比利亚】每叠加3层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 19,
+   "chessLevel": 2
+  },
+  "chess_char_2_19_b": {
+   "kind": "char",
+   "identifier": 235,
+   "charId": "char_4163_rosesa",
+   "name": "瑰盐",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "iberiaShip",
+    "docShip"
+   ],
+   "desc": "<战斗中>【伊比利亚】每叠加3层，本干员攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_19_a"
+  },
+  "chess_char_1_16_a": {
+   "kind": "char",
+   "identifier": 236,
+   "charId": "char_194_leto",
+   "name": "烈夏",
+   "upgradeChessId": "chess_char_1_16_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip"
+   ],
+   "desc": "<战斗开始时>使已激活的【乌萨斯】临时层数<@ba.vup>+4</>",
+   "shopLevelSortId": 16,
+   "chessLevel": 1
+  },
+  "chess_char_1_16_b": {
+   "kind": "char",
+   "identifier": 237,
+   "charId": "char_194_leto",
+   "name": "烈夏",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip"
+   ],
+   "desc": "<战斗开始时>使已激活的【乌萨斯】临时层数<@ba.vup>+8</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_16_a"
+  },
+  "chess_char_3_24_a": {
+   "kind": "char",
+   "identifier": 238,
+   "charId": "char_4054_malist",
+   "name": "至简",
+   "upgradeChessId": "chess_char_3_24_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip"
+   ],
+   "desc": "购买价格为<@ba.vup>1</>",
+   "shopLevelSortId": 24,
+   "chessLevel": 3
+  },
+  "chess_char_3_24_b": {
+   "kind": "char",
+   "identifier": 239,
+   "charId": "char_4054_malist",
+   "name": "至简",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip"
+   ],
+   "desc": "购买价格为<@ba.vup>1</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_24_a"
+  },
+  "chess_char_1_17_a": {
+   "kind": "char",
+   "identifier": 240,
+   "charId": "char_219_meteo",
+   "name": "陨星",
+   "upgradeChessId": "chess_char_1_17_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "swiftShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【迅捷】【灵巧】层数<@ba.vup>+1</>（每回合至多叠加2层）",
+   "shopLevelSortId": 17,
+   "chessLevel": 1
+  },
+  "chess_char_1_17_b": {
+   "kind": "char",
+   "identifier": 241,
+   "charId": "char_219_meteo",
+   "name": "陨星",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "swiftShip",
+    "skillfulShip"
+   ],
+   "desc": "<战斗中>每次开启技能时使已激活的【迅捷】【灵巧】层数<@ba.vup>+2</>（每回合至多叠加4层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_17_a"
+  },
+  "chess_char_6_15_a": {
+   "kind": "char",
+   "identifier": 242,
+   "charId": "char_4230_mcnist",
+   "name": "机械师",
+   "upgradeChessId": "chess_char_6_15_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip",
+    "steadShip"
+   ],
+   "desc": "<进入休整期时>若同一行至少有三名干员，获得一名当前人数最多盟约的干员",
+   "shopLevelSortId": 15,
+   "chessLevel": 6
+  },
+  "chess_char_6_15_b": {
+   "kind": "char",
+   "identifier": 243,
+   "charId": "char_4230_mcnist",
+   "name": "机械师",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip",
+    "steadShip"
+   ],
+   "desc": "<进入休整期时>获得一名当前人数最多盟约的干员",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_15_a"
+  },
+  "chess_char_4_24_a": {
+   "kind": "char",
+   "identifier": 244,
+   "charId": "char_472_pasngr",
+   "backupCharId": "char_612_accast",
+   "name": "异客",
+   "upgradeChessId": "chess_char_4_24_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "arcaneShip"
+   ],
+   "desc": "<进入休整期时>获得1件“盟约之币”或“萨尔贡浓茶”，有小概率发现“拟态物质”",
+   "shopLevelSortId": 24,
+   "chessLevel": 4
+  },
+  "chess_char_4_24_b": {
+   "kind": "char",
+   "identifier": 245,
+   "charId": "char_472_pasngr",
+   "backupCharId": "char_612_accast",
+   "name": "异客",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "sargonShip",
+    "arcaneShip"
+   ],
+   "desc": "<进入休整期时>获得2件“盟约之币”或“萨尔贡浓茶”，有小概率发现“拟态物质”",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_24_a"
+  },
+  "chess_char_6_16_a": {
+   "kind": "char",
+   "identifier": 246,
+   "charId": "char_4247_oxi",
+   "backupCharId": "char_609_acguad",
+   "name": "塔露拉",
+   "upgradeChessId": "chess_char_6_16_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "arcaneShip",
+    "emptyShip"
+   ],
+   "desc": "<战斗中>【乌萨斯】盟约获得强化：击倒单位时叠加的临时层数提升至4层；在场6名不同【乌萨斯】干员时，提升至6层",
+   "shopLevelSortId": 16,
+   "chessLevel": 6
+  },
+  "chess_char_6_16_b": {
+   "kind": "char",
+   "identifier": 247,
+   "charId": "char_4247_oxi",
+   "backupCharId": "char_609_acguad",
+   "name": "塔露拉",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "arcaneShip",
+    "emptyShip"
+   ],
+   "desc": "<战斗中>【乌萨斯】盟约获得强化：击倒单位时叠加的临时层数提升至6层；在场6名不同【乌萨斯】干员时，提升至8层",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_16_a"
+  },
+  "chess_char_2_20_a": {
+   "kind": "char",
+   "identifier": 248,
+   "charId": "char_195_glassb",
+   "name": "真理",
+   "upgradeChessId": "chess_char_2_20_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "arcaneShip"
+   ],
+   "desc": "购买价格为<@ba.vup>1</>",
+   "shopLevelSortId": 20,
+   "chessLevel": 2
+  },
+  "chess_char_2_20_b": {
+   "kind": "char",
+   "identifier": 249,
+   "charId": "char_195_glassb",
+   "name": "真理",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "arcaneShip"
+   ],
+   "desc": "购买价格为<@ba.vup>1</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_20_a"
+  },
+  "chess_char_3_25_a": {
+   "kind": "char",
+   "identifier": 250,
+   "charId": "char_4245_alga",
+   "name": "奥尔佳",
+   "upgradeChessId": "chess_char_3_25_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "skillfulShip"
+   ],
+   "desc": "<获得时>获得一件乌萨斯呼吸器",
+   "shopLevelSortId": 25,
+   "chessLevel": 3
+  },
+  "chess_char_3_25_b": {
+   "kind": "char",
+   "identifier": 251,
+   "charId": "char_4245_alga",
+   "name": "奥尔佳",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "skillfulShip"
+   ],
+   "desc": "<获得时>获得两件乌萨斯呼吸器",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_25_a"
+  },
+  "chess_char_4_25_a": {
+   "kind": "char",
+   "identifier": 252,
+   "charId": "char_291_aglina",
+   "backupCharId": "char_614_acsupo",
+   "name": "安洁莉娜",
+   "upgradeChessId": "chess_char_4_25_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "miraShip"
+   ],
+   "desc": "<休整期结束时>本回合每进行过1次刷新，使已激活的【叙拉古】层数<@ba.vup>+2</>（每回合至多叠加8层），【奇迹】层数<@ba.vup>+1</>（每回合至多叠加4层）",
+   "shopLevelSortId": 25,
+   "chessLevel": 4
+  },
+  "chess_char_4_25_b": {
+   "kind": "char",
+   "identifier": 253,
+   "charId": "char_291_aglina",
+   "backupCharId": "char_614_acsupo",
+   "name": "安洁莉娜",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "miraShip"
+   ],
+   "desc": "<休整期结束时>本回合每进行过1次刷新，使已激活的【叙拉古】层数<@ba.vup>+4</>（每回合至多叠加16层），【奇迹】层数<@ba.vup>+2</>（每回合至多叠加8层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_25_a"
+  },
+  "chess_char_6_17_a": {
+   "kind": "char",
+   "identifier": 254,
+   "charId": "char_2015_dusk",
+   "backupCharId": "char_612_accast",
+   "name": "夕",
+   "upgradeChessId": "chess_char_6_17_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "arcaneShip"
+   ],
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【炎】【奥术】层数<@ba.vup>+2</>（每回合至多叠加24层）",
+   "shopLevelSortId": 17,
+   "chessLevel": 6
+  },
+  "chess_char_6_17_b": {
+   "kind": "char",
+   "identifier": 255,
+   "charId": "char_2015_dusk",
+   "backupCharId": "char_612_accast",
+   "name": "夕",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "arcaneShip"
+   ],
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【炎】【奥术】层数<@ba.vup>+4</>（每回合至多叠加48层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_17_a"
+  },
+  "chess_char_5_25_a": {
+   "kind": "char",
+   "identifier": 256,
+   "charId": "char_4244_tocka",
+   "backupCharId": "char_611_acnipe",
+   "name": "冻河",
+   "upgradeChessId": "chess_char_5_25_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【乌萨斯】层数<@ba.vup>+1</>（每场战斗至多叠加16层），【迅捷】层数<@ba.vup>+1</>（每场战斗至多叠加8层）",
+   "shopLevelSortId": 25,
+   "chessLevel": 5
+  },
+  "chess_char_5_25_b": {
+   "kind": "char",
+   "identifier": 257,
+   "charId": "char_4244_tocka",
+   "backupCharId": "char_611_acnipe",
+   "name": "冻河",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "ursusShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【乌萨斯】层数<@ba.vup>+2</>（每场战斗至多叠加32层），【迅捷】层数<@ba.vup>+2</>（每场战斗至多叠加16层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_25_a"
+  },
+  "chess_char_3_26_a": {
+   "kind": "char",
+   "identifier": 258,
+   "charId": "char_488_buildr",
+   "name": "青枳",
+   "upgradeChessId": "chess_char_3_26_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "swiftShip"
+   ],
+   "desc": "<进入休整期时>使自身及身后一格干员已激活的盟约层数<@ba.vup>+3</>",
+   "shopLevelSortId": 26,
+   "chessLevel": 3
+  },
+  "chess_char_3_26_b": {
+   "kind": "char",
+   "identifier": 259,
+   "charId": "char_488_buildr",
+   "name": "青枳",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "steadShip",
+    "swiftShip"
+   ],
+   "desc": "<进入休整期时>使自身及身后一格干员已激活的盟约层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_26_a"
+  },
+  "chess_char_2_21_a": {
+   "kind": "char",
+   "identifier": 260,
+   "charId": "char_333_sidero",
+   "name": "铸铁",
+   "upgradeChessId": "chess_char_2_21_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip"
+   ],
+   "desc": "售出价格为<@ba.vup>2</>",
+   "shopLevelSortId": 21,
+   "chessLevel": 2
+  },
+  "chess_char_2_21_b": {
+   "kind": "char",
+   "identifier": 261,
+   "charId": "char_333_sidero",
+   "name": "铸铁",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "raidShip"
+   ],
+   "desc": "售出价格为<@ba.vup>4</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_21_a"
+  },
+  "chess_char_4_26_a": {
+   "kind": "char",
+   "identifier": 262,
+   "charId": "char_171_bldsk",
+   "name": "华法琳",
+   "upgradeChessId": "chess_char_4_26_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "docShip"
+   ],
+   "desc": "<战斗开始时>使身前一格干员获得特质“<开启技能时>使自身已激活的盟约层数<@ba.vup>+1</>（每回合至多叠加7层）”",
+   "shopLevelSortId": 26,
+   "chessLevel": 4
+  },
+  "chess_char_4_26_b": {
+   "kind": "char",
+   "identifier": 263,
+   "charId": "char_171_bldsk",
+   "name": "华法琳",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "docShip"
+   ],
+   "desc": "<战斗开始时>使身前一格干员获得特质“<开启技能时>使自身已激活的盟约层数<@ba.vup>+2</>（每回合至多叠加14层）”",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_26_a"
+  },
+  "chess_char_1_18_a": {
+   "kind": "char",
+   "identifier": 264,
+   "charId": "char_140_whitew",
+   "name": "拉普兰德",
+   "upgradeChessId": "chess_char_1_18_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "soloShip"
+   ],
+   "desc": "<获得时>【叙拉古】层数<@ba.vup>+3</>",
+   "shopLevelSortId": 18,
+   "chessLevel": 1
+  },
+  "chess_char_1_18_b": {
+   "kind": "char",
+   "identifier": 265,
+   "charId": "char_140_whitew",
+   "name": "拉普兰德",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "siracusaShip",
+    "soloShip"
+   ],
+   "desc": "<获得时>【叙拉古】层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_18_a"
+  },
+  "chess_char_6_18_a": {
+   "kind": "char",
+   "identifier": 266,
+   "charId": "char_4193_lemuen",
+   "backupCharId": "char_611_acnipe",
+   "name": "蕾缪安",
+   "upgradeChessId": "chess_char_6_18_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>【精准】【迅捷】每叠加5层，本干员攻击力<@ba.vup>+1%</>",
+   "shopLevelSortId": 18,
+   "chessLevel": 6
+  },
+  "chess_char_6_18_b": {
+   "kind": "char",
+   "identifier": 267,
+   "charId": "char_4193_lemuen",
+   "backupCharId": "char_611_acnipe",
+   "name": "蕾缪安",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "preciShip",
+    "swiftShip"
+   ],
+   "desc": "<战斗中>【精准】【迅捷】每叠加5层，本干员攻击力<@ba.vup>+2%</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_18_a"
+  },
+  "chess_char_2_22_a": {
+   "kind": "char",
+   "identifier": 268,
+   "charId": "char_135_halo",
+   "name": "星源",
+   "upgradeChessId": "chess_char_2_22_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "deputShip",
+    "miraShip"
+   ],
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数<@ba.vup>+2</>（此干员在整备区也生效）",
+   "shopLevelSortId": 22,
+   "chessLevel": 2
+  },
+  "chess_char_2_22_b": {
+   "kind": "char",
+   "identifier": 269,
+   "charId": "char_135_halo",
+   "name": "星源",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "deputShip",
+    "miraShip"
+   ],
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数<@ba.vup>+4</>（此干员在整备区也生效）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_22_a"
+  },
+  "chess_char_4_27_a": {
+   "kind": "char",
+   "identifier": 270,
+   "charId": "char_341_sntlla",
+   "name": "寒檀",
+   "upgradeChessId": "chess_char_4_27_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "visiShip"
+   ],
+   "desc": "<休整期结束时><休整期开始时>使已激活的【远见】层数<@ba.vup>+3</>",
+   "shopLevelSortId": 27,
+   "chessLevel": 4
+  },
+  "chess_char_4_27_b": {
+   "kind": "char",
+   "identifier": 271,
+   "charId": "char_341_sntlla",
+   "name": "寒檀",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "visiShip"
+   ],
+   "desc": "<休整期结束时><休整期开始时>使已激活的【远见】层数<@ba.vup>+6</>",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_4_27_a"
+  },
+  "chess_char_1_19_a": {
+   "kind": "char",
+   "identifier": 272,
+   "charId": "char_183_skgoat",
+   "name": "地灵",
+   "upgradeChessId": "chess_char_1_19_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "soloShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒，使已激活的【莱塔尼亚】层数<@ba.vup>+2</>（每回合至多叠加4层）",
+   "shopLevelSortId": 19,
+   "chessLevel": 1
+  },
+  "chess_char_1_19_b": {
+   "kind": "char",
+   "identifier": 273,
+   "charId": "char_183_skgoat",
+   "name": "地灵",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "lethaniaShip",
+    "soloShip"
+   ],
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒，使已激活的【莱塔尼亚】层数<@ba.vup>+4</>（每回合至多叠加8层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_19_a"
+  },
+  "chess_char_6_19_a": {
+   "kind": "char",
+   "identifier": 274,
+   "charId": "char_249_mlyss",
+   "backupCharId": "char_608_acpion",
+   "name": "缪尔赛思",
+   "upgradeChessId": "chess_char_6_19_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<获得时>获得一个“变形同构体” ",
+   "shopLevelSortId": 19,
+   "chessLevel": 6
+  },
+  "chess_char_6_19_b": {
+   "kind": "char",
+   "identifier": 275,
+   "charId": "char_249_mlyss",
+   "backupCharId": "char_608_acpion",
+   "name": "缪尔赛思",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<获得时>获得两个“变形同构体” ",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_19_a"
+  },
+  "chess_char_5_26_a": {
+   "kind": "char",
+   "identifier": 276,
+   "charId": "char_002_amiya",
+   "name": "阿米娅",
+   "upgradeChessId": "chess_char_5_26_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "miraShip"
+   ],
+   "desc": "<战斗中>身前一格干员提升盟约层数时，每次提升的层数额外<@ba.vup>+1</>（不受叠层上限影响）",
+   "shopLevelSortId": 26,
+   "chessLevel": 5
+  },
+  "chess_char_5_26_b": {
+   "kind": "char",
+   "identifier": 277,
+   "charId": "char_002_amiya",
+   "name": "阿米娅",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "miraShip"
+   ],
+   "desc": "<战斗中>身前一格干员提升盟约层数时，每次提升的层数额外<@ba.vup>+2</>（不受叠层上限影响）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_5_26_a"
+  },
+  "chess_char_2_23_a": {
+   "kind": "char",
+   "identifier": 278,
+   "charId": "char_218_cuttle",
+   "name": "安哲拉",
+   "upgradeChessId": "chess_char_2_23_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "deputShip"
+   ],
+   "desc": "<战斗中>每击倒一名敌人或我方干员使已激活的【阿戈尔】【助力】层数<@ba.vup>+3</>（每回合至多叠加9层）",
+   "shopLevelSortId": 23,
+   "chessLevel": 2
+  },
+  "chess_char_2_23_b": {
+   "kind": "char",
+   "identifier": 279,
+   "charId": "char_218_cuttle",
+   "name": "安哲拉",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "egirShip",
+    "deputShip"
+   ],
+   "desc": "<战斗中>每击倒一名敌人或我方干员使已激活的【阿戈尔】【助力】层数<@ba.vup>+6</>（每回合至多叠加18层）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_23_a"
+  },
+  "chess_char_6_20_a": {
+   "kind": "char",
+   "identifier": 280,
+   "charId": "char_485_pallas",
+   "backupCharId": "char_610_acfend",
+   "name": "帕拉斯",
+   "upgradeChessId": "chess_char_6_20_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使自身以及身前一格干员已激活的盟约层数+9",
+   "shopLevelSortId": 20,
+   "chessLevel": 6
+  },
+  "chess_char_6_20_b": {
+   "kind": "char",
+   "identifier": 281,
+   "charId": "char_485_pallas",
+   "backupCharId": "char_610_acfend",
+   "name": "帕拉斯",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "skillfulShip",
+    "deputShip"
+   ],
+   "desc": "<休整期结束时>使自身以及身前一格干员已激活的盟约层数+18",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_6_20_a"
+  },
+  "chess_char_2_24_a": {
+   "kind": "char",
+   "identifier": 282,
+   "charId": "char_4078_bdhkgt",
+   "name": "截云",
+   "upgradeChessId": "chess_char_2_24_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "preciShip"
+   ],
+   "desc": "<获得时>获得等同于当前调度中心等级的【炎】层数",
+   "shopLevelSortId": 24,
+   "chessLevel": 2
+  },
+  "chess_char_2_24_b": {
+   "kind": "char",
+   "identifier": 283,
+   "charId": "char_4078_bdhkgt",
+   "name": "截云",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip",
+    "preciShip"
+   ],
+   "desc": "<获得时>获得等同于当前调度中心等级两倍的【炎】层数",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_2_24_a"
+  },
+  "chess_char_3_27_a": {
+   "kind": "char",
+   "identifier": 284,
+   "charId": "char_308_swire",
+   "name": "诗怀雅",
+   "upgradeChessId": "chess_char_3_27_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip"
+   ],
+   "desc": "<获得时>获得一枚“盟约之币”",
+   "shopLevelSortId": 27,
+   "chessLevel": 3
+  },
+  "chess_char_3_27_b": {
+   "kind": "char",
+   "identifier": 285,
+   "charId": "char_308_swire",
+   "name": "诗怀雅",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "yanShip"
+   ],
+   "desc": "<获得时>获得两枚“盟约之币”",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_3_27_a"
+  },
+  "chess_char_1_20_a": {
+   "kind": "char",
+   "identifier": 286,
+   "charId": "char_4169_caledo",
+   "name": "镜匠",
+   "upgradeChessId": "chess_char_1_20_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<休整期结束时>使已激活的附加盟约层数<@ba.vup>+1</>",
+   "shopLevelSortId": 20,
+   "chessLevel": 1
+  },
+  "chess_char_1_20_b": {
+   "kind": "char",
+   "identifier": 287,
+   "charId": "char_4169_caledo",
+   "name": "镜匠",
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [
+    "emptyShip"
+   ],
+   "desc": "<休整期结束时>使已激活的附加盟约层数<@ba.vup>+1</>（此干员在整备区也生效）",
+   "shopLevelSortId": null,
+   "chessLevel": null,
+   "nameSource": "inherited_from:chess_char_1_20_a"
+  },
+  "chess_char_5_diy1_a": {
+   "kind": "char",
+   "identifier": 288,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_5_diy1_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 27,
+   "chessLevel": 5
+  },
+  "chess_char_5_diy2_a": {
+   "kind": "char",
+   "identifier": 289,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_5_diy2_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 28,
+   "chessLevel": 5
+  },
+  "chess_char_5_diy3_a": {
+   "kind": "char",
+   "identifier": 290,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_5_diy3_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 29,
+   "chessLevel": 5
+  },
+  "chess_char_5_diy4_a": {
+   "kind": "char",
+   "identifier": 291,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_5_diy4_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 30,
+   "chessLevel": 5
+  },
+  "chess_char_5_diy5_a": {
+   "kind": "char",
+   "identifier": 292,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_5_diy5_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 31,
+   "chessLevel": 5
+  },
+  "chess_char_5_diy6_a": {
+   "kind": "char",
+   "identifier": 293,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_5_diy6_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 32,
+   "chessLevel": 5
+  },
+  "chess_char_6_diy1_a": {
+   "kind": "char",
+   "identifier": 294,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_6_diy1_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 21,
+   "chessLevel": 6
+  },
+  "chess_char_6_diy2_a": {
+   "kind": "char",
+   "identifier": 295,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_6_diy2_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 22,
+   "chessLevel": 6
+  },
+  "chess_char_6_diy3_a": {
+   "kind": "char",
+   "identifier": 296,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_6_diy3_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 23,
+   "chessLevel": 6
+  },
+  "chess_char_6_diy4_a": {
+   "kind": "char",
+   "identifier": 297,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_6_diy4_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 24,
+   "chessLevel": 6
+  },
+  "chess_char_6_diy5_a": {
+   "kind": "char",
+   "identifier": 298,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_6_diy5_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 25,
+   "chessLevel": 6
+  },
+  "chess_char_6_diy6_a": {
+   "kind": "char",
+   "identifier": 299,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": "chess_char_6_diy6_b",
+   "upgradeNum": 3,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": "error",
+   "shopLevelSortId": 26,
+   "chessLevel": 6
+  },
+  "chess_char_5_diy1_b": {
+   "kind": "char",
+   "identifier": 300,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_5_diy2_b": {
+   "kind": "char",
+   "identifier": 301,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_5_diy3_b": {
+   "kind": "char",
+   "identifier": 302,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_5_diy4_b": {
+   "kind": "char",
+   "identifier": 303,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_5_diy5_b": {
+   "kind": "char",
+   "identifier": 304,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_5_diy6_b": {
+   "kind": "char",
+   "identifier": 305,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_6_diy1_b": {
+   "kind": "char",
+   "identifier": 306,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_6_diy2_b": {
+   "kind": "char",
+   "identifier": 307,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_6_diy3_b": {
+   "kind": "char",
+   "identifier": 308,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_6_diy4_b": {
+   "kind": "char",
+   "identifier": 309,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_6_diy5_b": {
+   "kind": "char",
+   "identifier": 310,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_char_6_diy6_b": {
+   "kind": "char",
+   "identifier": 311,
+   "charId": null,
+   "name": null,
+   "upgradeChessId": null,
+   "upgradeNum": 0,
+   "equipSlotNum": 2,
+   "bondIds": [],
+   "desc": null,
+   "shopLevelSortId": null,
+   "chessLevel": null
+  },
+  "chess_item_3_03_e_a": {
+   "kind": "item",
+   "identifier": 312,
+   "charId": "trap_1040_acarm040",
+   "name": "炎国短刀",
+   "upgradeChessId": "chess_item_3_03_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "yanShip",
+   "desc": null
+  },
+  "chess_item_1_01_e_a": {
+   "kind": "item",
+   "identifier": 313,
+   "charId": "trap_1041_acarm041",
+   "name": "维式重锤",
+   "upgradeChessId": "chess_item_1_01_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_4_05_e_a": {
+   "kind": "item",
+   "identifier": 314,
+   "charId": "trap_1042_acarm042",
+   "name": "灼燃维式重锤",
+   "upgradeChessId": "chess_item_4_05_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_3_08_e_a": {
+   "kind": "item",
+   "identifier": 315,
+   "charId": "trap_1043_acarm043",
+   "name": "坚固维式重锤",
+   "upgradeChessId": "chess_item_3_08_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_3_09_e_a": {
+   "kind": "item",
+   "identifier": 316,
+   "charId": "trap_1044_acarm044",
+   "name": "加速维式重锤",
+   "upgradeChessId": "chess_item_3_09_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_2_03_e_a": {
+   "kind": "item",
+   "identifier": 317,
+   "charId": "trap_1045_acarm045",
+   "name": "战栗维式重锤",
+   "upgradeChessId": "chess_item_2_03_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_3_06_e_a": {
+   "kind": "item",
+   "identifier": 318,
+   "charId": "trap_1046_acarm046",
+   "name": "阿戈尔重刃",
+   "upgradeChessId": "chess_item_3_06_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "egirShip",
+   "desc": null
+  },
+  "chess_item_1_02_e_a": {
+   "kind": "item",
+   "identifier": 319,
+   "charId": "trap_1047_acarm047",
+   "name": "坚守盾牌",
+   "upgradeChessId": "chess_item_1_02_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": "steadShip",
+   "desc": null
+  },
+  "chess_item_3_07_e_a": {
+   "kind": "item",
+   "identifier": 320,
+   "charId": "trap_1048_acarm048",
+   "name": "奥术法阵",
+   "upgradeChessId": "chess_item_3_07_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": "arcaneShip",
+   "desc": null
+  },
+  "chess_item_3_05_e_a": {
+   "kind": "item",
+   "identifier": 321,
+   "charId": "trap_1049_acarm049",
+   "name": "歌利亚头盔",
+   "upgradeChessId": "chess_item_3_05_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_04_e_a": {
+   "kind": "item",
+   "identifier": 322,
+   "charId": "trap_1050_acarm050",
+   "name": "萨尔贡浓茶",
+   "upgradeChessId": "chess_item_2_04_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "sargonShip",
+   "desc": null
+  },
+  "chess_item_3_04_e_a": {
+   "kind": "item",
+   "identifier": 323,
+   "charId": "trap_1051_acarm051",
+   "name": "迅捷作战粮",
+   "upgradeChessId": "chess_item_3_04_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "swiftShip",
+   "desc": null
+  },
+  "chess_item_4_02_e_a": {
+   "kind": "item",
+   "identifier": 324,
+   "charId": "trap_1054_acarm054",
+   "name": "蜂鸣器",
+   "upgradeChessId": "chess_item_4_02_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_03_e_a": {
+   "kind": "item",
+   "identifier": 325,
+   "charId": "trap_1055_acarm055",
+   "name": "伪装服",
+   "upgradeChessId": "chess_item_4_03_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_01_e_a": {
+   "kind": "item",
+   "identifier": 326,
+   "charId": "trap_1056_acarm056",
+   "name": "不屈弹射器",
+   "upgradeChessId": "chess_item_2_01_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": "indomShip",
+   "desc": null
+  },
+  "chess_item_4_07_e_a": {
+   "kind": "item",
+   "identifier": 327,
+   "charId": "trap_1061_acarm061",
+   "name": "护盾无人机",
+   "upgradeChessId": "chess_item_4_07_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_10_e_a": {
+   "kind": "item",
+   "identifier": 328,
+   "charId": "trap_1062_acarm062",
+   "name": "谢拉格不融冰",
+   "upgradeChessId": "chess_item_4_10_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "kjeragShip",
+   "desc": null
+  },
+  "chess_item_3_02_e_a": {
+   "kind": "item",
+   "identifier": 329,
+   "charId": "trap_1063_acarm063",
+   "name": "精准狙击镜",
+   "upgradeChessId": "chess_item_3_02_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "preciShip",
+   "desc": null
+  },
+  "chess_item_3_10_e_a": {
+   "kind": "item",
+   "identifier": 330,
+   "charId": "trap_1064_acarm064",
+   "name": "突袭手雷",
+   "upgradeChessId": "chess_item_3_10_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": "raidShip",
+   "desc": null
+  },
+  "chess_item_1_03_e_a": {
+   "kind": "item",
+   "identifier": 331,
+   "charId": "trap_1066_acarm066",
+   "name": "盟约之币",
+   "upgradeChessId": "chess_item_1_03_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_01_e_a": {
+   "kind": "item",
+   "identifier": 332,
+   "charId": "trap_1067_acarm067",
+   "name": "双模机械臂",
+   "upgradeChessId": "chess_item_5_01_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_08_e_a": {
+   "kind": "item",
+   "identifier": 333,
+   "charId": "trap_1068_acarm068",
+   "name": "M3茧甲",
+   "upgradeChessId": "chess_item_4_08_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_03_e_a": {
+   "kind": "item",
+   "identifier": 334,
+   "charId": "trap_1069_acarm069",
+   "name": "拟态物质",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 4,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_02_e_a": {
+   "kind": "item",
+   "identifier": 335,
+   "charId": "trap_1070_acarm070",
+   "name": "人事部文档",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 4,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_04_e_a": {
+   "kind": "item",
+   "identifier": 336,
+   "charId": "trap_1071_acarm071",
+   "name": "博士投影",
+   "upgradeChessId": "chess_item_5_04_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_03_e_a": {
+   "kind": "item",
+   "identifier": 337,
+   "charId": "trap_1073_acarm073",
+   "name": "变形同构体",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_01_e_a": {
+   "kind": "item",
+   "identifier": 338,
+   "charId": "trap_1075_acarm075",
+   "name": "寻呼模块",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 4,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_02_e_a": {
+   "kind": "item",
+   "identifier": 339,
+   "charId": "trap_1109_acarm109",
+   "name": "信标",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_05_e_a": {
+   "kind": "item",
+   "identifier": 340,
+   "charId": "trap_1113_acarm113",
+   "name": "精打细算玩偶",
+   "upgradeChessId": "chess_item_2_05_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_07_e_a": {
+   "kind": "item",
+   "identifier": 341,
+   "charId": "trap_1116_acarm116",
+   "name": "见钱眼开玩偶",
+   "upgradeChessId": "chess_item_2_07_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_06_e_a": {
+   "kind": "item",
+   "identifier": 342,
+   "charId": "trap_1114_acarm114",
+   "name": "简易通讯机",
+   "upgradeChessId": "chess_item_2_06_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_02_e_a": {
+   "kind": "item",
+   "identifier": 343,
+   "charId": "trap_1115_acarm115",
+   "name": "紧急调度券",
+   "upgradeChessId": "chess_item_2_02_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_01_e_a": {
+   "kind": "item",
+   "identifier": 344,
+   "charId": "trap_1117_acarm117",
+   "name": "天马之枪",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_05_e_a": {
+   "kind": "item",
+   "identifier": 345,
+   "charId": "trap_1118_acarm118",
+   "name": "天马之盔",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_04_e_a": {
+   "kind": "item",
+   "identifier": 346,
+   "charId": "trap_1119_acarm119",
+   "name": "卡西米尔竞技旗",
+   "upgradeChessId": "chess_item_4_04_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "kazimierzShip",
+   "desc": null
+  },
+  "chess_item_3_01_e_a": {
+   "kind": "item",
+   "identifier": 347,
+   "charId": "trap_1121_acarm121",
+   "name": "叙拉古正装",
+   "upgradeChessId": "chess_item_3_01_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "siracusaShip",
+   "desc": null
+  },
+  "chess_item_3_11_e_a": {
+   "kind": "item",
+   "identifier": 348,
+   "charId": "trap_1157_acarm157",
+   "name": "驮兽储蓄罐",
+   "upgradeChessId": "chess_item_3_11_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_04_e_a": {
+   "kind": "item",
+   "identifier": 349,
+   "charId": "trap_1124_acarm124",
+   "name": "随身身份牌",
+   "upgradeChessId": "chess_item_1_04_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_05_e_a": {
+   "kind": "item",
+   "identifier": 350,
+   "charId": "trap_1125_acarm125",
+   "name": "源石溶剂",
+   "upgradeChessId": "chess_item_1_05_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_3_03_e_b": {
+   "kind": "item",
+   "identifier": 351,
+   "charId": "trap_1040_acarm040",
+   "name": "炎国短刀",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "yanShip",
+   "desc": null
+  },
+  "chess_item_1_01_e_b": {
+   "kind": "item",
+   "identifier": 352,
+   "charId": "trap_1041_acarm041",
+   "name": "维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_4_05_e_b": {
+   "kind": "item",
+   "identifier": 353,
+   "charId": "trap_1042_acarm042",
+   "name": "灼燃维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_3_08_e_b": {
+   "kind": "item",
+   "identifier": 354,
+   "charId": "trap_1043_acarm043",
+   "name": "坚固维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_3_09_e_b": {
+   "kind": "item",
+   "identifier": 355,
+   "charId": "trap_1044_acarm044",
+   "name": "加速维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_2_03_e_b": {
+   "kind": "item",
+   "identifier": 356,
+   "charId": "trap_1045_acarm045",
+   "name": "战栗维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_3_06_e_b": {
+   "kind": "item",
+   "identifier": 357,
+   "charId": "trap_1046_acarm046",
+   "name": "阿戈尔重刃",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "egirShip",
+   "desc": null
+  },
+  "chess_item_1_02_e_b": {
+   "kind": "item",
+   "identifier": 358,
+   "charId": "trap_1047_acarm047",
+   "name": "坚守盾牌",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "steadShip",
+   "desc": null
+  },
+  "chess_item_3_07_e_b": {
+   "kind": "item",
+   "identifier": 359,
+   "charId": "trap_1048_acarm048",
+   "name": "奥术法阵",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "arcaneShip",
+   "desc": null
+  },
+  "chess_item_3_05_e_b": {
+   "kind": "item",
+   "identifier": 360,
+   "charId": "trap_1049_acarm049",
+   "name": "歌利亚头盔",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_04_e_b": {
+   "kind": "item",
+   "identifier": 361,
+   "charId": "trap_1050_acarm050",
+   "name": "萨尔贡浓茶",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "sargonShip",
+   "desc": null
+  },
+  "chess_item_3_04_e_b": {
+   "kind": "item",
+   "identifier": 362,
+   "charId": "trap_1051_acarm051",
+   "name": "迅捷作战粮",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "swiftShip",
+   "desc": null
+  },
+  "chess_item_4_02_e_b": {
+   "kind": "item",
+   "identifier": 363,
+   "charId": "trap_1054_acarm054",
+   "name": "蜂鸣器",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_03_e_b": {
+   "kind": "item",
+   "identifier": 364,
+   "charId": "trap_1055_acarm055",
+   "name": "伪装服",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_01_e_b": {
+   "kind": "item",
+   "identifier": 365,
+   "charId": "trap_1056_acarm056",
+   "name": "不屈弹射器",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "indomShip",
+   "desc": null
+  },
+  "chess_item_4_07_e_b": {
+   "kind": "item",
+   "identifier": 366,
+   "charId": "trap_1061_acarm061",
+   "name": "护盾无人机",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_10_e_b": {
+   "kind": "item",
+   "identifier": 367,
+   "charId": "trap_1062_acarm062",
+   "name": "谢拉格不融冰",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "kjeragShip",
+   "desc": null
+  },
+  "chess_item_3_02_e_b": {
+   "kind": "item",
+   "identifier": 368,
+   "charId": "trap_1063_acarm063",
+   "name": "精准狙击镜",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "preciShip",
+   "desc": null
+  },
+  "chess_item_3_10_e_b": {
+   "kind": "item",
+   "identifier": 369,
+   "charId": "trap_1064_acarm064",
+   "name": "突袭手雷",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "raidShip",
+   "desc": null
+  },
+  "chess_item_1_03_e_b": {
+   "kind": "item",
+   "identifier": 370,
+   "charId": "trap_1066_acarm066",
+   "name": "盟约之币",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_01_e_b": {
+   "kind": "item",
+   "identifier": 371,
+   "charId": "trap_1067_acarm067",
+   "name": "双模机械臂",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_08_e_b": {
+   "kind": "item",
+   "identifier": 372,
+   "charId": "trap_1068_acarm068",
+   "name": "M3茧甲",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_04_e_b": {
+   "kind": "item",
+   "identifier": 373,
+   "charId": "trap_1071_acarm071",
+   "name": "博士投影",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_05_e_b": {
+   "kind": "item",
+   "identifier": 374,
+   "charId": "trap_1113_acarm113",
+   "name": "精打细算玩偶",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_07_e_b": {
+   "kind": "item",
+   "identifier": 375,
+   "charId": "trap_1116_acarm116",
+   "name": "见钱眼开玩偶",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_06_e_b": {
+   "kind": "item",
+   "identifier": 376,
+   "charId": "trap_1114_acarm114",
+   "name": "简易通讯机",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_02_e_b": {
+   "kind": "item",
+   "identifier": 377,
+   "charId": "trap_1115_acarm115",
+   "name": "紧急调度券",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_04_e_b": {
+   "kind": "item",
+   "identifier": 378,
+   "charId": "trap_1119_acarm119",
+   "name": "卡西米尔竞技旗",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "kazimierzShip",
+   "desc": null
+  },
+  "chess_item_3_01_e_b": {
+   "kind": "item",
+   "identifier": 379,
+   "charId": "trap_1121_acarm121",
+   "name": "叙拉古正装",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "siracusaShip",
+   "desc": null
+  },
+  "chess_item_3_11_e_b": {
+   "kind": "item",
+   "identifier": 380,
+   "charId": "trap_1157_acarm157",
+   "name": "驮兽储蓄罐",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_04_e_b": {
+   "kind": "item",
+   "identifier": 381,
+   "charId": "trap_1124_acarm124",
+   "name": "随身身份牌",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_05_e_b": {
+   "kind": "item",
+   "identifier": 382,
+   "charId": "trap_1125_acarm125",
+   "name": "源石溶剂",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_06_e_a": {
+   "kind": "item",
+   "identifier": 383,
+   "charId": "trap_1126_acarm126",
+   "name": "虹彩活血饮料",
+   "upgradeChessId": "chess_item_1_06_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_07_e_a": {
+   "kind": "item",
+   "identifier": 384,
+   "charId": "trap_1127_acarm127",
+   "name": "雪祀之衣",
+   "upgradeChessId": "chess_item_1_07_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 1,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_08_e_a": {
+   "kind": "item",
+   "identifier": 385,
+   "charId": "trap_1128_acarm128",
+   "name": "卫戍推荐信",
+   "upgradeChessId": "chess_item_2_08_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_09_e_a": {
+   "kind": "item",
+   "identifier": 386,
+   "charId": "trap_1136_acarm136",
+   "name": "聚合急救箱",
+   "upgradeChessId": "chess_item_2_09_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "docShip",
+   "desc": null
+  },
+  "chess_item_2_10_e_a": {
+   "kind": "item",
+   "identifier": 387,
+   "charId": "trap_1132_acarm132",
+   "name": "灵巧涡轮手套",
+   "upgradeChessId": "chess_item_2_10_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "skillfulShip",
+   "desc": null
+  },
+  "chess_item_3_12_e_a": {
+   "kind": "item",
+   "identifier": 388,
+   "charId": "trap_1138_acarm138",
+   "name": "乌萨斯呼吸器",
+   "upgradeChessId": "chess_item_3_12_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "ursusShip",
+   "desc": null
+  },
+  "chess_item_3_13_e_a": {
+   "kind": "item",
+   "identifier": 389,
+   "charId": "trap_1131_acarm131",
+   "name": "多功能补剂",
+   "upgradeChessId": "chess_item_3_13_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_3_14_e_a": {
+   "kind": "item",
+   "identifier": 390,
+   "charId": "trap_1133_acarm133",
+   "name": "伊比利亚骨刺刀",
+   "upgradeChessId": "chess_item_3_14_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "iberiaShip",
+   "desc": null
+  },
+  "chess_item_3_15_e_a": {
+   "kind": "item",
+   "identifier": 391,
+   "charId": "trap_1129_acarm129",
+   "name": "定期存折",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_09_e_a": {
+   "kind": "item",
+   "identifier": 392,
+   "charId": "trap_1134_acarm134",
+   "name": "莱塔尼亚小鼓",
+   "upgradeChessId": "chess_item_4_09_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "lethaniaShip",
+   "desc": null
+  },
+  "chess_item_4_11_e_a": {
+   "kind": "item",
+   "identifier": 393,
+   "charId": "trap_1137_acarm137",
+   "name": "可靠怀表",
+   "upgradeChessId": "chess_item_4_11_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_15_e_a": {
+   "kind": "item",
+   "identifier": 394,
+   "charId": "trap_1130_acarm130",
+   "name": "一次性促销券",
+   "upgradeChessId": "chess_item_4_15_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_06_e_a": {
+   "kind": "item",
+   "identifier": 395,
+   "charId": "trap_1139_acarm139",
+   "name": "投机骰子",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_07_e_a": {
+   "kind": "item",
+   "identifier": 396,
+   "charId": "trap_1140_acarm140",
+   "name": "电流维式重锤",
+   "upgradeChessId": "chess_item_5_07_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_5_08_e_a": {
+   "kind": "item",
+   "identifier": 397,
+   "charId": "trap_1141_acarm141",
+   "name": "佣兵名牌",
+   "upgradeChessId": "chess_item_5_08_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_09_e_a": {
+   "kind": "item",
+   "identifier": 398,
+   "charId": "trap_1142_acarm142",
+   "name": "人事部记录",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_10_e_a": {
+   "kind": "item",
+   "identifier": 399,
+   "charId": "trap_1158_acarm158",
+   "name": "瓶装烈性反应",
+   "upgradeChessId": "chess_item_5_10_e_b",
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_12_e_a": {
+   "kind": "item",
+   "identifier": 400,
+   "charId": "trap_1144_acarm144",
+   "name": "驱逐者警棍",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_12_e_a": {
+   "kind": "item",
+   "identifier": 401,
+   "charId": "trap_1143_acarm143",
+   "name": "驱逐者瓦斯",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_05_e_a": {
+   "kind": "item",
+   "identifier": 402,
+   "charId": "trap_1145_acarm145",
+   "name": "驱逐者防暴装备",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 6,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_3_16_e_a": {
+   "kind": "item",
+   "identifier": 403,
+   "charId": "trap_1146_acarm146",
+   "name": "不退者之盾",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_11_e_a": {
+   "kind": "item",
+   "identifier": 404,
+   "charId": "trap_1147_acarm147",
+   "name": "不退者力场",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_06_e_a": {
+   "kind": "item",
+   "identifier": 405,
+   "charId": "trap_1148_acarm148",
+   "name": "不退者卫护系统",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 6,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_07_e_a": {
+   "kind": "item",
+   "identifier": 406,
+   "charId": "trap_1149_acarm149",
+   "name": "动能加速器",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_13_e_a": {
+   "kind": "item",
+   "identifier": 407,
+   "charId": "trap_1150_acarm150",
+   "name": "动能单手弩",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_08_e_a": {
+   "kind": "item",
+   "identifier": 408,
+   "charId": "trap_1151_acarm151",
+   "name": "动能轰击弩",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 6,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_14_e_a": {
+   "kind": "item",
+   "identifier": 409,
+   "charId": "trap_1152_acarm152",
+   "name": "汲取者之喙",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 2,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_09_e_a": {
+   "kind": "item",
+   "identifier": 410,
+   "charId": "trap_1153_acarm153",
+   "name": "汲取者之心",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_10_e_a": {
+   "kind": "item",
+   "identifier": 411,
+   "charId": "trap_1154_acarm154",
+   "name": "汲取者之镰",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 6,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_6_11_e_a": {
+   "kind": "item",
+   "identifier": 412,
+   "charId": "trap_1155_acarm155",
+   "name": "终极维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 3,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_6_12_e_a": {
+   "kind": "item",
+   "identifier": 413,
+   "charId": "trap_1156_acarm156",
+   "name": "天马之耀",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 6,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_06_e_b": {
+   "kind": "item",
+   "identifier": 414,
+   "charId": "trap_1126_acarm126",
+   "name": "虹彩活血饮料",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_1_07_e_b": {
+   "kind": "item",
+   "identifier": 415,
+   "charId": "trap_1127_acarm127",
+   "name": "雪祀之衣",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_08_e_b": {
+   "kind": "item",
+   "identifier": 416,
+   "charId": "trap_1128_acarm128",
+   "name": "卫戍推荐信",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_2_09_e_b": {
+   "kind": "item",
+   "identifier": 417,
+   "charId": "trap_1136_acarm136",
+   "name": "聚合急救箱",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "docShip",
+   "desc": null
+  },
+  "chess_item_2_10_e_b": {
+   "kind": "item",
+   "identifier": 418,
+   "charId": "trap_1132_acarm132",
+   "name": "灵巧涡轮手套",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "skillfulShip",
+   "desc": null
+  },
+  "chess_item_3_12_e_b": {
+   "kind": "item",
+   "identifier": 419,
+   "charId": "trap_1138_acarm138",
+   "name": "乌萨斯呼吸器",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "ursusShip",
+   "desc": null
+  },
+  "chess_item_3_13_e_b": {
+   "kind": "item",
+   "identifier": 420,
+   "charId": "trap_1131_acarm131",
+   "name": "多功能补剂",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_3_14_e_b": {
+   "kind": "item",
+   "identifier": 421,
+   "charId": "trap_1133_acarm133",
+   "name": "伊比利亚骨刺刀",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "iberiaShip",
+   "desc": null
+  },
+  "chess_item_4_09_e_b": {
+   "kind": "item",
+   "identifier": 422,
+   "charId": "trap_1134_acarm134",
+   "name": "莱塔尼亚小鼓",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "lethaniaShip",
+   "desc": null
+  },
+  "chess_item_4_11_e_b": {
+   "kind": "item",
+   "identifier": 423,
+   "charId": "trap_1137_acarm137",
+   "name": "可靠怀表",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_4_15_e_b": {
+   "kind": "item",
+   "identifier": 424,
+   "charId": "trap_1130_acarm130",
+   "name": "一次性促销券",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_07_e_b": {
+   "kind": "item",
+   "identifier": 425,
+   "charId": "trap_1140_acarm140",
+   "name": "电流维式重锤",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": "victoriaShip",
+   "desc": null
+  },
+  "chess_item_5_08_e_b": {
+   "kind": "item",
+   "identifier": 426,
+   "charId": "trap_1141_acarm141",
+   "name": "佣兵名牌",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  },
+  "chess_item_5_10_e_b": {
+   "kind": "item",
+   "identifier": 427,
+   "charId": "trap_1158_acarm158",
+   "name": "瓶装烈性反应",
+   "upgradeChessId": null,
+   "itemType": "EQUIP",
+   "purchasePrice": 5,
+   "giveBondId": null,
+   "desc": null
+  }
+ },
+ "identifier": {
+  "0": "chess_char_2_01_a",
+  "1": "chess_char_2_01_b",
+  "2": "chess_char_3_01_a",
+  "3": "chess_char_3_01_b",
+  "4": "chess_char_4_01_a",
+  "5": "chess_char_4_01_b",
+  "6": "chess_char_3_02_a",
+  "7": "chess_char_3_02_b",
+  "8": "chess_char_4_02_a",
+  "9": "chess_char_4_02_b",
+  "10": "chess_char_5_01_a",
+  "11": "chess_char_5_01_b",
+  "12": "chess_char_1_01_a",
+  "13": "chess_char_1_01_b",
+  "14": "chess_char_3_03_a",
+  "15": "chess_char_3_03_b",
+  "16": "chess_char_4_03_a",
+  "17": "chess_char_4_03_b",
+  "18": "chess_char_4_04_a",
+  "19": "chess_char_4_04_b",
+  "20": "chess_char_5_02_a",
+  "21": "chess_char_5_02_b",
+  "22": "chess_char_2_02_a",
+  "23": "chess_char_2_02_b",
+  "24": "chess_char_3_04_a",
+  "25": "chess_char_3_04_b",
+  "26": "chess_char_3_05_a",
+  "27": "chess_char_3_05_b",
+  "28": "chess_char_5_03_a",
+  "29": "chess_char_5_03_b",
+  "30": "chess_char_4_05_a",
+  "31": "chess_char_4_05_b",
+  "32": "chess_char_4_06_a",
+  "33": "chess_char_4_06_b",
+  "34": "chess_char_5_04_a",
+  "35": "chess_char_5_04_b",
+  "36": "chess_char_6_01_a",
+  "37": "chess_char_6_01_b",
+  "38": "chess_char_3_06_a",
+  "39": "chess_char_3_06_b",
+  "40": "chess_char_4_07_a",
+  "41": "chess_char_4_07_b",
+  "42": "chess_char_5_05_a",
+  "43": "chess_char_5_05_b",
+  "44": "chess_char_6_02_a",
+  "45": "chess_char_6_02_b",
+  "46": "chess_char_1_02_a",
+  "47": "chess_char_1_02_b",
+  "48": "chess_char_2_03_a",
+  "49": "chess_char_2_03_b",
+  "50": "chess_char_2_04_a",
+  "51": "chess_char_2_04_b",
+  "52": "chess_char_4_08_a",
+  "53": "chess_char_4_08_b",
+  "54": "chess_char_5_06_a",
+  "55": "chess_char_5_06_b",
+  "56": "chess_char_3_07_a",
+  "57": "chess_char_3_07_b",
+  "58": "chess_char_2_05_a",
+  "59": "chess_char_2_05_b",
+  "60": "chess_char_3_08_a",
+  "61": "chess_char_3_08_b",
+  "62": "chess_char_3_09_a",
+  "63": "chess_char_3_09_b",
+  "64": "chess_char_4_09_a",
+  "65": "chess_char_4_09_b",
+  "66": "chess_char_5_07_a",
+  "67": "chess_char_5_07_b",
+  "68": "chess_char_5_08_a",
+  "69": "chess_char_5_08_b",
+  "70": "chess_char_1_03_a",
+  "71": "chess_char_1_03_b",
+  "72": "chess_char_3_10_a",
+  "73": "chess_char_3_10_b",
+  "74": "chess_char_3_11_a",
+  "75": "chess_char_3_11_b",
+  "76": "chess_char_5_09_a",
+  "77": "chess_char_5_09_b",
+  "78": "chess_char_4_10_a",
+  "79": "chess_char_4_10_b",
+  "80": "chess_char_5_10_a",
+  "81": "chess_char_5_10_b",
+  "82": "chess_char_6_03_a",
+  "83": "chess_char_6_03_b",
+  "84": "chess_char_6_04_a",
+  "85": "chess_char_6_04_b",
+  "86": "chess_char_4_11_a",
+  "87": "chess_char_4_11_b",
+  "88": "chess_char_2_06_a",
+  "89": "chess_char_2_06_b",
+  "90": "chess_char_1_04_a",
+  "91": "chess_char_1_04_b",
+  "92": "chess_char_3_12_a",
+  "93": "chess_char_3_12_b",
+  "94": "chess_char_4_12_a",
+  "95": "chess_char_4_12_b",
+  "96": "chess_char_4_13_a",
+  "97": "chess_char_4_13_b",
+  "98": "chess_char_6_05_a",
+  "99": "chess_char_6_05_b",
+  "100": "chess_char_5_11_a",
+  "101": "chess_char_5_11_b",
+  "102": "chess_char_2_07_a",
+  "103": "chess_char_2_07_b",
+  "104": "chess_char_2_08_a",
+  "105": "chess_char_2_08_b",
+  "106": "chess_char_3_13_a",
+  "107": "chess_char_3_13_b",
+  "108": "chess_char_3_14_a",
+  "109": "chess_char_3_14_b",
+  "110": "chess_char_5_12_a",
+  "111": "chess_char_5_12_b",
+  "112": "chess_char_5_13_a",
+  "113": "chess_char_5_13_b",
+  "114": "chess_char_6_06_a",
+  "115": "chess_char_6_06_b",
+  "116": "chess_char_1_05_a",
+  "117": "chess_char_1_05_b",
+  "118": "chess_char_3_15_a",
+  "119": "chess_char_3_15_b",
+  "120": "chess_char_2_09_a",
+  "121": "chess_char_2_09_b",
+  "122": "chess_char_4_14_a",
+  "123": "chess_char_4_14_b",
+  "124": "chess_char_4_15_a",
+  "125": "chess_char_4_15_b",
+  "126": "chess_char_6_07_a",
+  "127": "chess_char_6_07_b",
+  "128": "chess_char_5_14_a",
+  "129": "chess_char_5_14_b",
+  "130": "chess_char_1_06_a",
+  "131": "chess_char_1_06_b",
+  "132": "chess_char_2_10_a",
+  "133": "chess_char_2_10_b",
+  "134": "chess_char_4_16_a",
+  "135": "chess_char_4_16_b",
+  "136": "chess_char_6_08_a",
+  "137": "chess_char_6_08_b",
+  "138": "chess_char_3_16_a",
+  "139": "chess_char_3_16_b",
+  "140": "chess_char_5_15_a",
+  "141": "chess_char_5_15_b",
+  "142": "chess_char_6_09_a",
+  "143": "chess_char_6_09_b",
+  "144": "chess_char_1_07_a",
+  "145": "chess_char_1_07_b",
+  "146": "chess_char_3_17_a",
+  "147": "chess_char_3_17_b",
+  "148": "chess_char_6_10_a",
+  "149": "chess_char_6_10_b",
+  "150": "chess_char_4_17_a",
+  "151": "chess_char_4_17_b",
+  "152": "chess_char_4_18_a",
+  "153": "chess_char_4_18_b",
+  "154": "chess_char_2_11_a",
+  "155": "chess_char_2_11_b",
+  "156": "chess_char_5_16_a",
+  "157": "chess_char_5_16_b",
+  "158": "chess_char_3_18_a",
+  "159": "chess_char_3_18_b",
+  "160": "chess_char_1_08_a",
+  "161": "chess_char_1_08_b",
+  "162": "chess_char_1_09_a",
+  "163": "chess_char_1_09_b",
+  "164": "chess_char_2_12_a",
+  "165": "chess_char_2_12_b",
+  "166": "chess_char_3_19_a",
+  "167": "chess_char_3_19_b",
+  "168": "chess_char_1_10_a",
+  "169": "chess_char_1_10_b",
+  "170": "chess_char_5_17_a",
+  "171": "chess_char_5_17_b",
+  "172": "chess_char_6_11_a",
+  "173": "chess_char_6_11_b",
+  "174": "chess_char_6_12_a",
+  "175": "chess_char_6_12_b",
+  "176": "chess_char_2_13_a",
+  "177": "chess_char_2_13_b",
+  "178": "chess_char_6_13_a",
+  "179": "chess_char_6_13_b",
+  "180": "chess_char_2_14_a",
+  "181": "chess_char_2_14_b",
+  "182": "chess_char_2_15_a",
+  "183": "chess_char_2_15_b",
+  "184": "chess_char_5_18_a",
+  "185": "chess_char_5_18_b",
+  "186": "chess_char_2_16_a",
+  "187": "chess_char_2_16_b",
+  "188": "chess_char_4_19_a",
+  "189": "chess_char_4_19_b",
+  "190": "chess_char_6_14_a",
+  "191": "chess_char_6_14_b",
+  "192": "chess_char_5_19_a",
+  "193": "chess_char_5_19_b",
+  "194": "chess_char_4_20_a",
+  "195": "chess_char_4_20_b",
+  "196": "chess_char_1_11_a",
+  "197": "chess_char_1_11_b",
+  "198": "chess_char_1_12_a",
+  "199": "chess_char_1_12_b",
+  "200": "chess_char_4_21_a",
+  "201": "chess_char_4_21_b",
+  "202": "chess_char_4_22_a",
+  "203": "chess_char_4_22_b",
+  "204": "chess_char_1_13_a",
+  "205": "chess_char_1_13_b",
+  "206": "chess_char_3_20_a",
+  "207": "chess_char_3_20_b",
+  "208": "chess_char_2_17_a",
+  "209": "chess_char_2_17_b",
+  "210": "chess_char_5_20_a",
+  "211": "chess_char_5_20_b",
+  "212": "chess_char_3_21_a",
+  "213": "chess_char_3_21_b",
+  "214": "chess_char_5_21_a",
+  "215": "chess_char_5_21_b",
+  "216": "chess_char_3_22_a",
+  "217": "chess_char_3_22_b",
+  "218": "chess_char_5_22_a",
+  "219": "chess_char_5_22_b",
+  "220": "chess_char_1_14_a",
+  "221": "chess_char_1_14_b",
+  "222": "chess_char_1_15_a",
+  "223": "chess_char_1_15_b",
+  "224": "chess_char_3_23_a",
+  "225": "chess_char_3_23_b",
+  "226": "chess_char_5_23_a",
+  "227": "chess_char_5_23_b",
+  "228": "chess_char_4_23_a",
+  "229": "chess_char_4_23_b",
+  "230": "chess_char_2_18_a",
+  "231": "chess_char_2_18_b",
+  "232": "chess_char_5_24_a",
+  "233": "chess_char_5_24_b",
+  "234": "chess_char_2_19_a",
+  "235": "chess_char_2_19_b",
+  "236": "chess_char_1_16_a",
+  "237": "chess_char_1_16_b",
+  "238": "chess_char_3_24_a",
+  "239": "chess_char_3_24_b",
+  "240": "chess_char_1_17_a",
+  "241": "chess_char_1_17_b",
+  "242": "chess_char_6_15_a",
+  "243": "chess_char_6_15_b",
+  "244": "chess_char_4_24_a",
+  "245": "chess_char_4_24_b",
+  "246": "chess_char_6_16_a",
+  "247": "chess_char_6_16_b",
+  "248": "chess_char_2_20_a",
+  "249": "chess_char_2_20_b",
+  "250": "chess_char_3_25_a",
+  "251": "chess_char_3_25_b",
+  "252": "chess_char_4_25_a",
+  "253": "chess_char_4_25_b",
+  "254": "chess_char_6_17_a",
+  "255": "chess_char_6_17_b",
+  "256": "chess_char_5_25_a",
+  "257": "chess_char_5_25_b",
+  "258": "chess_char_3_26_a",
+  "259": "chess_char_3_26_b",
+  "260": "chess_char_2_21_a",
+  "261": "chess_char_2_21_b",
+  "262": "chess_char_4_26_a",
+  "263": "chess_char_4_26_b",
+  "264": "chess_char_1_18_a",
+  "265": "chess_char_1_18_b",
+  "266": "chess_char_6_18_a",
+  "267": "chess_char_6_18_b",
+  "268": "chess_char_2_22_a",
+  "269": "chess_char_2_22_b",
+  "270": "chess_char_4_27_a",
+  "271": "chess_char_4_27_b",
+  "272": "chess_char_1_19_a",
+  "273": "chess_char_1_19_b",
+  "274": "chess_char_6_19_a",
+  "275": "chess_char_6_19_b",
+  "276": "chess_char_5_26_a",
+  "277": "chess_char_5_26_b",
+  "278": "chess_char_2_23_a",
+  "279": "chess_char_2_23_b",
+  "280": "chess_char_6_20_a",
+  "281": "chess_char_6_20_b",
+  "282": "chess_char_2_24_a",
+  "283": "chess_char_2_24_b",
+  "284": "chess_char_3_27_a",
+  "285": "chess_char_3_27_b",
+  "286": "chess_char_1_20_a",
+  "287": "chess_char_1_20_b",
+  "288": "chess_char_5_diy1_a",
+  "289": "chess_char_5_diy2_a",
+  "290": "chess_char_5_diy3_a",
+  "291": "chess_char_5_diy4_a",
+  "292": "chess_char_5_diy5_a",
+  "293": "chess_char_5_diy6_a",
+  "294": "chess_char_6_diy1_a",
+  "295": "chess_char_6_diy2_a",
+  "296": "chess_char_6_diy3_a",
+  "297": "chess_char_6_diy4_a",
+  "298": "chess_char_6_diy5_a",
+  "299": "chess_char_6_diy6_a",
+  "300": "chess_char_5_diy1_b",
+  "301": "chess_char_5_diy2_b",
+  "302": "chess_char_5_diy3_b",
+  "303": "chess_char_5_diy4_b",
+  "304": "chess_char_5_diy5_b",
+  "305": "chess_char_5_diy6_b",
+  "306": "chess_char_6_diy1_b",
+  "307": "chess_char_6_diy2_b",
+  "308": "chess_char_6_diy3_b",
+  "309": "chess_char_6_diy4_b",
+  "310": "chess_char_6_diy5_b",
+  "311": "chess_char_6_diy6_b",
+  "312": "chess_item_3_03_e_a",
+  "313": "chess_item_1_01_e_a",
+  "314": "chess_item_4_05_e_a",
+  "315": "chess_item_3_08_e_a",
+  "316": "chess_item_3_09_e_a",
+  "317": "chess_item_2_03_e_a",
+  "318": "chess_item_3_06_e_a",
+  "319": "chess_item_1_02_e_a",
+  "320": "chess_item_3_07_e_a",
+  "321": "chess_item_3_05_e_a",
+  "322": "chess_item_2_04_e_a",
+  "323": "chess_item_3_04_e_a",
+  "324": "chess_item_4_02_e_a",
+  "325": "chess_item_4_03_e_a",
+  "326": "chess_item_2_01_e_a",
+  "327": "chess_item_4_07_e_a",
+  "328": "chess_item_4_10_e_a",
+  "329": "chess_item_3_02_e_a",
+  "330": "chess_item_3_10_e_a",
+  "331": "chess_item_1_03_e_a",
+  "332": "chess_item_5_01_e_a",
+  "333": "chess_item_4_08_e_a",
+  "334": "chess_item_5_03_e_a",
+  "335": "chess_item_6_02_e_a",
+  "336": "chess_item_5_04_e_a",
+  "337": "chess_item_6_03_e_a",
+  "338": "chess_item_4_01_e_a",
+  "339": "chess_item_5_02_e_a",
+  "340": "chess_item_2_05_e_a",
+  "341": "chess_item_2_07_e_a",
+  "342": "chess_item_2_06_e_a",
+  "343": "chess_item_2_02_e_a",
+  "344": "chess_item_6_01_e_a",
+  "345": "chess_item_5_05_e_a",
+  "346": "chess_item_4_04_e_a",
+  "347": "chess_item_3_01_e_a",
+  "348": "chess_item_3_11_e_a",
+  "349": "chess_item_1_04_e_a",
+  "350": "chess_item_1_05_e_a",
+  "351": "chess_item_3_03_e_b",
+  "352": "chess_item_1_01_e_b",
+  "353": "chess_item_4_05_e_b",
+  "354": "chess_item_3_08_e_b",
+  "355": "chess_item_3_09_e_b",
+  "356": "chess_item_2_03_e_b",
+  "357": "chess_item_3_06_e_b",
+  "358": "chess_item_1_02_e_b",
+  "359": "chess_item_3_07_e_b",
+  "360": "chess_item_3_05_e_b",
+  "361": "chess_item_2_04_e_b",
+  "362": "chess_item_3_04_e_b",
+  "363": "chess_item_4_02_e_b",
+  "364": "chess_item_4_03_e_b",
+  "365": "chess_item_2_01_e_b",
+  "366": "chess_item_4_07_e_b",
+  "367": "chess_item_4_10_e_b",
+  "368": "chess_item_3_02_e_b",
+  "369": "chess_item_3_10_e_b",
+  "370": "chess_item_1_03_e_b",
+  "371": "chess_item_5_01_e_b",
+  "372": "chess_item_4_08_e_b",
+  "373": "chess_item_5_04_e_b",
+  "374": "chess_item_2_05_e_b",
+  "375": "chess_item_2_07_e_b",
+  "376": "chess_item_2_06_e_b",
+  "377": "chess_item_2_02_e_b",
+  "378": "chess_item_4_04_e_b",
+  "379": "chess_item_3_01_e_b",
+  "380": "chess_item_3_11_e_b",
+  "381": "chess_item_1_04_e_b",
+  "382": "chess_item_1_05_e_b",
+  "383": "chess_item_1_06_e_a",
+  "384": "chess_item_1_07_e_a",
+  "385": "chess_item_2_08_e_a",
+  "386": "chess_item_2_09_e_a",
+  "387": "chess_item_2_10_e_a",
+  "388": "chess_item_3_12_e_a",
+  "389": "chess_item_3_13_e_a",
+  "390": "chess_item_3_14_e_a",
+  "391": "chess_item_3_15_e_a",
+  "392": "chess_item_4_09_e_a",
+  "393": "chess_item_4_11_e_a",
+  "394": "chess_item_4_15_e_a",
+  "395": "chess_item_5_06_e_a",
+  "396": "chess_item_5_07_e_a",
+  "397": "chess_item_5_08_e_a",
+  "398": "chess_item_5_09_e_a",
+  "399": "chess_item_5_10_e_a",
+  "400": "chess_item_4_12_e_a",
+  "401": "chess_item_5_12_e_a",
+  "402": "chess_item_6_05_e_a",
+  "403": "chess_item_3_16_e_a",
+  "404": "chess_item_5_11_e_a",
+  "405": "chess_item_6_06_e_a",
+  "406": "chess_item_6_07_e_a",
+  "407": "chess_item_4_13_e_a",
+  "408": "chess_item_6_08_e_a",
+  "409": "chess_item_4_14_e_a",
+  "410": "chess_item_6_09_e_a",
+  "411": "chess_item_6_10_e_a",
+  "412": "chess_item_6_11_e_a",
+  "413": "chess_item_6_12_e_a",
+  "414": "chess_item_1_06_e_b",
+  "415": "chess_item_1_07_e_b",
+  "416": "chess_item_2_08_e_b",
+  "417": "chess_item_2_09_e_b",
+  "418": "chess_item_2_10_e_b",
+  "419": "chess_item_3_12_e_b",
+  "420": "chess_item_3_13_e_b",
+  "421": "chess_item_3_14_e_b",
+  "422": "chess_item_4_09_e_b",
+  "423": "chess_item_4_11_e_b",
+  "424": "chess_item_4_15_e_b",
+  "425": "chess_item_5_07_e_b",
+  "426": "chess_item_5_08_e_b",
+  "427": "chess_item_5_10_e_b"
+ },
+ "bond": {
+  "yanShip": {
+   "identifier": 1,
+   "name": "炎"
+  },
+  "sargonShip": {
+   "identifier": 2,
+   "name": "萨尔贡"
+  },
+  "victoriaShip": {
+   "identifier": 3,
+   "name": "维多利亚"
+  },
+  "kjeragShip": {
+   "identifier": 4,
+   "name": "谢拉格"
+  },
+  "egirShip": {
+   "identifier": 5,
+   "name": "阿戈尔"
+  },
+  "siracusaShip": {
+   "identifier": 6,
+   "name": "叙拉古"
+  },
+  "kazimierzShip": {
+   "identifier": 7,
+   "name": "卡西米尔"
+  },
+  "ursusShip": {
+   "identifier": 8,
+   "name": "乌萨斯"
+  },
+  "iberiaShip": {
+   "identifier": 9,
+   "name": "伊比利亚"
+  },
+  "lethaniaShip": {
+   "identifier": 10,
+   "name": "莱塔尼亚"
+  },
+  "preciShip": {
+   "identifier": 11,
+   "name": "精准"
+  },
+  "swiftShip": {
+   "identifier": 12,
+   "name": "迅捷"
+  },
+  "skillfulShip": {
+   "identifier": 13,
+   "name": "灵巧"
+  },
+  "steadShip": {
+   "identifier": 14,
+   "name": "坚守"
+  },
+  "deputShip": {
+   "identifier": 15,
+   "name": "助力"
+  },
+  "visiShip": {
+   "identifier": 16,
+   "name": "远见"
+  },
+  "miraShip": {
+   "identifier": 17,
+   "name": "奇迹"
+  },
+  "investShip": {
+   "identifier": 18,
+   "name": "投资人"
+  },
+  "raidShip": {
+   "identifier": 19,
+   "name": "突袭"
+  },
+  "indomShip": {
+   "identifier": 20,
+   "name": "不屈"
+  },
+  "maniShip": {
+   "identifier": 21,
+   "name": "调和"
+  },
+  "emptyShip": {
+   "identifier": 22,
+   "name": "协防干员"
+  },
+  "soloShip": {
+   "identifier": 23,
+   "name": "独行"
+  },
+  "suntShip": {
+   "identifier": 24,
+   "name": "绝技"
+  },
+  "docShip": {
+   "identifier": 25,
+   "name": "聚合"
+  },
+  "arcaneShip": {
+   "identifier": 26,
+   "name": "奥术"
+  }
+ }
+}

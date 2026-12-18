@@ -1,0 +1,3502 @@
+{
+ "version": 1,
+ "chessGarrisons": {
+  "0": [
+   "garrison_205_a"
+  ],
+  "1": [
+   "garrison_205_b"
+  ],
+  "4": [
+   "garrison_08_a"
+  ],
+  "5": [
+   "garrison_08_b"
+  ],
+  "10": [
+   "garrison_10_a"
+  ],
+  "11": [
+   "garrison_10_b"
+  ],
+  "12": [
+   "garrison_184_a"
+  ],
+  "13": [
+   "garrison_184_b"
+  ],
+  "14": [
+   "garrison_21_a"
+  ],
+  "15": [
+   "garrison_21_b"
+  ],
+  "16": [
+   "garrison_16_a"
+  ],
+  "17": [
+   "garrison_16_b"
+  ],
+  "26": [
+   "garrison_28_a"
+  ],
+  "27": [
+   "garrison_28_b"
+  ],
+  "32": [
+   "garrison_31_a"
+  ],
+  "33": [
+   "garrison_31_b"
+  ],
+  "34": [
+   "garrison_32_a"
+  ],
+  "35": [
+   "garrison_32_b"
+  ],
+  "36": [
+   "garrison_33_a"
+  ],
+  "37": [
+   "garrison_33_b"
+  ],
+  "38": [
+   "garrison_36_a"
+  ],
+  "39": [
+   "garrison_36_b"
+  ],
+  "40": [
+   "garrison_38_a"
+  ],
+  "41": [
+   "garrison_38_b"
+  ],
+  "42": [
+   "garrison_202_a",
+   "garrison_216_a"
+  ],
+  "43": [
+   "garrison_202_b",
+   "garrison_216_b"
+  ],
+  "44": [
+   "garrison_41_a"
+  ],
+  "45": [
+   "garrison_41_b"
+  ],
+  "46": [
+   "garrison_42_a"
+  ],
+  "47": [
+   "garrison_42_b"
+  ],
+  "48": [
+   "garrison_43_a"
+  ],
+  "49": [
+   "garrison_43_b"
+  ],
+  "52": [
+   "garrison_162_a"
+  ],
+  "53": [
+   "garrison_162_b"
+  ],
+  "54": [
+   "garrison_49_a",
+   "garrison_237_a"
+  ],
+  "55": [
+   "garrison_49_b",
+   "garrison_237_b"
+  ],
+  "56": [
+   "garrison_50_a"
+  ],
+  "57": [
+   "garrison_50_b"
+  ],
+  "58": [
+   "garrison_51_a"
+  ],
+  "59": [
+   "garrison_51_b"
+  ],
+  "62": [
+   "garrison_54_a"
+  ],
+  "63": [
+   "garrison_54_b"
+  ],
+  "64": [
+   "garrison_55_a"
+  ],
+  "65": [
+   "garrison_55_b"
+  ],
+  "66": [
+   "garrison_155_a",
+   "garrison_229_a"
+  ],
+  "67": [
+   "garrison_155_b",
+   "garrison_229_b"
+  ],
+  "68": [
+   "garrison_226_a",
+   "garrison_227_a"
+  ],
+  "69": [
+   "garrison_226_b",
+   "garrison_228_b"
+  ],
+  "70": [
+   "garrison_57_a"
+  ],
+  "71": [
+   "garrison_57_b"
+  ],
+  "74": [
+   "garrison_225_a"
+  ],
+  "75": [
+   "garrison_225_b"
+  ],
+  "82": [
+   "garrison_64_a"
+  ],
+  "83": [
+   "garrison_64_b"
+  ],
+  "88": [
+   "garrison_67_a"
+  ],
+  "89": [
+   "garrison_67_b"
+  ],
+  "90": [
+   "garrison_68_a"
+  ],
+  "91": [
+   "garrison_68_b"
+  ],
+  "92": [
+   "garrison_69_a"
+  ],
+  "93": [
+   "garrison_69_b"
+  ],
+  "98": [
+   "garrison_58_a"
+  ],
+  "99": [
+   "garrison_58_b"
+  ],
+  "100": [
+   "garrison_152_a",
+   "garrison_156_a"
+  ],
+  "101": [
+   "garrison_152_b",
+   "garrison_156_b"
+  ],
+  "102": [
+   "garrison_05_a"
+  ],
+  "103": [
+   "garrison_05_b"
+  ],
+  "108": [
+   "garrison_75_a",
+   "garrison_76_a"
+  ],
+  "109": [
+   "garrison_75_b",
+   "garrison_76_b"
+  ],
+  "110": [
+   "garrison_77_a"
+  ],
+  "111": [
+   "garrison_77_b"
+  ],
+  "114": [
+   "garrison_79_a"
+  ],
+  "115": [
+   "garrison_79_b"
+  ],
+  "116": [
+   "garrison_80_a"
+  ],
+  "117": [
+   "garrison_80_b"
+  ],
+  "120": [
+   "garrison_82_a"
+  ],
+  "121": [
+   "garrison_82_b"
+  ],
+  "122": [
+   "garrison_83_a"
+  ],
+  "123": [
+   "garrison_83_b"
+  ],
+  "128": [
+   "garrison_86_a"
+  ],
+  "129": [
+   "garrison_86_b"
+  ],
+  "136": [
+   "garrison_92_a",
+   "garrison_213_a",
+   "garrison_217_a"
+  ],
+  "137": [
+   "garrison_92_b",
+   "garrison_213_b",
+   "garrison_217_b"
+  ],
+  "138": [
+   "garrison_93_a"
+  ],
+  "139": [
+   "garrison_93_b"
+  ],
+  "140": [
+   "garrison_94_a"
+  ],
+  "141": [
+   "garrison_94_b"
+  ],
+  "144": [
+   "garrison_206_a"
+  ],
+  "145": [
+   "garrison_206_b"
+  ],
+  "148": [
+   "garrison_99_a"
+  ],
+  "149": [
+   "garrison_99_b"
+  ],
+  "152": [
+   "garrison_101_a"
+  ],
+  "153": [
+   "garrison_101_b"
+  ],
+  "154": [
+   "garrison_104_a"
+  ],
+  "155": [
+   "garrison_104_b"
+  ],
+  "158": [
+   "garrison_200_a"
+  ],
+  "159": [
+   "garrison_200_b"
+  ],
+  "160": [
+   "garrison_107_a"
+  ],
+  "161": [
+   "garrison_107_b"
+  ],
+  "162": [
+   "garrison_108_a"
+  ],
+  "163": [
+   "garrison_108_b"
+  ],
+  "164": [
+   "garrison_201_a"
+  ],
+  "165": [
+   "garrison_201_b"
+  ],
+  "166": [
+   "garrison_110_a"
+  ],
+  "167": [
+   "garrison_110_b"
+  ],
+  "168": [
+   "garrison_111_a"
+  ],
+  "169": [
+   "garrison_111_b"
+  ],
+  "170": [
+   "garrison_112_a"
+  ],
+  "171": [
+   "garrison_112_b"
+  ],
+  "172": [
+   "garrison_113_a"
+  ],
+  "173": [
+   "garrison_113_b"
+  ],
+  "174": [
+   "garrison_230_a"
+  ],
+  "175": [
+   "garrison_230_b"
+  ],
+  "178": [
+   "garrison_117_a"
+  ],
+  "179": [
+   "garrison_117_b"
+  ],
+  "182": [
+   "garrison_120_a"
+  ],
+  "183": [
+   "garrison_120_b"
+  ],
+  "184": [
+   "garrison_121_a"
+  ],
+  "185": [
+   "garrison_121_b"
+  ],
+  "186": [
+   "garrison_123_a"
+  ],
+  "187": [
+   "garrison_123_b"
+  ],
+  "194": [
+   "garrison_129_a"
+  ],
+  "195": [
+   "garrison_129_b"
+  ],
+  "196": [
+   "garrison_130_a"
+  ],
+  "197": [
+   "garrison_130_b"
+  ],
+  "200": [
+   "garrison_132_a"
+  ],
+  "201": [
+   "garrison_132_b"
+  ],
+  "202": [
+   "garrison_163_a"
+  ],
+  "203": [
+   "garrison_163_b"
+  ],
+  "204": [
+   "garrison_135_a"
+  ],
+  "205": [
+   "garrison_135_b"
+  ],
+  "208": [
+   "garrison_223_a"
+  ],
+  "209": [
+   "garrison_223_b"
+  ],
+  "210": [
+   "garrison_138_a"
+  ],
+  "211": [
+   "garrison_138_b"
+  ],
+  "212": [
+   "garrison_153_a",
+   "garrison_157_a"
+  ],
+  "213": [
+   "garrison_153_b",
+   "garrison_157_b"
+  ],
+  "216": [
+   "garrison_125_a"
+  ],
+  "217": [
+   "garrison_125_b"
+  ],
+  "222": [
+   "garrison_35_a"
+  ],
+  "223": [
+   "garrison_35_b"
+  ],
+  "224": [
+   "garrison_34_a"
+  ],
+  "225": [
+   "garrison_34_b"
+  ],
+  "226": [
+   "garrison_115_a"
+  ],
+  "227": [
+   "garrison_115_b"
+  ],
+  "228": [
+   "garrison_124_a"
+  ],
+  "229": [
+   "garrison_124_b"
+  ],
+  "230": [
+   "garrison_47_a"
+  ],
+  "231": [
+   "garrison_47_b"
+  ],
+  "232": [
+   "garrison_37_a"
+  ],
+  "233": [
+   "garrison_37_b"
+  ],
+  "236": [
+   "garrison_100_a"
+  ],
+  "237": [
+   "garrison_100_b"
+  ],
+  "240": [
+   "garrison_13_a"
+  ],
+  "241": [
+   "garrison_13_b"
+  ],
+  "244": [
+   "garrison_102_a"
+  ],
+  "245": [
+   "garrison_102_b"
+  ],
+  "246": [
+   "garrison_174_a"
+  ],
+  "247": [
+   "garrison_174_b"
+  ],
+  "250": [
+   "garrison_23_a"
+  ],
+  "251": [
+   "garrison_23_b"
+  ],
+  "256": [
+   "garrison_91_a",
+   "garrison_236_a"
+  ],
+  "257": [
+   "garrison_91_b",
+   "garrison_236_b"
+  ],
+  "258": [
+   "garrison_128_a"
+  ],
+  "259": [
+   "garrison_128_b"
+  ],
+  "260": [
+   "garrison_190_a"
+  ],
+  "261": [
+   "garrison_190_b"
+  ],
+  "262": [
+   "garrison_207_a"
+  ],
+  "263": [
+   "garrison_207_b"
+  ],
+  "264": [
+   "garrison_209_a"
+  ],
+  "265": [
+   "garrison_209_b"
+  ],
+  "266": [
+   "garrison_122_a"
+  ],
+  "267": [
+   "garrison_122_b"
+  ],
+  "268": [
+   "garrison_211_a"
+  ],
+  "269": [
+   "garrison_211_b"
+  ],
+  "272": [
+   "garrison_215_a"
+  ],
+  "273": [
+   "garrison_215_b"
+  ],
+  "274": [
+   "garrison_166_a",
+   "garrison_212_a"
+  ],
+  "275": [
+   "garrison_166_b",
+   "garrison_212_b"
+  ],
+  "276": [
+   "garrison_01_a"
+  ],
+  "277": [
+   "garrison_01_b"
+  ],
+  "280": [
+   "garrison_114_a"
+  ],
+  "281": [
+   "garrison_114_b"
+  ],
+  "282": [
+   "garrison_66_a"
+  ],
+  "283": [
+   "garrison_66_b"
+  ],
+  "284": [
+   "garrison_177_a"
+  ],
+  "285": [
+   "garrison_177_b"
+  ]
+ },
+ "garrisons": {
+  "garrison_01_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_01_a",
+    "kill_count": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "lethaniaShip",
+    "bond_add_count": 1,
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 1,
+    "garrison_type": "garrison_add_bond",
+    "use_attack_range": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】层数+1（每回合至多叠加1层）"
+  },
+  "garrison_01_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_01_b",
+    "kill_count": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "lethaniaShip",
+    "bond_add_count": 2,
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 2,
+    "garrison_type": "garrison_add_bond",
+    "use_attack_range": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】层数+2（每回合至多叠加2层）"
+  },
+  "garrison_05_a": {
+   "eventType": "SERVER_REFRESH_SHOP",
+   "effectType": "SERVER_GAIN_BOND_LAYER_BY_REFRESH_CNT",
+   "bb": {
+    "refresh_cnt": 1,
+    "bond": "siracusaShip,lethaniaShip",
+    "layer": 2
+   },
+   "desc": "<刷新时>若为本回合首次主动刷新，使已激活的【莱塔尼亚】【叙拉古】层数+2（此干员在整备区也生效）"
+  },
+  "garrison_05_b": {
+   "eventType": "SERVER_REFRESH_SHOP",
+   "effectType": "SERVER_GAIN_BOND_LAYER_BY_REFRESH_CNT",
+   "bb": {
+    "refresh_cnt": 1,
+    "bond": "siracusaShip,lethaniaShip",
+    "layer": 4
+   },
+   "desc": "<刷新时>若为本回合首次主动刷新，使已激活的【叙拉古】【莱塔尼亚】层数+4（此干员在整备区也生效）"
+  },
+  "garrison_08_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "kill_count": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "lethaniaShip,preciShip",
+    "bond_add_count": 1,
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 8,
+    "bond_use_char_range": 1,
+    "garrison_type": "garrison_add_bond",
+    "garrison_key": "garrison_08_a",
+    "garrison_event_key": "gar_event_enemykilled_inrange"
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】【精准】层数+1（每回合至多叠加8层）"
+  },
+  "garrison_08_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "kill_count": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "lethaniaShip,preciShip",
+    "bond_add_count": 2,
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 16,
+    "bond_use_char_range": 1,
+    "garrison_type": "garrison_add_bond",
+    "garrison_key": "garrison_08_b",
+    "garrison_event_key": "gar_event_enemykilled_inrange"
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】【精准】层数+2（每回合至多叠加16层）"
+  },
+  "garrison_100_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "hand_count",
+    "bond": "swiftShip,kazimierzShip",
+    "multi": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>整备区每有一名干员，使已激活的【卡西米尔】【迅捷】层数+1"
+  },
+  "garrison_100_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "hand_count",
+    "bond": "swiftShip,kazimierzShip",
+    "multi": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>整备区每有一名干员，使已激活的【卡西米尔】【迅捷】层数+2"
+  },
+  "garrison_101_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 12,
+    "garrison_key": "garrison_101_a"
+   },
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数+4（每场战斗至多叠加12层）"
+  },
+  "garrison_101_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 24,
+    "garrison_key": "garrison_101_b"
+   },
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数+8（每场战斗至多叠加24层）"
+  },
+  "garrison_102_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "swiftShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 2,
+    "garrison_key": "garrison_102_a"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【迅捷】层数+1（每回合至多叠加2层）"
+  },
+  "garrison_102_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "swiftShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 4,
+    "garrison_key": "garrison_102_b"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【迅捷】层数+2（每回合至多叠加4层）"
+  },
+  "garrison_104_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 3,
+    "max_add_count_per_battle": 6,
+    "garrison_key": "garrison_104_a"
+   },
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数+3（每回合至多叠加6层）"
+  },
+  "garrison_104_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 6,
+    "max_add_count_per_battle": 12,
+    "garrison_key": "garrison_104_b"
+   },
+   "desc": "<战斗中>每次开启技能时使自身已激活的盟约层数+6（每回合至多叠加12层）"
+  },
+  "garrison_107_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "count": 2,
+    "bond": "iberiaShip",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【伊比利亚】层数+2"
+  },
+  "garrison_107_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "count": 4,
+    "bond": "iberiaShip",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【伊比利亚】层数+4"
+  },
+  "garrison_108_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "arcaneShip",
+    "count": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【奥术】层数+1"
+  },
+  "garrison_108_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "arcaneShip",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【奥术】层数+2"
+  },
+  "garrison_10_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_10_a",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "lethaniaShip,docShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 20,
+    "kill_count": 1,
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】【聚合】层数+2（每场战斗至多叠加20层）"
+  },
+  "garrison_10_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_10_b",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "lethaniaShip,docShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 40,
+    "kill_count": 1,
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【莱塔尼亚】【聚合】层数+4（每场战斗至多叠加40层）"
+  },
+  "garrison_110_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "same_row",
+    "bond": "steadShip,deputShip",
+    "multi": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>同一行每有1名干员，使已激活的【坚守】【助力】层数+2"
+  },
+  "garrison_110_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "same_row",
+    "bond": "steadShip,deputShip",
+    "multi": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>同一行每有1名干员，使已激活的【坚守】【助力】层数+4"
+  },
+  "garrison_111_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "steadShip,indomShip",
+    "count": 1
+   },
+   "desc": "<获得时>【坚守】【不屈】层数+1"
+  },
+  "garrison_111_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "steadShip,indomShip",
+    "count": 2
+   },
+   "desc": "<获得时>【坚守】【不屈】层数+2"
+  },
+  "garrison_112_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_FRONT_SAME_EFFECT_PREP_FIN",
+   "bb": {
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "身前一格干员若为“休整期结束时”特质，本干员的特质与其相同"
+  },
+  "garrison_112_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_FRONT_SAME_EFFECT_PREP_FIN",
+   "bb": {
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "身前一格干员若为“休整期结束时”特质，本干员的特质与其相同"
+  },
+  "garrison_113_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_113_a",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "kill_count": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "docShip,miraShip",
+    "bond_add_count": 1,
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 12,
+    "garrison_type": "garrison_add_bond",
+    "use_attack_range": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【聚合】【奇迹】层数+1（每回合至多叠加12层）"
+  },
+  "garrison_113_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_113_b",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "kill_count": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "docShip,miraShip",
+    "bond_add_count": 2,
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 24,
+    "garrison_type": "garrison_add_bond",
+    "use_attack_range": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【聚合】【奇迹】层数+2（每回合至多叠加24层）"
+  },
+  "garrison_114_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "give_garrison_id": "garrison_235_a",
+    "garrison_key": "garrison_114_a"
+   },
+   "desc": "<战斗中>身前一格干员提升盟约层数时，每次提升的层数额外+1（不受叠层上限影响）"
+  },
+  "garrison_114_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "give_garrison_id": "garrison_235_b",
+    "garrison_key": "garrison_114_b"
+   },
+   "desc": "<战斗中>身前一格干员提升盟约层数时，每次提升的层数额外+2（不受叠层上限影响）"
+  },
+  "garrison_115_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "docShip",
+    "count": 2
+   },
+   "desc": "<获得时>【聚合】层数+2"
+  },
+  "garrison_115_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "docShip",
+    "count": 4
+   },
+   "desc": "<获得时>【聚合】层数+4"
+  },
+  "garrison_117_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "raidShip,indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 16,
+    "garrison_key": "garrison_117_a"
+   },
+   "desc": "<战斗中>每击倒一名敌人使已激活的【突袭】【不屈】层数+4（每回合至多叠加16层）"
+  },
+  "garrison_117_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "raidShip,indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 32,
+    "garrison_key": "garrison_117_b"
+   },
+   "desc": "<战斗中>每击倒一名敌人使已激活的【突袭】【不屈】层数+8（每回合至多叠加32层）"
+  },
+  "garrison_120_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "investShip",
+    "count": 4
+   },
+   "desc": "<获得时>【投资人】层数+4"
+  },
+  "garrison_120_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "investShip",
+    "count": 8
+   },
+   "desc": "<获得时>【投资人】层数+8"
+  },
+  "garrison_121_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_ROUND_COIN_COST",
+   "bb": {
+    "layer": 2,
+    "bond": "arcaneShip",
+    "count": 3,
+    "max": 18,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每消耗3资金(已消耗{showtag_value_1}资金)，使已激活的【奥术】层数+2（每回合至多叠加18层）"
+  },
+  "garrison_121_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_ROUND_COIN_COST",
+   "bb": {
+    "layer": 4,
+    "bond": "arcaneShip",
+    "count": 3,
+    "max": 36,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每消耗3资金(已消耗{showtag_value_1}资金)，使已激活的【奥术】层数+4（每回合至多叠加36层）"
+  },
+  "garrison_122_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "give_garrison_id": "garrison_143_a",
+    "garrison_key": "garrison_122_a",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗开始时>使身前一格干员获得特质“<开启技能时>使自身已激活的盟约层数+1（每回合至多叠加7层）”"
+  },
+  "garrison_122_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "give_garrison_id": "garrison_143_b",
+    "garrison_key": "garrison_122_b",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗开始时>使身前一格干员获得特质“<开启技能时>使自身已激活的盟约层数+2（每回合至多叠加14层）”"
+  },
+  "garrison_123_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "indomShip",
+    "count": 4
+   },
+   "desc": "<获得时>【不屈】层数+4"
+  },
+  "garrison_123_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "indomShip",
+    "count": 8
+   },
+   "desc": "<获得时>【不屈】层数+8"
+  },
+  "garrison_124_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfdead",
+    "garrison_event_key": "gar_event_selfdead",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 10,
+    "garrison_key": "garrison_124_a"
+   },
+   "desc": "<战斗中>自身被击倒或与傀儡发生替换时使已激活的【不屈】层数+2（每回合至多叠加10层）"
+  },
+  "garrison_124_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfdead",
+    "garrison_event_key": "gar_event_selfdead",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 20,
+    "garrison_key": "garrison_124_b"
+   },
+   "desc": "<战斗中>自身被击倒或与傀儡发生替换时使已激活的【不屈】层数+4（每回合至多叠加20层）"
+  },
+  "garrison_125_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "round_gain_char",
+    "bond": "investShip",
+    "multi": 2,
+    "max": 16,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【投资人】层数+2(已获得{showtag_value_1}名)（每回合至多叠加16层）"
+  },
+  "garrison_125_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "round_gain_char",
+    "bond": "investShip",
+    "multi": 4,
+    "max": 32,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每获得过一名干员，使已激活的【投资人】层数+4(已获得{showtag_value_1}名)（每回合至多叠加32层）"
+  },
+  "garrison_128_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "round_gain_char",
+    "bond": "yanShip,arcaneShip",
+    "multi": 2,
+    "max": 24,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每获得过一名干员(已获得{showtag_value_1}名)，使已激活的【炎】【奥术】层数+2（每回合至多叠加24层）"
+  },
+  "garrison_128_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "round_gain_char",
+    "bond": "yanShip,arcaneShip",
+    "multi": 4,
+    "max": 48,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每获得过一名干员(已获得{showtag_value_1}名)，使已激活的【炎】【奥术】层数+4（每回合至多叠加48层）"
+  },
+  "garrison_129_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_IN_HAND",
+   "bb": {
+    "count": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使整备区每名干员已激活的盟约层数+1"
+  },
+  "garrison_129_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_IN_HAND",
+   "bb": {
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使整备区每名干员已激活的盟约层数+2"
+  },
+  "garrison_130_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_ACTIVATED_MOST_LAYER",
+   "bb": {
+    "count": 1
+   },
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数+1（此干员在整备区也生效）"
+  },
+  "garrison_130_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_ACTIVATED_MOST_LAYER",
+   "bb": {
+    "count": 2
+   },
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数+2（此干员在整备区也生效）"
+  },
+  "garrison_132_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "raidShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 16,
+    "garrison_key": "garrison_132_a"
+   },
+   "desc": "<战斗中>部署时使已激活的【突袭】层数+4（每回合至多叠加16层）"
+  },
+  "garrison_132_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "raidShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 32,
+    "garrison_key": "garrison_132_b"
+   },
+   "desc": "<战斗中>部署时使已激活的【突袭】层数+8（每回合至多叠加32层）"
+  },
+  "garrison_135_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "skillfulShip",
+    "count": 2
+   },
+   "desc": "<获得时>【灵巧】层数+2"
+  },
+  "garrison_135_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "skillfulShip",
+    "count": 4
+   },
+   "desc": "<获得时>【灵巧】层数+4"
+  },
+  "garrison_138_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "front",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约层数+2"
+  },
+  "garrison_138_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "front",
+    "count": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约层数+4"
+  },
+  "garrison_13_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_13_a",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_add_type": "by_count",
+    "bond_id": "ursusShip",
+    "bond_add_count": 4,
+    "bond_add_as_tmp": 1
+   },
+   "desc": "<战斗开始时>使已激活的【乌萨斯】临时层数+4"
+  },
+  "garrison_13_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_13_b",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_add_type": "by_count",
+    "bond_id": "ursusShip",
+    "bond_add_count": 8,
+    "bond_add_as_tmp": 1
+   },
+   "desc": "<战斗开始时>使已激活的【乌萨斯】临时层数+8"
+  },
+  "garrison_143_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 7,
+    "bond_add_count": 1,
+    "garrison_key": "garrison_143_a"
+   },
+   "desc": "开启技能时 使自身已激活的盟约层数+1（每回合至多叠加7层）"
+  },
+  "garrison_143_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 14,
+    "bond_add_count": 2,
+    "garrison_key": "garrison_143_b"
+   },
+   "desc": "开启技能时 使自身已激活的盟约层数+2（每回合至多叠加14层）"
+  },
+  "garrison_145_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_add_type": "by_count",
+    "max_add_count_per_battle": 40,
+    "bond_id": "siracusaShip",
+    "bond_add_count": 4,
+    "garrison_key": "garrison_145_a"
+   },
+   "desc": "<战斗中>使已激活的【叙拉古】层数+4（每场战斗至多叠加40层）"
+  },
+  "garrison_152_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_152_a",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_bondstackmax",
+    "garrison_trigger_buff_garrison_key": "garrison_156_a",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗中>场上其他与自身拥有相同盟约的干员在本回合战斗期的叠层上限+7"
+  },
+  "garrison_152_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_152_b",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_bondstackmax",
+    "garrison_trigger_buff_garrison_key": "garrison_156_b",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗中>场上其他与自身拥有相同盟约的干员在本回合战斗期的叠层上限+14"
+  },
+  "garrison_153_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_153_a",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_garrison_key": "garrison_157_a",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_bondstackmax",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗中>周围八格干员每场战斗的叠层上限+30%"
+  },
+  "garrison_153_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_153_b",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_garrison_key": "garrison_157_b",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_bondstackmax",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗中>周围八格干员每场战斗的叠层上限+60%"
+  },
+  "garrison_155_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "garrison_key": "garrison_155_a",
+    "check_ab_flag": 16,
+    "prob": 1,
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_addsp_inrange",
+    "garrison_trigger_buff_garrison_key": "garrison_154_a"
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人陷入冻结自身回复1点技力，并使已激活的【谢拉格】层数+1（每回合至多叠加24层）"
+  },
+  "garrison_155_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "garrison_key": "garrison_155_b",
+    "check_ab_flag": 16,
+    "prob": 1,
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_addsp_inrange",
+    "garrison_trigger_buff_garrison_key": "garrison_154_b"
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人冻结自身回复2点技力，并使已激活的【谢拉格】层数+2（每回合至多叠加48层）"
+  },
+  "garrison_156_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_bondstackmax",
+    "max_add": 7,
+    "use_global_range": 1,
+    "garrison_key": "garrison_156_a",
+    "filter_bond_by_self": 1
+   },
+   "desc": "<战斗中>场上其他与自身拥有相同盟约的干员在本回合战斗期的叠层上限+7"
+  },
+  "garrison_156_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_bondstackmax",
+    "max_add": 14,
+    "use_global_range": 1,
+    "garrison_key": "garrison_156_b",
+    "filter_bond_by_self": 1
+   },
+   "desc": "<战斗中>场上其他与自身拥有相同盟约的干员在本回合战斗期的叠层上限+14"
+  },
+  "garrison_157_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_bondstackmax",
+    "max_factor": 0.3,
+    "range_id": "x-4",
+    "garrison_key": "garrison_157_a",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗中>周围八格干员每场战斗的叠层上限+30%"
+  },
+  "garrison_157_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_bondstackmax",
+    "max_factor": 0.6,
+    "range_id": "x-4",
+    "garrison_key": "garrison_157_b",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗中>周围八格干员每场战斗的叠层上限+60%"
+  },
+  "garrison_162_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip,indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 12,
+    "garrison_key": "garrison_162_a"
+   },
+   "desc": "<战斗中>部署时使已激活的【萨尔贡】【不屈】盟约层数+4（每回合至多叠加12层）"
+  },
+  "garrison_162_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip,indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 24,
+    "garrison_key": "garrison_162_b"
+   },
+   "desc": "<战斗中>部署时使已激活的【萨尔贡】【不屈】盟约层数+8（每回合至多叠加24层）"
+  },
+  "garrison_163_a": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_ADD_ACTIVATED_BOND_BY_ALIVE_CHAR",
+   "bb": {
+    "bond": "SELF",
+    "count": 1,
+    "max_count": 9,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗结束时>每有一名存活的我方干员，使自身已激活的盟约层数+1"
+  },
+  "garrison_163_b": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_ADD_ACTIVATED_BOND_BY_ALIVE_CHAR",
+   "bb": {
+    "bond": "SELF",
+    "count": 2,
+    "max_count": 18,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗结束时>每有一名存活的我方干员，使自身已激活的盟约层数+2"
+  },
+  "garrison_166_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 3,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时><休整期开始时>使已激活的【远见】层数+3"
+  },
+  "garrison_166_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 6,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时><休整期开始时>使已激活的【远见】层数+6"
+  },
+  "garrison_16_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_key": "garrison_16_a",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "ursusShip,raidShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 12
+   },
+   "desc": "<战斗中>部署时使已激活的【乌萨斯】【突袭】层数+4（每场战斗至多叠加12层）"
+  },
+  "garrison_16_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_key": "garrison_16_b",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "ursusShip,raidShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 24
+   },
+   "desc": "<战斗中>部署时使已激活的【乌萨斯】【突袭】层数+8（每场战斗至多叠加24层）"
+  },
+  "garrison_174_a": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_MOST_BOND",
+   "bb": {
+    "conditionkey": "character_same_row",
+    "check_count": 3
+   },
+   "desc": "<进入休整期时>若同一行至少有三名干员，获得一名当前人数最多盟约的干员"
+  },
+  "garrison_174_b": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_MOST_BOND",
+   "bb": {
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>获得一名当前人数最多盟约的干员"
+  },
+  "garrison_177_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "front",
+    "count": 9,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使自身以及身前一格干员已激活的盟约层数+9"
+  },
+  "garrison_177_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "front",
+    "count": 18,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使自身以及身前一格干员已激活的盟约层数+18"
+  },
+  "garrison_184_a": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_CONVERT_TEMP_BOND",
+   "bb": {
+    "bond": "ursusShip",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>转化2层【乌萨斯】临时层数为固定层数"
+  },
+  "garrison_184_b": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_CONVERT_TEMP_BOND",
+   "bb": {
+    "bond": "ursusShip",
+    "count": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>转化4层【乌萨斯】临时层数为固定层数"
+  },
+  "garrison_190_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_190_a",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "ursusShip,swiftShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 16,
+    "kill_count": 1,
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【乌萨斯】【迅捷】层数+1（每场战斗至多叠加16层）"
+  },
+  "garrison_190_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemykilled_inrange",
+    "garrison_key": "garrison_190_b",
+    "garrison_event_key": "gar_event_enemykilled_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "ursusShip,swiftShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 32,
+    "kill_count": 1,
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人被击倒使已激活的【乌萨斯】【迅捷】层数+2（每场战斗至多叠加32层）"
+  },
+  "garrison_193_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_key": "garrison_193_b",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 12,
+    "max_add_count_per_battle": 24
+   },
+   "desc": "<战斗中>部署时，使自身已激活的盟约层数+12（每回合至多叠加24层）"
+  },
+  "garrison_200_a": {
+   "eventType": "SERVER_CHESS_SOLD",
+   "effectType": "SERVER_MOST_BOND",
+   "bb": {},
+   "desc": "<售出时>随机获得一名当前人数最多盟约的干员（不高于当前调度中心等级；无法获得自身）"
+  },
+  "garrison_200_b": {
+   "eventType": "SERVER_CHESS_SOLD",
+   "effectType": "SERVER_MOST_BOND",
+   "bb": {},
+   "desc": "<售出时>随机获得一名当前人数最多盟约的干员（不高于当前调度中心等级；无法获得自身）"
+  },
+  "garrison_201_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "steadShip",
+    "count": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【坚守】层数+4"
+  },
+  "garrison_201_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "steadShip",
+    "count": 8,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【坚守】层数+8"
+  },
+  "garrison_202_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip",
+    "count": 8
+   },
+   "desc": "<获得时>【炎】层数+8，【远见】层数+4"
+  },
+  "garrison_202_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip",
+    "count": 16
+   },
+   "desc": "<获得时>【炎】层数+16，【远见】层数+8"
+  },
+  "garrison_205_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "lethaniaShip",
+    "count": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【莱塔尼亚】层数+4"
+  },
+  "garrison_205_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "lethaniaShip",
+    "count": 8,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【莱塔尼亚】层数+8"
+  },
+  "garrison_206_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "preciShip",
+    "count": 2
+   },
+   "desc": "<获得时>【精准】层数+2"
+  },
+  "garrison_206_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "preciShip",
+    "count": 4
+   },
+   "desc": "<获得时>【精准】层数+4"
+  },
+  "garrison_207_a": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "behind",
+    "count": 3,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>使自身及身后一格干员已激活的盟约层数+3"
+  },
+  "garrison_207_b": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "behind",
+    "count": 6,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>使自身及身后一格干员已激活的盟约层数+6"
+  },
+  "garrison_209_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "raidShip",
+    "count": 3,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【突袭】层数+3"
+  },
+  "garrison_209_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "raidShip",
+    "count": 6,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【突袭】层数+6"
+  },
+  "garrison_211_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "siracusaShip",
+    "count": 2
+   },
+   "desc": "<获得时>【叙拉古】层数+2"
+  },
+  "garrison_211_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "siracusaShip",
+    "count": 4
+   },
+   "desc": "<获得时>【叙拉古】层数+4"
+  },
+  "garrison_212_a": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 3,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期开始时>使已激活的【远见】层数+3"
+  },
+  "garrison_212_b": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 6,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期开始时>使已激活的【远见】层数+6"
+  },
+  "garrison_213_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 5
+   },
+   "desc": "<获得时>【远见】层数+5"
+  },
+  "garrison_213_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 10
+   },
+   "desc": "<获得时>【远见】层数+10"
+  },
+  "garrison_215_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_ACTIVATED_MOST_LAYER",
+   "bb": {
+    "count": 2
+   },
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数+2（此干员在整备区也生效）"
+  },
+  "garrison_215_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_ACTIVATED_MOST_LAYER",
+   "bb": {
+    "count": 4
+   },
+   "desc": "<休整期结束时>使当前已激活且层数最多的盟约层数+4（此干员在整备区也生效）"
+  },
+  "garrison_216_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 4
+   },
+   "desc": "<获得时>【远见】层数+4"
+  },
+  "garrison_216_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "visiShip",
+    "count": 8
+   },
+   "desc": "<获得时>【远见】层数+8"
+  },
+  "garrison_217_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "arcaneShip",
+    "count": 10
+   },
+   "desc": "<获得时>【奥术】层数+10"
+  },
+  "garrison_217_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "arcaneShip",
+    "count": 20
+   },
+   "desc": "<获得时>【奥术】层数+20"
+  },
+  "garrison_21_a": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_CONVERT_TEMP_BOND_BY_BOND_CHAR",
+   "bb": {
+    "bond": "ursusShip",
+    "bond2": "ursusShip",
+    "count": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>场上每有一名【乌萨斯】干员，转化1层【乌萨斯】临时层数为固定层数"
+  },
+  "garrison_21_b": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_CONVERT_TEMP_BOND_BY_BOND_CHAR",
+   "bb": {
+    "bond": "ursusShip",
+    "bond2": "ursusShip",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>场上每有一名【乌萨斯】干员，转化2层【乌萨斯】临时层数为固定层数"
+  },
+  "garrison_223_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfdead",
+    "garrison_key": "garrison_223_a",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_event_key": "gar_event_selfdead",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_switchcharinhand[trigger]",
+    "garrison_trigger_buff_garrison_key": "garrison_224_a"
+   },
+   "desc": "<战斗中>被击倒时召唤整备区的一名【卡西米尔】干员（优先选择最右侧）上场"
+  },
+  "garrison_223_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfdead",
+    "garrison_key": "garrison_223_b",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_event_key": "gar_event_selfdead",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_switchcharinhand[trigger]",
+    "garrison_trigger_buff_garrison_key": "garrison_224_b"
+   },
+   "desc": "<战斗中>被击倒时召唤整备区的一名【卡西米尔】干员（优先选择最右侧）上场"
+  },
+  "garrison_225_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_key": "garrison_225_a",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 8
+   },
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数+4（每场战斗至多叠加8层）"
+  },
+  "garrison_225_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_key": "garrison_225_b",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 16
+   },
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数+8（每场战斗至多叠加16层）"
+  },
+  "garrison_226_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_226_a",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_garrison_key": "garrison_227_a",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_bondstackmax",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗中>身前一格【谢拉格】【灵巧】干员每场战斗的叠层上限+75%"
+  },
+  "garrison_226_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_battlestart",
+    "garrison_key": "garrison_226_b",
+    "garrison_event_key": "gar_event_battlestart",
+    "garrison_type": "garrison_trigger_buff",
+    "garrison_trigger_buff_garrison_key": "garrison_228_b",
+    "garrison_trigger_buff_key": "act3autochess_gar_effect_bondstackmax",
+    "garrison_executed_on_start": 1
+   },
+   "desc": "<战斗中>身前一格【谢拉格】【灵巧】干员每场战斗的叠层上限+150%"
+  },
+  "garrison_227_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_bondstackmax",
+    "max_factor": 0.75,
+    "range_id": "1-1",
+    "garrison_key": "garrison_227_a",
+    "filter_bond_ids": "kjeragShip,skillfulShip",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗中>身前一格【谢拉格】【灵巧】干员每场战斗的叠层上限+75%"
+  },
+  "garrison_228_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_bondstackmax",
+    "max_factor": 1.5,
+    "range_id": "1-1",
+    "garrison_key": "garrison_228_b",
+    "filter_bond_ids": "kjeragShip,skillfulShip",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗中>身前一格【谢拉格】【灵巧】干员每场战斗的叠层上限+150%"
+  },
+  "garrison_229_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "check_ab_flag": 16,
+    "prob": 1,
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kjeragShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 24,
+    "garrison_key": "garrison_229_a",
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人进入冻结使已激活的【谢拉格】层数+1（每回合至多叠加24层）"
+  },
+  "garrison_229_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "check_ab_flag": 16,
+    "prob": 1,
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kjeragShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 48,
+    "garrison_key": "garrison_229_b",
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人进入冻结使已激活的【谢拉格】层数+2（每回合至多叠加48层）"
+  },
+  "garrison_230_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip,kjeragShip,victoriaShip,sargonShip,ursusShip,kazimierzShip,egirShip,iberiaShip,lethaniaShip,siracusaShip",
+    "count": 10,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的核心盟约层数+10"
+  },
+  "garrison_230_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip,kjeragShip,victoriaShip,sargonShip,ursusShip,kazimierzShip,egirShip,iberiaShip,lethaniaShip,siracusaShip",
+    "count": 20,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的核心盟约层数+20"
+  },
+  "garrison_235_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_ex_bond_cnt",
+    "garrison_key": "garrison_235_a",
+    "extra_cnt": 1
+   },
+   "desc": "通过卫戍能力或装备提升盟约层数时，每次提升的层数额外+1（不受叠层上限影响）"
+  },
+  "garrison_235_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_ex_bond_cnt",
+    "garrison_key": "garrison_235_b",
+    "extra_cnt": 2
+   },
+   "desc": "通过卫戍能力或装备提升盟约层数时，每次提升的层数额外+2（不受叠层上限影响）"
+  },
+  "garrison_236_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_REFRESH_CNT_MULTIPLIER_BOND_LAYER",
+   "bb": {
+    "bond": "miraShip",
+    "multiplier": 1,
+    "max_layer": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每进行过1次刷新(已刷新{showtag_value_1}次)，使已激活的【奇迹】层数+1（每回合至多叠加4层）"
+  },
+  "garrison_236_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_REFRESH_CNT_MULTIPLIER_BOND_LAYER",
+   "bb": {
+    "bond": "miraShip",
+    "multiplier": 2,
+    "max_layer": 8,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每进行过1次刷新(已刷新{showtag_value_1}次)，使已激活的【奇迹】层数+2（每回合至多叠加8层）"
+  },
+  "garrison_237_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_allyenemy_sleepstun_inrange",
+    "garrison_key": "garrison_237_a",
+    "garrison_event_key": "gar_event_allyenemy_sleepstun_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_allinrange",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 9,
+    "range_id": "x-4",
+    "bond_range_id": "b-4"
+   },
+   "desc": "<战斗中>周围八格每有一名敌人或干员进入沉睡或眩晕时使身后一格干员已激活的盟约层数+1（每回合至多叠加9层）"
+  },
+  "garrison_237_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_allyenemy_sleepstun_inrange",
+    "garrison_key": "garrison_237_b",
+    "garrison_event_key": "gar_event_allyenemy_sleepstun_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_allinrange",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 18,
+    "range_id": "x-4",
+    "bond_range_id": "b-4"
+   },
+   "desc": "<战斗中>周围八格每有一名敌人或干员进入沉睡或眩晕时使自身及身后一格干员已激活的盟约层数+2（每回合至多叠加18层）"
+  },
+  "garrison_23_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_ursusexbondcnt",
+    "ex_bond_cnt": 2,
+    "ex_bond_cnt[power]": 2,
+    "garrison_key": "garrison_23_a"
+   },
+   "desc": "<战斗中>【乌萨斯】盟约获得强化：击倒单位时叠加的临时层数提升至4层；在场6名不同【乌萨斯】干员时，提升至6层"
+  },
+  "garrison_23_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_ursusexbondcnt",
+    "ex_bond_cnt": 4,
+    "ex_bond_cnt[power]": 4,
+    "garrison_key": "garrison_23_b"
+   },
+   "desc": "<战斗中>【乌萨斯】盟约获得强化：击倒单位时叠加的临时层数提升至6层；在场6名不同【乌萨斯】干员时，提升至8层"
+  },
+  "garrison_28_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_POSITION_COUNT_SELL_PRICE",
+   "bb": {
+    "dir": "front",
+    "count": 1,
+    "multi": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约叠加等同于其售出价格的层数"
+  },
+  "garrison_28_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_POSITION_COUNT_SELL_PRICE",
+   "bb": {
+    "dir": "front",
+    "count": 1,
+    "multi": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使自身及身前一格干员已激活的盟约叠加等同于其售出价格2倍的层数"
+  },
+  "garrison_31_a": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_ADD_ACTIVATED_BOND_BY_ALIVE_CHAR",
+   "bb": {
+    "bond": "iberiaShip,docShip",
+    "count": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗结束时>每有一名存活的我方干员，使已激活的【伊比利亚】【聚合】层数+1"
+  },
+  "garrison_31_b": {
+   "eventType": "SERVER_BATTLE_FIN",
+   "effectType": "SERVER_ADD_ACTIVATED_BOND_BY_ALIVE_CHAR",
+   "bb": {
+    "bond": "iberiaShip,docShip",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<战斗结束时>每有一名存活的我方干员，使已激活的【伊比利亚】【聚合】层数+2"
+  },
+  "garrison_32_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_BOARD_SELL_PRICE",
+   "bb": {
+    "bond": "iberiaShip",
+    "multi": 1,
+    "max": 12,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【伊比利亚】叠加等同于场上所有干员售出价格的层数（每回合至多叠加12层）"
+  },
+  "garrison_32_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_BOARD_SELL_PRICE",
+   "bb": {
+    "bond": "iberiaShip",
+    "multi": 2,
+    "max": 24,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【伊比利亚】叠加等同于场上所有干员售出价格2倍的层数（每回合至多叠加24层）"
+  },
+  "garrison_33_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "iberiaShip,swiftShip",
+    "count": 12,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【伊比利亚】【迅捷】层数+12"
+  },
+  "garrison_33_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "iberiaShip,swiftShip",
+    "count": 24,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【伊比利亚】【迅捷】层数+24"
+  },
+  "garrison_34_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip",
+    "count": 2
+   },
+   "desc": "<获得时>【炎】层数+2"
+  },
+  "garrison_34_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip",
+    "count": 4
+   },
+   "desc": "<获得时>【炎】层数+4"
+  },
+  "garrison_35_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "shoplv",
+    "bond": "yanShip",
+    "multi": 1
+   },
+   "desc": "<获得时>获得等同于当前调度中心等级的【炎】层数"
+  },
+  "garrison_35_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "shoplv",
+    "bond": "yanShip",
+    "multi": 2
+   },
+   "desc": "<获得时>获得等同于当前调度中心等级两倍的【炎】层数"
+  },
+  "garrison_36_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "round_gain_char",
+    "bond": "yanShip,docShip",
+    "multi": 2,
+    "max": 16,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每获得过一名干员(已获得{showtag_value_1}名)，使已激活的【炎】【聚合】层数+2（每回合至多叠加16层）"
+  },
+  "garrison_36_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "round_gain_char",
+    "bond": "yanShip,docShip",
+    "multi": 4,
+    "max": 32,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每获得过一名干员(已获得{showtag_value_1}名)，使已激活的【炎】【聚合】层数+4（每回合至多叠加32层）"
+  },
+  "garrison_37_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip,skillfulShip",
+    "count": 6
+   },
+   "desc": "<获得时>【炎】【灵巧】层数+6"
+  },
+  "garrison_37_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "yanShip,skillfulShip",
+    "count": 12
+   },
+   "desc": "<获得时>【炎】【灵巧】层数+12"
+  },
+  "garrison_38_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_enemy_epbreak_inrange",
+    "at_root": 1,
+    "garrison_event_key": "gar_event_enemy_epbreak_inrange",
+    "garrison_prob_key": 1,
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 8,
+    "garrison_key": "garrison_38_a",
+    "range_id": "x-4"
+   },
+   "desc": "<战斗中>周围八格每有一名敌人触发元素损伤爆发使自身已激活的盟约层数+1（每回合至多叠加8层）"
+  },
+  "garrison_38_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_enemy_epbreak_inrange",
+    "at_root": 1,
+    "garrison_event_key": "gar_event_enemy_epbreak_inrange",
+    "garrison_prob_key": 1,
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 16,
+    "garrison_key": "garrison_38_b",
+    "range_id": "x-4"
+   },
+   "desc": "<战斗中>周围八格每有一名敌人触发元素损伤爆发使自身已激活的盟约层数+2（每回合至多叠加16层）"
+  },
+  "garrison_41_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_enemy_epbreak_inrange",
+    "at_root": 1,
+    "garrison_event_key": "gar_event_enemy_epbreak_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "yanShip,victoriaShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 12,
+    "garrison_key": "garrison_41_a"
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人触发元素损伤爆发使已激活的【炎】【维多利亚】层数+1（每回合至多叠加12层）"
+  },
+  "garrison_41_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_enemy_epbreak_inrange",
+    "at_root": 1,
+    "garrison_event_key": "gar_event_enemy_epbreak_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "yanShip,victoriaShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 24,
+    "garrison_key": "garrison_41_b"
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人触发元素损伤爆发使已激活的【炎】【维多利亚】层数+2（每回合至多叠加24层）"
+  },
+  "garrison_42_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 2,
+    "garrison_key": "garrison_42_a"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】层数+1（每回合至多叠加2层）"
+  },
+  "garrison_42_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 4,
+    "garrison_key": "garrison_42_b"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】层数+2（每回合至多叠加4层）"
+  },
+  "garrison_43_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip,steadShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 4,
+    "garrison_key": "garrison_43_a"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【坚守】层数+2（每回合至多叠加4层）"
+  },
+  "garrison_43_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip,steadShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 8,
+    "garrison_key": "garrison_43_b"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【坚守】层数+4（每回合至多叠加8层）"
+  },
+  "garrison_47_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip,preciShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 16,
+    "garrison_key": "garrison_47_a"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【精准】层数+4（每回合至多叠加16层）"
+  },
+  "garrison_47_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_useskill",
+    "garrison_event_key": "gar_event_useskill",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "sargonShip,preciShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 32,
+    "garrison_key": "garrison_47_b"
+   },
+   "desc": "<战斗中>每次开启技能时使已激活的【萨尔贡】【精准】层数+8（每回合至多叠加32层）"
+  },
+  "garrison_49_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_allyenemy_sleepstun_inrange",
+    "garrison_key": "garrison_49_a",
+    "garrison_event_key": "gar_event_allyenemy_sleepstun_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 9,
+    "range_id": "x-4"
+   },
+   "desc": "<战斗中>周围八格每有一名敌人或干员进入沉睡或眩晕时使自身及身后一格干员已激活的盟约层数+1（每回合至多叠加9层）"
+  },
+  "garrison_49_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_allyenemy_sleepstun_inrange",
+    "garrison_key": "garrison_49_b",
+    "garrison_event_key": "gar_event_allyenemy_sleepstun_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 18,
+    "range_id": "x-4"
+   },
+   "desc": "<战斗中>周围八格每有一名敌人或干员进入沉睡或眩晕时使自身及身后一格干员已激活的盟约层数+2（每回合至多叠加18层）"
+  },
+  "garrison_50_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND_UPGRADE_LAYER",
+   "bb": {
+    "bond": "kjeragShip",
+    "count": 1,
+    "delta_count": 1,
+    "max_count": 11
+   },
+   "desc": "<获得时>【谢拉格】层数+{showtag_value_1}（每次触发后升级，至多叠加12层）"
+  },
+  "garrison_50_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND_UPGRADE_LAYER",
+   "bb": {
+    "bond": "kjeragShip",
+    "count": 1,
+    "delta_count": 1,
+    "max_count": 11
+   },
+   "desc": "<获得时>【谢拉格】层数+{showtag_value_1}（每次触发后升级，至多叠加12层）"
+  },
+  "garrison_51_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "kjeragShip,preciShip",
+    "count": 4
+   },
+   "desc": "<获得时>【谢拉格】【精准】层数+4"
+  },
+  "garrison_51_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "kjeragShip,preciShip",
+    "count": 8
+   },
+   "desc": "<获得时>【谢拉格】【精准】层数+8"
+  },
+  "garrison_54_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "check_ab_flag": 16,
+    "prob": 1,
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kjeragShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 16,
+    "garrison_key": "garrison_54_a",
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人进入冻结使已激活的【谢拉格】层数+1（每回合至多叠加16层）"
+  },
+  "garrison_54_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "check_ab_flag": 16,
+    "prob": 1,
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kjeragShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 32,
+    "garrison_key": "garrison_54_b",
+    "at_root": 1
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人进入冻结使已激活的【谢拉格】层数+2（每回合至多叠加32层）"
+  },
+  "garrison_55_a": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_GAIN_SPECIAL_REFRESH_BOND_CHAR",
+   "bb": {
+    "count": 1,
+    "bond": "kjeragShip"
+   },
+   "desc": "<获得时>获得一次特殊刷新，下次刷新至少出现一名谢拉格干员"
+  },
+  "garrison_55_b": {
+   "eventType": "SERVER_GAIN",
+   "effectType": "SERVER_GAIN_SPECIAL_REFRESH_BOND_CHAR",
+   "bb": {
+    "count": 2,
+    "bond": "kjeragShip"
+   },
+   "desc": "<获得时>获得一次特殊刷新，下次刷新至少出现两名谢拉格干员"
+  },
+  "garrison_57_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 1,
+    "garrison_key": "garrison_57_a"
+   },
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数+1（每回合至多叠加1层）"
+  },
+  "garrison_57_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 2,
+    "garrison_key": "garrison_57_b"
+   },
+   "desc": "<战斗中>部署时使已激活的【阿戈尔】层数+2（每回合至多叠加2层）"
+  },
+  "garrison_58_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_switchhand_triggergar",
+    "garrison_key": "garrison_58_a",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 6,
+    "max_add_count_per_battle": 12,
+    "switch_bond_id": "kazimierzShip,raidShip"
+   },
+   "desc": "<战斗中>被击倒时召唤整备区最右侧的【卡西米尔】【突袭】干员上场，并使自身及被召唤干员已激活的盟约层数+6（每名干员每回合至多叠加12层）"
+  },
+  "garrison_58_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_effect_switchhand_triggergar",
+    "garrison_key": "garrison_58_b",
+    "switch_bond_id": "kazimierzShip,raidShip",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 12,
+    "max_add_count_per_battle": 24
+   },
+   "desc": "<战斗中>被击倒时召唤整备区最右侧的【卡西米尔】【突袭】干员上场，并使自身及被召唤干员已激活的盟约层数+12（每名干员每回合至多叠加24层）"
+  },
+  "garrison_64_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_onstart_inrange",
+    "at_root": 1,
+    "garrison_event_key": "gar_event_onstart_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 20,
+    "garrison_key": "garrison_64_a"
+   },
+   "desc": "<战斗中>攻击范围内每有一名我方干员部署使已激活的【阿戈尔】层数+2（每场战斗至多叠加20层）"
+  },
+  "garrison_64_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act3autochess_gar_event_onstart_inrange",
+    "at_root": 1,
+    "garrison_event_key": "gar_event_onstart_inrange",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 40,
+    "garrison_key": "garrison_64_b"
+   },
+   "desc": "<战斗中>攻击范围内每有一名我方干员部署使已激活的【阿戈尔】层数+4（每场战斗至多叠加40层）"
+  },
+  "garrison_66_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_key": "garrison_66_a",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip,deputShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 3,
+    "max_add_count_per_battle": 9
+   },
+   "desc": "<战斗中>每击倒一名敌人或我方干员使已激活的【阿戈尔】【助力】层数+3（每回合至多叠加9层）"
+  },
+  "garrison_66_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_key": "garrison_66_b",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "egirShip,deputShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 6,
+    "max_add_count_per_battle": 18
+   },
+   "desc": "<战斗中>每击倒一名敌人或我方干员使已激活的【阿戈尔】【助力】层数+6（每回合至多叠加18层）"
+  },
+  "garrison_67_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kazimierzShip,indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 12,
+    "garrison_key": "garrison_67_a"
+   },
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】【不屈】层数+2（每场战斗至多叠加12层）"
+  },
+  "garrison_67_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kazimierzShip,indomShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 24,
+    "garrison_key": "garrison_67_b"
+   },
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】【不屈】层数+4（每场战斗至多叠加24层）"
+  },
+  "garrison_68_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kazimierzShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 1,
+    "max_add_count_per_battle": 2,
+    "garrison_key": "garrison_68_a"
+   },
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】层数+1（每回合至多叠加2层）"
+  },
+  "garrison_68_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_by_id",
+    "bond_id": "kazimierzShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 4,
+    "garrison_key": "garrison_68_b"
+   },
+   "desc": "<战斗中>部署时使已激活的【卡西米尔】层数+2（每回合至多叠加4层）"
+  },
+  "garrison_69_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 3,
+    "max_add_count_per_battle": 9,
+    "garrison_key": "garrison_69_a"
+   },
+   "desc": "<战斗中>部署时使自身已激活的盟约层数+3（每场战斗至多叠加9层）"
+  },
+  "garrison_69_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act2autochess_gar_event_onstart",
+    "garrison_event_key": "gar_event_onstart",
+    "garrison_type": "garrison_add_bond",
+    "bond_type": "bond_self",
+    "bond_add_type": "by_count",
+    "bond_add_count": 6,
+    "max_add_count_per_battle": 18,
+    "garrison_key": "garrison_69_b"
+   },
+   "desc": "<战斗中>部署时使自身已激活的盟约层数+6（每场战斗至多叠加18层）"
+  },
+  "garrison_75_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_eff_chaos",
+    "garrison_key": "garrison_75_a"
+   },
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）；\n每击倒一名敌人使已激活的【叙拉古】【精准】层数+2（每回合至多叠加8层）"
+  },
+  "garrison_75_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_eff_chaos",
+    "garrison_key": "garrison_75_b"
+   },
+   "desc": "<战斗中>造成的伤害变为弱点伤害（根据敌人的防御力与法术抗性变换伤害类型）；\n每击倒一名敌人使已激活的【叙拉古】【精准】层数+4（每回合至多叠加16层）"
+  },
+  "garrison_76_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "siracusaShip,preciShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 8,
+    "garrison_key": "garrison_76_a"
+   },
+   "desc": "<战斗中>每击倒一名敌人使已激活的【叙拉古】【精准】层数+2（每回合至多叠加8层）"
+  },
+  "garrison_76_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "siracusaShip,preciShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 16,
+    "garrison_key": "garrison_76_b"
+   },
+   "desc": "<战斗中>每击倒一名敌人使已激活的【叙拉古】【精准】层数+4（每回合至多叠加16层）"
+  },
+  "garrison_77_a": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_TRIGGER_ANOTHER",
+   "bb": {
+    "scope": "front",
+    "event": "SERVER_GAIN",
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>触发身前一格的其他干员的“获得时”类效果"
+  },
+  "garrison_77_b": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_TRIGGER_FRONT_COUNT",
+   "bb": {
+    "event": "SERVER_GAIN",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>触发身前两格的其他干员的“获得时”类效果"
+  },
+  "garrison_79_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_selfkillenemy",
+    "garrison_key": "garrison_79_a",
+    "garrison_event_key": "gar_event_selfkillenemy",
+    "garrison_type": "garrison_add_bond",
+    "check_cnt": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "siracusaShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 2,
+    "max_add_count_per_battle": 20
+   },
+   "desc": "<战斗中>每击倒一名敌人使已激活的【叙拉古】层数+2（每场战斗至多叠加20层）\n（晋升为精锐状态时，使所有【叙拉古】干员获得此效果）"
+  },
+  "garrison_79_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "check_bond_id": "siracusaShip",
+    "give_garrison_id": "garrison_145_a",
+    "garrison_key": "garrison_79_b"
+   },
+   "desc": "<战斗中>所有【叙拉古】干员每击倒一名敌人使已激活的【叙拉古】层数+4（每场战斗至多叠加40层）"
+  },
+  "garrison_80_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "victoriaShip",
+    "count": 1,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【维多利亚】层数+1"
+  },
+  "garrison_80_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "victoriaShip",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【维多利亚】层数+2"
+  },
+  "garrison_82_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "victoriaShip,arcaneShip",
+    "count": 3,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【维多利亚】【奥术】层数+3"
+  },
+  "garrison_82_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "victoriaShip,arcaneShip",
+    "count": 6,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【维多利亚】【奥术】层数+6"
+  },
+  "garrison_83_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_BOARD_EQUIP_CHAR",
+   "bb": {
+    "bond": "victoriaShip,steadShip",
+    "count": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>场上每有一名携带装备的干员，使已激活的【维多利亚】【坚守】层数+2"
+  },
+  "garrison_83_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_BOARD_EQUIP_CHAR",
+   "bb": {
+    "bond": "victoriaShip,steadShip",
+    "count": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>场上每有一名携带装备的干员，使已激活的【维多利亚】【坚守】层数+4"
+  },
+  "garrison_86_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "same_bond_diff_lv",
+    "bond": "victoriaShip,miraShip",
+    "multi": 2,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>场上每有一名不同阶的【维多利亚】干员，使已激活的【维多利亚】【奇迹】层数+2"
+  },
+  "garrison_86_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND_METHOD",
+   "bb": {
+    "add_method": "same_bond_diff_lv",
+    "bond": "victoriaShip,miraShip",
+    "multi": 4,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>场上每有一名不同阶的【维多利亚】干员，使已激活的【维多利亚】【奇迹】层数+4"
+  },
+  "garrison_91_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_REFRESH_CNT_MULTIPLIER_BOND_LAYER",
+   "bb": {
+    "bond": "siracusaShip",
+    "multiplier": 2,
+    "max_layer": 8,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每进行过1次刷新(已刷新{showtag_value_1}次)，使已激活的【叙拉古】层数+2（每回合至多叠加8层），【奇迹】层数+1（每回合至多叠加4层）"
+  },
+  "garrison_91_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_REFRESH_CNT_MULTIPLIER_BOND_LAYER",
+   "bb": {
+    "bond": "siracusaShip",
+    "multiplier": 4,
+    "max_layer": 16,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>本回合每进行过1次刷新(已刷新{showtag_value_1}次)，使已激活的【叙拉古】层数+4（每回合至多叠加16层），【奇迹】层数+2（每回合至多叠加8层）"
+  },
+  "garrison_92_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_eff_attrByBond",
+    "divide_num": 3,
+    "bond_id": "arcaneShip,visiShip",
+    "attack_speed": 1,
+    "garrison_key": "garrison_92_a"
+   },
+   "desc": "<获得时>【奥术】层数+10，【远见】层数+5\n<战斗中>【奥术】【远见】每叠加3层，本干员攻击速度+1"
+  },
+  "garrison_92_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_eff_attrByBond",
+    "divide_num": 3,
+    "bond_id": "arcaneShip,visiShip",
+    "attack_speed": 2,
+    "garrison_key": "garrison_92_b"
+   },
+   "desc": "<获得时>【奥术】层数+20，【远见】层数+10\n<战斗中>【奥术】【远见】每叠加3层，本干员攻击速度+2"
+  },
+  "garrison_93_a": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "front",
+    "count": 3,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>使自身及身前一格干员已激活的盟约层数+3"
+  },
+  "garrison_93_b": {
+   "eventType": "SERVER_PREP_START",
+   "effectType": "SERVER_ADD_BOND_POSITION",
+   "bb": {
+    "dir": "front",
+    "count": 6,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<进入休整期时>使自身及身前一格干员已激活的盟约层数+6"
+  },
+  "garrison_94_a": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "preciShip,deputShip",
+    "count": 10,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【精准】【助力】层数+10"
+  },
+  "garrison_94_b": {
+   "eventType": "SERVER_PREP_FIN",
+   "effectType": "SERVER_ADD_BOND",
+   "bb": {
+    "bond": "preciShip,deputShip",
+    "count": 20,
+    "conditionkey": "character_target_inboard"
+   },
+   "desc": "<休整期结束时>使已激活的【精准】【助力】层数+20"
+  },
+  "garrison_99_a": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_key": "garrison_99_a",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "garrison_type": "garrison_add_bond",
+    "check_ab_flag": 33,
+    "prob": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "swiftShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 4,
+    "max_add_count_per_battle": 20
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人陷入恐惧使已激活的【迅捷】层数+4（每回合至多叠加20层）"
+  },
+  "garrison_99_b": {
+   "eventType": "IN_BATTLE",
+   "effectType": "ADD_BOND",
+   "bb": {
+    "key": "act1autochess_gar_event_enemy_abflag_inrange",
+    "garrison_key": "garrison_99_b",
+    "garrison_event_key": "gar_event_enemy_abflag_inrange",
+    "garrison_type": "garrison_add_bond",
+    "check_ab_flag": 33,
+    "prob": 1,
+    "bond_type": "bond_by_id",
+    "bond_id": "swiftShip",
+    "bond_add_type": "by_count",
+    "bond_add_count": 8,
+    "max_add_count_per_battle": 40
+   },
+   "desc": "<战斗中>攻击范围内每有一名敌人陷入恐惧使已激活的【迅捷】层数+8（每回合至多叠加40层）"
+  }
+ },
+ "giveBondItems": {
+  "310": "yanShip",
+  "311": "victoriaShip",
+  "312": "victoriaShip",
+  "313": "victoriaShip",
+  "314": "victoriaShip",
+  "315": "victoriaShip",
+  "316": "egirShip",
+  "317": "steadShip",
+  "318": "arcaneShip",
+  "320": "sargonShip",
+  "321": "swiftShip",
+  "324": "indomShip",
+  "326": "kjeragShip",
+  "327": "preciShip",
+  "328": "raidShip",
+  "344": "kazimierzShip",
+  "345": "siracusaShip",
+  "349": "yanShip",
+  "350": "victoriaShip",
+  "351": "victoriaShip",
+  "352": "victoriaShip",
+  "353": "victoriaShip",
+  "354": "victoriaShip",
+  "355": "egirShip",
+  "356": "steadShip",
+  "357": "arcaneShip",
+  "359": "sargonShip",
+  "360": "swiftShip",
+  "363": "indomShip",
+  "365": "kjeragShip",
+  "366": "preciShip",
+  "367": "raidShip",
+  "376": "kazimierzShip",
+  "377": "siracusaShip",
+  "384": "docShip",
+  "385": "skillfulShip",
+  "386": "ursusShip",
+  "388": "iberiaShip",
+  "390": "lethaniaShip",
+  "394": "victoriaShip",
+  "410": "victoriaShip",
+  "415": "docShip",
+  "416": "skillfulShip",
+  "417": "ursusShip",
+  "419": "iberiaShip",
+  "420": "lethaniaShip",
+  "423": "victoriaShip"
+ },
+ "canGiveBondItems": [
+  335
+ ],
+ "stackItems": {
+  "347": {
+   "name": "随身身份牌",
+   "effectId": "eff_acarm124",
+   "timing": "on_equip",
+   "count": 3,
+   "requiresActive": false
+  },
+  "379": {
+   "name": "随身身份牌",
+   "effectId": "eff_acgarm124",
+   "timing": "on_equip",
+   "count": 6,
+   "requiresActive": false
+  },
+  "383": {
+   "name": "卫戍推荐信",
+   "effectId": "eff_acarm128",
+   "timing": "prep_fin",
+   "count": 1,
+   "requiresActive": true
+  },
+  "387": {
+   "name": "多功能补剂",
+   "effectId": "eff_acarm131",
+   "timing": "in_battle_temp",
+   "count": 1,
+   "maxPerBattle": 12,
+   "requiresActive": true
+  },
+  "414": {
+   "name": "卫戍推荐信",
+   "effectId": "eff_acgarm128",
+   "timing": "prep_fin",
+   "count": 2,
+   "requiresActive": true
+  },
+  "418": {
+   "name": "多功能补剂",
+   "effectId": "eff_acgarm131",
+   "timing": "in_battle_temp",
+   "count": 2,
+   "maxPerBattle": 24,
+   "requiresActive": true
+  }
+ },
+ "deputyBond": {
+  "bondId": "deputShip",
+  "tier1": 2,
+  "tier2": 4,
+  "tier2Count": 3
+ },
+ "bands": {
+  "aceffect_band_9": {
+   "name": "崇高牺牲",
+   "timing": "in_battle_death",
+   "count": 1,
+   "bondId": "egirShip"
+  },
+  "aceffect_band_31": {
+   "name": "重点监护",
+   "timing": "battle_start_random",
+   "count": 1
+  },
+  "aceffect_band_32": {
+   "name": "重点监护",
+   "timing": "battle_start_random",
+   "count": 2
+  },
+  "aceffect_band_33": {
+   "name": "重点监护",
+   "timing": "battle_start_random",
+   "count": 3
+  },
+  "aceffect_band_88": {
+   "name": "条文修正",
+   "timing": "active_target",
+   "count": 9
+  },
+  "aceffect_band_89": {
+   "name": "条文修正",
+   "timing": "active_target",
+   "count": 9
+  },
+  "aceffect_band_90": {
+   "name": "强制休整",
+   "timing": "extra_prep_fin",
+   "count": 1
+  },
+  "aceffect_band_97": {
+   "name": "御守之力",
+   "timing": "trigger_gain",
+   "count": 1
+  },
+  "aceffect_band_105": {
+   "name": "东之极道",
+   "timing": "active_sell",
+   "count": 1
+  }
+ },
+ "allyBuffs": {
+  "allybuff_select_2_1": {
+   "name": "歌蕾蒂娅的盟誓",
+   "bonds": [
+    "egirShip",
+    "visiShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_2": {
+   "name": "老鲤的盟誓",
+   "bonds": [
+    "yanShip",
+    "investShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_3": {
+   "name": "白铁的盟誓",
+   "bonds": [
+    "victoriaShip",
+    "deputShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_4": {
+   "name": "锏的盟誓",
+   "bonds": [
+    "kjeragShip",
+    "kazimierzShip",
+    "lethaniaShip"
+   ],
+   "count": 12
+  },
+  "allybuff_select_2_5": {
+   "name": "佩佩的盟誓",
+   "bonds": [
+    "sargonShip",
+    "skillfulShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_6": {
+   "name": "远牙的盟誓",
+   "bonds": [
+    "kazimierzShip",
+    "preciShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_7": {
+   "name": "斥罪的盟誓",
+   "bonds": [
+    "siracusaShip",
+    "raidShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_8": {
+   "name": "赫拉格的盟誓",
+   "bonds": [
+    "ursusShip",
+    "indomShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_9": {
+   "name": "流明的盟誓",
+   "bonds": [
+    "iberiaShip",
+    "docShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_10": {
+   "name": "艾雅法拉的盟誓",
+   "bonds": [
+    "lethaniaShip",
+    "arcaneShip"
+   ],
+   "count": 15
+  },
+  "allybuff_select_2_11": {
+   "name": "耶拉的盟誓",
+   "bonds": [
+    "kjeragShip",
+    "miraShip"
+   ],
+   "count": 15
+  }
+ },
+ "sellPrices": {
+  "1": {
+   "normal": 1,
+   "golden": 1
+  },
+  "2": {
+   "normal": 1,
+   "golden": 1
+  },
+  "3": {
+   "normal": 1,
+   "golden": 1
+  },
+  "4": {
+   "normal": 1,
+   "golden": 1
+  },
+  "5": {
+   "normal": 1,
+   "golden": 1
+  },
+  "6": {
+   "normal": 1,
+   "golden": 1
+  }
+ }
+}

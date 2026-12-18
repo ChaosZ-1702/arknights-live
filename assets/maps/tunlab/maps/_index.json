@@ -1,0 +1,1104 @@
+{
+ "count": 10,
+ "nos": [
+  "01",
+  "02",
+  "03",
+  "04",
+  "05",
+  "06",
+  "09",
+  "10",
+  "11",
+  "12"
+ ],
+ "stages": [
+  "initial",
+  "unite",
+  "boss"
+ ],
+ "maps": [
+  {
+   "no": "m01",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m01",
+   "srcStage": "act3-m01-sand-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m01-initial.json",
+   "webp": "level-data/ws/maps/m01-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m01",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m01",
+   "srcStage": "act3-m01-sand-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m01-unite.json",
+   "webp": "level-data/ws/maps/m01-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m01",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m01",
+   "srcStage": "act3-m01-sand-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m01-boss.json",
+   "webp": "level-data/ws/maps/m01-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m02",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m02",
+   "srcStage": "act3-m02-sand-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m02-initial.json",
+   "webp": "level-data/ws/maps/m02-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m02",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m02",
+   "srcStage": "act3-m02-sand-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m02-unite.json",
+   "webp": "level-data/ws/maps/m02-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m02",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m02",
+   "srcStage": "act3-m02-sand-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m02-boss.json",
+   "webp": "level-data/ws/maps/m02-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m03",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m03",
+   "srcStage": "act3-m03-sand-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m03-initial.json",
+   "webp": "level-data/ws/maps/m03-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m03",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m03",
+   "srcStage": "act3-m03-sand-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m03-unite.json",
+   "webp": "level-data/ws/maps/m03-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m03",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m03",
+   "srcStage": "act3-m03-sand-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m03-boss.json",
+   "webp": "level-data/ws/maps/m03-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m04",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m04",
+   "srcStage": "act3-m04-sand-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m04-initial.json",
+   "webp": "level-data/ws/maps/m04-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m04",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m04",
+   "srcStage": "act3-m04-sand-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m04-unite.json",
+   "webp": "level-data/ws/maps/m04-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m04",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m04",
+   "srcStage": "act3-m04-sand-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m04-boss.json",
+   "webp": "level-data/ws/maps/m04-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m05",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m05",
+   "srcStage": "act3-m05-metro-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m05-initial.json",
+   "webp": "level-data/ws/maps/m05-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m05",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m05",
+   "srcStage": "act3-m05-metro-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m05-unite.json",
+   "webp": "level-data/ws/maps/m05-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m05",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m05",
+   "srcStage": "act3-m05-metro-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m05-boss.json",
+   "webp": "level-data/ws/maps/m05-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m06",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m06",
+   "srcStage": "act3-m06-sand-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m06-initial.json",
+   "webp": "level-data/ws/maps/m06-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m06",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m06",
+   "srcStage": "act3-m06-sand-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m06-unite.json",
+   "webp": "level-data/ws/maps/m06-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m06",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m06",
+   "srcStage": "act3-m06-sand-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m06-boss.json",
+   "webp": "level-data/ws/maps/m06-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m09",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m09",
+   "srcStage": "act3-m09-ice-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m09-initial.json",
+   "webp": "level-data/ws/maps/m09-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m09",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m09",
+   "srcStage": "act3-m09-ice-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m09-unite.json",
+   "webp": "level-data/ws/maps/m09-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m09",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m09",
+   "srcStage": "act3-m09-ice-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m09-boss.json",
+   "webp": "level-data/ws/maps/m09-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m10",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m10",
+   "srcStage": "act3-m10-church-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m10-initial.json",
+   "webp": "level-data/ws/maps/m10-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m10",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m10",
+   "srcStage": "act3-m10-church-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m10-unite.json",
+   "webp": "level-data/ws/maps/m10-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m10",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m10",
+   "srcStage": "act3-m10-church-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m10-boss.json",
+   "webp": "level-data/ws/maps/m10-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m11",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m11",
+   "srcStage": "act3-m11-ice-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m11-initial.json",
+   "webp": "level-data/ws/maps/m11-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m11",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m11",
+   "srcStage": "act3-m11-ice-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m11-unite.json",
+   "webp": "level-data/ws/maps/m11-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m11",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m11",
+   "srcStage": "act3-m11-ice-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m11-boss.json",
+   "webp": "level-data/ws/maps/m11-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  },
+  {
+   "no": "m12",
+   "stage": "initial",
+   "cn": "初始阶段",
+   "levelId": "act3autochess_m12",
+   "srcStage": "act3-m12-church-a3",
+   "w": 12,
+   "h": 7,
+   "cells": 84,
+   "img": {
+    "w": 2268,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m12-initial.json",
+   "webp": "level-data/ws/maps/m12-initial.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 5,
+      "col": 10
+     },
+     {
+      "row": 2,
+      "col": 10
+     }
+    ],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m12",
+   "stage": "unite",
+   "cn": "联防阶段",
+   "levelId": "act3autochess_m12",
+   "srcStage": "act3-m12-church-a7",
+   "w": 21,
+   "h": 6,
+   "cells": 126,
+   "img": {
+    "w": 3780,
+    "h": 1260,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m12-unite.json",
+   "webp": "level-data/ws/maps/m12-unite.webp",
+   "gates": {
+    "start": [
+     {
+      "row": 4,
+      "col": 10
+     },
+     {
+      "row": 4,
+      "col": 18
+     },
+     {
+      "row": 1,
+      "col": 10
+     },
+     {
+      "row": 1,
+      "col": 18
+     }
+    ],
+    "end": [
+     {
+      "row": 1,
+      "col": 2
+     }
+    ]
+   }
+  },
+  {
+   "no": "m12",
+   "stage": "boss",
+   "cn": "boss 阶段",
+   "levelId": "act3autochess_m12",
+   "srcStage": "act3-m12-church-a1",
+   "w": 21,
+   "h": 7,
+   "cells": 147,
+   "img": {
+    "w": 3780,
+    "h": 1428,
+    "cellPx": 168
+   },
+   "json": "level-data/ws/maps/m12-boss.json",
+   "webp": "level-data/ws/maps/m12-boss.webp",
+   "gates": {
+    "start": [],
+    "end": [
+     {
+      "row": 2,
+      "col": 2
+     },
+     {
+      "row": 2,
+      "col": 18
+     }
+    ]
+   }
+  }
+ ],
+ "note": "10 区域 × 3 阶段（a3 初始 / a7 联防 / a1 boss）· 原样搬运含 px/py ✓ 不翻转 ✓",
+ "generatedAt": "2026-11-16T05:14:55.545Z"
+}

@@ -1,0 +1,132 @@
+[
+  {
+    "id": "yanShip",
+    "name": "炎",
+    "url": "https://media.prts.wiki/c/c6/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_yanShip.png"
+  },
+  {
+    "id": "sargonShip",
+    "name": "萨尔贡",
+    "url": "https://media.prts.wiki/b/ba/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_sargonShip.png"
+  },
+  {
+    "id": "victoriaShip",
+    "name": "维多利亚",
+    "url": "https://media.prts.wiki/e/e7/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_victoriaShip.png"
+  },
+  {
+    "id": "kjeragShip",
+    "name": "谢拉格",
+    "url": "https://media.prts.wiki/b/b0/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_kjeragShip.png"
+  },
+  {
+    "id": "egirShip",
+    "name": "阿戈尔",
+    "url": "https://media.prts.wiki/e/e5/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_egirShip.png"
+  },
+  {
+    "id": "siracusaShip",
+    "name": "叙拉古",
+    "url": "https://media.prts.wiki/b/b6/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_siracusaShip.png"
+  },
+  {
+    "id": "kazimierzShip",
+    "name": "卡西米尔",
+    "url": "https://media.prts.wiki/0/0d/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_kazimierzShip.png"
+  },
+  {
+    "id": "ursusShip",
+    "name": "乌萨斯",
+    "url": "https://media.prts.wiki/f/f1/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_ursusShip.png"
+  },
+  {
+    "id": "iberiaShip",
+    "name": "伊比利亚",
+    "url": "https://media.prts.wiki/d/d2/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_iberiaShip.png"
+  },
+  {
+    "id": "lethaniaShip",
+    "name": "莱塔尼亚",
+    "url": "https://media.prts.wiki/0/03/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_lethaniaShip.png"
+  },
+  {
+    "id": "preciShip",
+    "name": "精准",
+    "url": "https://media.prts.wiki/b/bc/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_preciShip.png"
+  },
+  {
+    "id": "swiftShip",
+    "name": "迅捷",
+    "url": "https://media.prts.wiki/d/da/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_swiftShip.png"
+  },
+  {
+    "id": "skillfulShip",
+    "name": "灵巧",
+    "url": "https://media.prts.wiki/7/7d/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_skillfulShip.png"
+  },
+  {
+    "id": "steadShip",
+    "name": "坚守",
+    "url": "https://media.prts.wiki/1/17/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_steadShip.png"
+  },
+  {
+    "id": "deputShip",
+    "name": "助力",
+    "url": "https://media.prts.wiki/f/f9/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_deputShip.png"
+  },
+  {
+    "id": "visiShip",
+    "name": "远见",
+    "url": "https://media.prts.wiki/8/82/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_visiShip.png"
+  },
+  {
+    "id": "miraShip",
+    "name": "奇迹",
+    "url": "https://media.prts.wiki/f/fe/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_miraShip.png"
+  },
+  {
+    "id": "investShip",
+    "name": "投资人",
+    "url": "https://media.prts.wiki/e/e0/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_investShip.png"
+  },
+  {
+    "id": "raidShip",
+    "name": "突袭",
+    "url": "https://media.prts.wiki/a/ae/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_raidShip.png"
+  },
+  {
+    "id": "indomShip",
+    "name": "不屈",
+    "url": "https://media.prts.wiki/a/a1/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_indomShip.png"
+  },
+  {
+    "id": "maniShip",
+    "name": "调和",
+    "url": "https://media.prts.wiki/c/c6/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_maniShip.png"
+  },
+  {
+    "id": "emptyShip",
+    "name": "协防干员",
+    "url": "https://media.prts.wiki/5/5b/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_emptyShip.png"
+  },
+  {
+    "id": "soloShip",
+    "name": "独行",
+    "url": "https://media.prts.wiki/e/e0/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_soloShip.png"
+  },
+  {
+    "id": "suntShip",
+    "name": "绝技",
+    "url": "https://media.prts.wiki/d/dc/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_suntShip.png"
+  },
+  {
+    "id": "docShip",
+    "name": "聚合",
+    "url": "https://media.prts.wiki/a/ae/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_docShip.png"
+  },
+  {
+    "id": "arcaneShip",
+    "name": "奥术",
+    "url": "https://media.prts.wiki/f/f5/%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE%EF%BC%9A%E7%9B%9F%E7%BA%A6_icon_arcaneShip.png"
+  }
+]

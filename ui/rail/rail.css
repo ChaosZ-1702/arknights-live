@@ -1,0 +1,184 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: var(--surface-bg);
+  color: var(--surface-fg);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* 仅用 ::-webkit-scrollbar（Electron/Chromium 中设置标准 scrollbar-width 会禁用 webkit 伪元素并退回原生灰条） */
+*::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+.rail-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px;
+  gap: 5px;
+  border-left: 1px solid var(--surface-border);
+  background: linear-gradient(180deg, #111620 0%, #0d121a 100%);
+}
+
+.rail-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+}
+
+.rail-body .lr-assist-section {
+  flex: 0 0 auto;
+  overflow-y: visible;
+}
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--surface-border);
+  font-size: 12px;
+}
+
+.rail-status {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.rail-round {
+  color: var(--ak-amber-soft);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rail-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: #64748b;
+  flex-shrink: 0;
+}
+
+.rail-dot.live {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+
+.rail-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rail-btn {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  color: var(--surface-fg);
+  border-radius: 5px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.rail-btn:hover {
+  border-color: var(--ak-cyan);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.rail-btn.active {
+  border-color: var(--ak-amber);
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--ak-amber-soft);
+}
+
+.rail-btn.busy {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+}
+
+.rail-edit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+}
+
+.rail-sub-btn {
+  background: rgba(15, 21, 31, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  border-radius: 4px;
+  padding: 4px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail-sub-btn:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+}
+
+.rail-sub-btn.active {
+  background: rgba(52, 211, 153, 0.22);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+
+.rail-foot {
+  font-size: 10px;
+  color: var(--surface-muted);
+  border-top: 1px solid var(--surface-border);
+  padding-top: 4px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

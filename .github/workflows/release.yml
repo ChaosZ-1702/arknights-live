@@ -1,0 +1,388 @@
+name: Release Windows Portable & Patch
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag（留空则自动使用 v<package.json version>）"
+        required: false
+        default: ""
+      base_manifest_tag:
+        description: "可选：指定基线 Release tag 以下载其 app-manifest.json 生成差异补丁（留空生成通用 core+sim 补丁）"
+        required: false
+        default: ""
+      include_nsis:
+        description: "是否额外构建并附带 NSIS 安装程序 (-setup.exe)"
+        type: boolean
+        required: false
+        default: false
+      dev_build:
+        description: "是否构建开发者版（保留复盘攻略工作台与调试入口）"
+        type: boolean
+        required: false
+        default: false
+      draft:
+        description: "是否以草稿（Draft）形式发布 Release"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build & Publish Windows x64 Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Resolve release metadata
+        id: meta
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Get-Content -Path package.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          $pkgVer = [string]$pkg.version
+
+          if ("${{ github.event_name }}" -eq "push") {
+            $tag = "${{ github.ref_name }}"
+          } elseif (-not [string]::IsNullOrWhiteSpace("${{ inputs.tag }}")) {
+            $tag = "${{ inputs.tag }}".Trim()
+          } else {
+            $tag = "v$pkgVer"
+          }
+
+          $tagVer = $tag -replace '^v', ''
+          if ($tagVer -ne $pkgVer) {
+            throw "Release tag ($tag -> $tagVer) 与 package.json version ($pkgVer) 不一致，请先同步版本号。"
+          }
+
+          $isPrerelease = if ($tag -match '-') { 'true' } else { 'false' }
+          $includeNsis = "${{ inputs.include_nsis }}" -eq 'true'
+          $devBuild = "${{ inputs.dev_build }}" -eq 'true'
+          $isDraft = "${{ inputs.draft }}" -eq 'true'
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$pkgVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "include_nsis=$($includeNsis.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "dev_build=$($devBuild.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "draft=$($isDraft.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Write-Host "Release tag     : $tag"
+          Write-Host "App version     : $pkgVer"
+          Write-Host "Prerelease      : $isPrerelease"
+          Write-Host "Include NSIS    : $includeNsis"
+          Write-Host "Dev build       : $devBuild"
+          Write-Host "Draft           : $isDraft"
+
+      - name: Locate MinGW-w64 gcc compiler
+        id: cc
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidates = @(
+            'C:\msys64\mingw64\bin\gcc.exe',
+            'C:\msys64\ucrt64\bin\gcc.exe',
+            'C:\mingw64\bin\gcc.exe'
+          )
+          $found = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) {
+            $cmd = Get-Command gcc -ErrorAction SilentlyContinue
+            if ($cmd) { $found = $cmd.Source }
+          }
+          if (-not $found) {
+            throw "未在 Windows runner 上找到 MinGW-w64 gcc 编译器"
+          }
+          $binDir = Split-Path -Parent $found
+          $binDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "AK_CC=$found" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Using gcc: $found"
+          & $found --version | Select-Object -First 2
+
+      - name: Install dependencies
+        shell: pwsh
+        run: npm ci
+
+      - name: Typecheck & build application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm run typecheck:ui
+          npm run build
+          npm run build:native
+          Get-ChildItem bin\*.exe | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Run CI-safe verification tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & bin\ak-cap.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & bin\ak-win.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $tests = @(
+            'scripts/test-paths.js',
+            'scripts/test-lifecycle.js',
+            'scripts/test-record-cleanup.js',
+            'scripts/test-window-discovery.js',
+            'scripts/test-capturer.js',
+            'scripts/test-overlay-infra.mjs'
+          )
+          foreach ($t in $tests) {
+            Write-Host "=== Running $t ==="
+            node $t
+            if ($LASTEXITCODE -ne 0) {
+              throw "Test failed: $t (exit $LASTEXITCODE)"
+            }
+          }
+
+      - name: Download optional base manifest for diff patch
+        if: ${{ inputs.base_manifest_tag != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $baseTag = "${{ inputs.base_manifest_tag }}".Trim()
+          New-Item -ItemType Directory -Force -Path release\_base | Out-Null
+          gh release download $baseTag --pattern "app-manifest.json" --dir release\_base --clobber
+          if (-not (Test-Path release\_base\app-manifest.json)) {
+            throw "未能在 Release $baseTag 中下载到 app-manifest.json"
+          }
+          Write-Host "Downloaded base manifest from $baseTag"
+
+      - name: Package Windows artifacts
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # 使用 -mx=9 高压缩率，跳过 electron-builder compression=maximum 对 zip 额外注入的 -mfb=258 -mpass=15（15 轮单线程压缩）
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "9"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packArgs = @()
+          if ("${{ steps.meta.outputs.include_nsis }}" -ne "true") {
+            $packArgs += @('--target', 'zip')
+          }
+          if ("${{ steps.meta.outputs.dev_build }}" -eq "true") {
+            $packArgs += '--dev'
+          }
+          Write-Host "Running: node scripts/pack.js $($packArgs -join ' ')"
+          node scripts/pack.js @packArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $patchArgs = @()
+          if (Test-Path release\_base\app-manifest.json) {
+            $patchArgs += @('--base-manifest', 'release\_base\app-manifest.json')
+          }
+          Write-Host "Running: node scripts/build-patch.js $($patchArgs -join ' ')"
+          node scripts/build-patch.js @patchArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify packaged layout and prepare release bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $unpacked = "release\win-unpacked"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $isDev = "${{ steps.meta.outputs.dev_build }}" -eq "true"
+
+          $required = @(
+            'arknights-live.exe',
+            'resources\app\dist\main\main.js',
+            'resources\app\dist\build-features.json',
+            'resources\app\dist\ui\studio\index.html',
+            'resources\app\dist\ui\overlay\index.html',
+            'resources\app\dist\ui\rail\index.html',
+            'resources\assets\app-icon.png',
+            'resources\app-manifest.json',
+            'resources\bin\ak-cap.exe',
+            'resources\bin\ak-win.exe',
+            'resources\scripts\live-capture.ps1',
+            'resources\scripts\watch-window.ps1',
+            'resources\scripts\sim-worker-host.mjs',
+            'resources\vendor\stronghold-sim\server\data.js',
+            'resources\LICENSE',
+            'resources\ASSETS.md'
+          )
+          foreach ($rel in $required) {
+            $full = Join-Path $unpacked $rel
+            if (-not (Test-Path $full)) {
+              throw "打包产物缺失关键文件：$rel"
+            }
+          }
+          if (-not $isDev -and (Test-Path (Join-Path $unpacked 'resources\app\renderer'))) {
+            throw "用户发行版中不应包含 resources\app\renderer"
+          }
+          if (Test-Path (Join-Path $unpacked 'resources\app.asar.unpacked')) {
+            throw "检测到残留的 resources\app.asar.unpacked"
+          }
+
+          node scripts/build-manifest.js "$unpacked\resources" --verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $outDir = "release\upload"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $portableZip = "release\arknights-live-$ver-win-x64.zip"
+          $patchZip = "release\arknights-live-$ver-patch-win-x64.zip"
+          $manifestSrc = "$unpacked\resources\app-manifest.json"
+          if (-not (Test-Path $portableZip)) { throw "缺少便携完整包：$portableZip" }
+          if (-not (Test-Path $patchZip)) { throw "缺少增量补丁包：$patchZip" }
+
+          Copy-Item $portableZip -Destination $outDir
+          Copy-Item $patchZip -Destination $outDir
+          Copy-Item $manifestSrc -Destination (Join-Path $outDir "app-manifest.json")
+
+          if ("${{ steps.meta.outputs.include_nsis }}" -eq "true") {
+            $setupExe = "release\arknights-live-$ver-win-x64-setup.exe"
+            if (-not (Test-Path $setupExe)) { throw "缺少 NSIS 安装包：$setupExe" }
+            Copy-Item $setupExe -Destination $outDir
+          }
+
+          $checksumLines = @()
+          $files = Get-ChildItem -Path $outDir -File | Sort-Object Name
+          foreach ($f in $files) {
+            $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $checksumLines += "$h  $($f.Name)"
+          }
+          $checksumLines | Set-Content -Path (Join-Path $outDir "SHA256SUMS.txt") -Encoding utf8
+
+          Write-Host "=== Release Upload Assets ==="
+          Get-ChildItem -Path $outDir -File | Select-Object Name, @{N='MB';E={[math]::Round($_.Length/1MB,2)}} | Format-Table -AutoSize
+
+      - name: Generate Release Notes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $OutputEncoding = [System.Text.Encoding]::UTF8
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $outDir = "release\upload"
+          $manifest = Get-Content -Path (Join-Path $outDir "app-manifest.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+
+          $electronVer = $manifest.electronVersion
+          $simCommit = if ($manifest.simUpstream -and $manifest.simUpstream.commit) { $manifest.simUpstream.commit } else { "unknown" }
+          $simDateRaw = if ($manifest.simUpstream -and $manifest.simUpstream.commitDate) { $manifest.simUpstream.commitDate } else { $null }
+          $simDate = if ($simDateRaw -is [datetime]) { $simDateRaw.ToString("yyyy-MM-dd") } elseif ($simDateRaw) { ([string]$simDateRaw).Substring(0, [math]::Min(10, ([string]$simDateRaw).Length)) } else { "" }
+          $channelText = if ("${{ steps.meta.outputs.dev_build }}" -eq "true") { "开发者版（含复盘攻略工作台）" } else { "用户发行版" }
+
+          $rows = @()
+          foreach ($f in (Get-ChildItem -Path $outDir -File | Sort-Object Name)) {
+            $sizeText = if ($f.Length -ge 1MB) { "{0:N2} MB" -f ($f.Length / 1MB) } else { "{0:N1} KB" -f ($f.Length / 1KB) }
+            $desc = switch -Wildcard ($f.Name) {
+              "*-patch-win-x64.zip" { "老玩家增量升级包（直接解压覆盖旧版根目录）"; break }
+              "*-win-x64-setup.exe" { "Windows 安装向导（NSIS）"; break }
+              "*-win-x64.zip"       { "新玩家完整便携包（免安装，解压运行 ``arknights-live.exe``）"; break }
+              "app-manifest.json"   { "分层文件 SHA-256 清单（供增量补丁与后续自动更新比对）"; break }
+              "SHA256SUMS.txt"      { "本版本所有发布文件的 SHA-256 校验值"; break }
+              default               { "附加发布文件"; break }
+            }
+            $rows += "| ``$($f.Name)`` | $sizeText | $desc |"
+          }
+
+          $prevTag = (git tag --sort=-creatordate | Where-Object { $_ -ne $tag } | Select-Object -First 1)
+          if ($prevTag) {
+            $commits = @(git log "$prevTag..HEAD" --no-merges --pretty=format:"- %s (%h)")
+          } else {
+            $commits = @(git log -n 20 --no-merges --pretty=format:"- %s (%h)")
+          }
+          $commitSection = if ($commits.Count -gt 0) { $commits -join "`n" } else { "- 常规构建与维护更新" }
+
+          $checksumText = (Get-Content -Path (Join-Path $outDir "SHA256SUMS.txt") -Raw -Encoding UTF8).Trim()
+
+          $notes = @"
+          ## Arknights Live $tag
+
+          - **构建通道**：$channelText（Windows x64）
+          - **Electron 运行时**：``$electronVer``
+          - **内置推演核心**：Stronghold-Protocol ``$simCommit``$(if ($simDate) { " ($simDate)" })
+
+          ### 交付文件说明
+
+          | 文件名 | 体积 | 说明 |
+          | :--- | ---: | :--- |
+          $($rows -join "`n")
+
+          ### 快速上手 / 升级方式
+
+          1. **首次使用（新玩家）**：下载 ``arknights-live-$ver-win-x64.zip``，解压到任意目录后运行 ``arknights-live.exe``。首次实时抓包需安装约 1 MB 的 [Npcap 驱动](https://npcap.com/#download)（无需 Wireshark）。
+          2. **已有旧版（同 Electron ``$electronVer`` 底座）**：只需下载体积仅几 MB 的 ``arknights-live-$ver-patch-win-x64.zip``，直接解压覆盖到旧版根目录即可完成升级（个人对局记录与配置保存在 ``%APPDATA%\arknights-live``，不会被覆盖）。
+
+          ### 本次主要变更
+
+          $commitSection
+
+          <details>
+          <summary>SHA-256 校验值</summary>
+
+          ``````text
+          $checksumText
+          ``````
+
+          </details>
+          "@
+
+          $notes | Set-Content -Path "release\release-notes.md" -Encoding utf8
+          Get-Content -Path "release\release-notes.md" -Raw
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $title = "Arknights Live $tag"
+          $notesFile = "release\release-notes.md"
+          $assets = @(Get-ChildItem -Path "release\upload" -File | ForEach-Object { $_.FullName })
+
+          $prevEAP = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEAP
+
+          if ($exists) {
+            Write-Host "Release $tag already exists, updating assets & notes..."
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --title $title --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            $createArgs = @(
+              'release', 'create', $tag,
+              '--title', $title,
+              '--notes-file', $notesFile,
+              '--target', "${{ github.sha }}"
+            )
+            if ("${{ steps.meta.outputs.prerelease }}" -eq "true") {
+              $createArgs += '--prerelease'
+            }
+            if ("${{ steps.meta.outputs.draft }}" -eq "true") {
+              $createArgs += '--draft'
+            }
+            Write-Host "Creating GitHub Release $tag..."
+            gh @createArgs @assets
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
