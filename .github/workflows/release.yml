@@ -146,6 +146,7 @@ jobs:
             'scripts/test-record-cleanup.js',
             'scripts/test-window-discovery.js',
             'scripts/test-capturer.js',
+            'scripts/test-privacy.js',
             'scripts/test-overlay-infra.mjs'
           )
           foreach ($t in $tests) {

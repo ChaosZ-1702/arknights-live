@@ -358,6 +358,7 @@ try {
             @{ Name = '持续监听与纯 TCP 生命周期'; Script = 'scripts\test-lifecycle.js'; ClearSp = $false },
             @{ Name = '内置抓包器 ak-cap.exe 自检'; Script = 'scripts\test-capturer.js'; ClearSp = $false },
             @{ Name = '内置窗口与抓帧助手 ak-win.exe 自检'; Script = 'scripts\test-winhelper.js'; ClearSp = $false },
+            @{ Name = '对局记录隐私脱敏与匿名化回归'; Script = 'scripts\test-privacy.js'; ClearSp = $false },
             @{ Name = '悬浮层 / 侧栏 / 开关 / 实时叠层回归'; Script = 'scripts\test-overlay-infra.mjs'; ClearSp = $true }
         )
 

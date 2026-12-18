@@ -13,6 +13,7 @@
 
 > **安全与非商业同人声明**
 > - **纯只读旁路工具**：本工具仅通过 Npcap 对网络流量进行**旁路被动嗅探**与本地状态还原，**不注入游戏进程、不读取/修改游戏内存、不修改系统 `hosts`、不安装根证书、不拦截 HTTPS、不执行任何自动操作或脚本挂机**。抓包进程异常或关闭不会影响游戏正常连接与延迟。（源码/开发态另含完全可选的森空岛只读战绩查询模块，默认不启用且常规用户发行版已剥离。）
+> - **内置隐私脱敏**：落盘 `.jsonl` 对局记录时自动清空认证握手帧（`c2s:5`）中的 UID / 对局 ID / 会话 Token，剔除无关社交帧（点赞/表情），并对记录头来源路径做去目录化处理；如需公开分享录包或提交 Issue，可使用 `npm run sanitize -- <in.jsonl> <out.jsonl> --anonymize` 进一步匿名化 `300/802` 中的玩家 UID、昵称与 `#编号`。
 > - **版权归属**：本项目为免费、非商业的玩家自制同人工具，与上海鹰角网络科技有限公司（Hypergryph）无关联。《明日方舟》游戏美术资源与静态游戏数据著作权归上海鹰角网络科技有限公司所有，来源与权属详见 [ASSETS.md](./ASSETS.md)。源代码以 [GPL-3.0-or-later](./LICENSE) 许可开源。
 
 ---
@@ -153,8 +154,11 @@ node scripts/sync-assets.js
 ### 离线工具与自动化自检
 
 ```powershell
-# 将本地 pcapng 转为可回放的 .jsonl 记录
+# 将本地 pcapng 转为可回放的 .jsonl 记录（默认剥离凭证，加 --anonymize 可额外匿名化玩家）
 npm run record -- <battle.pcapng> records/<name>.jsonl --seat 1
+
+# 对已有 .jsonl 执行隐私脱敏 / 公开分享匿名化（也支持 <dir> --in-place）
+npm run sanitize -- records/<match>.jsonl records/<match>_share.jsonl --anonymize
 
 # 核心自动化测试（零外部录包依赖，干净克隆可直接运行，需先 npm run build && npm run build:native）
 npm test

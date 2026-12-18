@@ -11,6 +11,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Dir, Frame } from './engine';
+import { sanitizeFramesForRecord, sanitizeRecordSource, type SanitizeOptions, type SanitizeStats } from './privacy';
+
+export interface WriteRecordOptions extends SanitizeOptions {
+  /** 允许保留原始 header.createdAt（如离线脱敏改写已有记录时）。 */
+  createdAt?: string;
+}
 
 export interface RecordHeader {
   type: 'header';
@@ -21,6 +27,8 @@ export interface RecordHeader {
   app: string;
   /** 本局对应的游戏数据版本（如 'V3_1' / 'V3_1_1'）；旧录包缺失时由引擎自动识别 */
   gameVersion?: string;
+  /** 隐私脱敏级别：'credentials'=已剥离鉴权 Token 与社交帧；'anonymized'=额外匿名化玩家 UID/昵称 */
+  privacy?: 'credentials' | 'anonymized';
 }
 
 export interface RecordFrameLine {
@@ -45,20 +53,23 @@ export function writeRecord(
   source: string,
   frames: Frame[],
   gameVersion?: string,
-): void {
+  options?: WriteRecordOptions,
+): SanitizeStats {
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  const { frames: sanitized, stats } = sanitizeFramesForRecord(frames, options);
   const lines: string[] = [];
   const header: RecordHeader = {
     type: 'header',
     schema: 1,
-    createdAt: new Date().toISOString(),
+    createdAt: options?.createdAt || new Date().toISOString(),
     seat,
-    source,
+    source: sanitizeRecordSource(source),
     app: 'arknights-live/0.1',
     ...(gameVersion ? { gameVersion } : {}),
+    privacy: options?.anonymizePlayers ? 'anonymized' : 'credentials',
   };
   lines.push(JSON.stringify(header));
-  for (const f of frames) {
+  for (const f of sanitized) {
     const line: RecordFrameLine = {
       type: 'frame',
       t: Math.round(f.t),
@@ -68,9 +79,10 @@ export function writeRecord(
     };
     lines.push(JSON.stringify(line));
   }
-  const end = frames.length ? frames[frames.length - 1].t : Date.now();
+  const end = sanitized.length ? sanitized[sanitized.length - 1].t : Date.now();
   lines.push(JSON.stringify({ type: 'end', t: Math.round(end) }));
   fs.writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+  return stats;
 }
 
 export function readRecord(file: string): MatchRecord {
