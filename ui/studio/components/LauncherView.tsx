@@ -24,7 +24,9 @@ interface Props {
   onMinimizeToTray: () => void;
   onOpenNpcap: () => void;
   onOpenVideoDir: () => void;
+  onOpenAppDir: () => void;
   onOpenDataDir: () => void;
+  onOpenLogsDir: () => void;
   overlayStatus: OverlayRuntimeStatus | null;
   overlayPrefs: OverlayPreferences | null;
   onOverlayPreview: () => void;
@@ -73,7 +75,9 @@ export function LauncherView(props: Props) {
     onMinimizeToTray,
     onOpenNpcap,
     onOpenVideoDir,
+    onOpenAppDir,
     onOpenDataDir,
+    onOpenLogsDir,
     overlayStatus,
     overlayPrefs,
     onOverlayPreview,
@@ -101,6 +105,7 @@ export function LauncherView(props: Props) {
 
   const windows = liveWinData?.windows ?? [];
   const npcapMissing = liveWinData != null && liveWinData.npcapReady === false;
+  const assetsIncomplete = Boolean(appInfo?.assetsHealth && !appInfo.assetsHealth.ok);
   const hasFfmpeg = liveWinData?.encoder !== 'mjpeg-avi';
   const overlayRunning = Boolean(overlayStatus && overlayStatus.mode !== 'idle');
   const overlayAttached = Boolean(overlayStatus?.attached);
@@ -187,6 +192,22 @@ export function LauncherView(props: Props) {
             </div>
           )}
 
+          {assetsIncomplete && (
+            <div class="st-npcap" role="alert">
+              <div>
+                未检测到完整图片素材（resources/assets{appInfo?.assetsHealth?.missingDirs?.length ? ` 缺少 ${appInfo.assetsHealth.missingDirs.join('、')}` : ''}），敌情与干员头像将无法显示。若刚用增量补丁升级，请保留完整包的 resources/assets 目录后再合并覆盖补丁。
+              </div>
+              <div class="st-row-wrap">
+                <button class="st-btn sm" onClick={onOpenAppDir}>
+                  打开程序目录 ↗
+                </button>
+                <button class="st-btn sm" onClick={onOpenLogsDir}>
+                  打开日志 ↗
+                </button>
+              </div>
+            </div>
+          )}
+
           <div class="st-row">
             {!activeCompanion ? (
               <button
@@ -259,6 +280,19 @@ export function LauncherView(props: Props) {
             >
               {live.message}
               {live.video?.file ? ' · 录像中' : ''}
+              {isLiveError && (
+                <>
+                  {' '}
+                  <button
+                    class="st-link"
+                    style={{ color: '#fecaca', textDecoration: 'underline' }}
+                    onClick={onOpenLogsDir}
+                    title="打开运行日志目录，便于发回日志排查问题"
+                  >
+                    打开日志 ↗
+                  </button>
+                </>
+              )}
             </div>
           )}
         </section>
@@ -499,6 +533,9 @@ export function LauncherView(props: Props) {
               开发者
             </label>
           )}
+          <button class="st-link" onClick={onOpenLogsDir} title="打开本体运行日志目录（排查问题时可将最新 .log 发给开发者）">
+            日志目录 ↗
+          </button>
           <button class="st-link" onClick={onOpenDataDir}>
             数据目录 ↗
           </button>

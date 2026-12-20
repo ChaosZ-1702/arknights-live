@@ -1,7 +1,7 @@
 import { LiveLayers } from '@shared/SimInsights';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { SimViewState, ViewState, WidgetLayoutSpec } from '@shared/types';
-import { enemyIconUrl, handleEnemyIconError } from '@shared/enemy-icon';
+import { enemyIconUrl, handleEnemyIconError, shortEnemyFallbackLabel } from '@shared/enemy-icon';
 import {
   computeWavePlanSig,
   INITIAL_ENEMY_EXPAND_STATE,
@@ -49,8 +49,13 @@ export function EnemyWidget({
   const [expandState, setExpandState] = useState(INITIAL_ENEMY_EXPAND_STATE);
   const [combatStartAt, setCombatStartAt] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [failedIcons, setFailedIcons] = useState<Record<string, true>>({});
 
   const lastToggleSignalRef = useRef<number>(toggleSignal);
+
+  useEffect(() => {
+    setFailedIcons({});
+  }, [assetsBase]);
 
   const normalMax = state.enemyPool?.normalMax ?? 13;
   const plan = (state.wavePlan ?? []).filter((w) => w.round >= 1 && w.round <= normalMax);
@@ -130,17 +135,46 @@ export function EnemyWidget({
     (b): b is NonNullable<typeof b> => Boolean(b && b.name),
   );
 
-  const renderIcon = (id: string, name: string, isBounty = false, sizeClass = 'ov-enemy-icon') => (
-    <img
-      src={enemyIconUrl(assetsBase, id)}
-      alt={name}
-      class={sizeClass}
-      style={isBounty ? { outline: '1.5px solid #f59e0b' } : undefined}
-      onError={(e) => {
-        handleEnemyIconError(e.currentTarget as HTMLImageElement, assetsBase, id);
-      }}
-    />
-  );
+  const markIconFailed = (id: string) => {
+    setFailedIcons((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  };
+
+  const renderIcon = (
+    id: string,
+    name: string,
+    isBounty = false,
+    sizeClass = 'ov-enemy-icon',
+    withFallbackBox = false,
+  ) => {
+    const bountyStyle = isBounty ? { outline: '1.5px solid #f59e0b' } : undefined;
+    if (withFallbackBox && failedIcons[id]) {
+      return (
+        <span
+          class={`${sizeClass} ov-icon-fallback`}
+          style={bountyStyle}
+          aria-label={name}
+        >
+          {shortEnemyFallbackLabel(name, id)}
+        </span>
+      );
+    }
+    return (
+      <img
+        src={enemyIconUrl(assetsBase, id)}
+        alt={name}
+        class={sizeClass}
+        style={bountyStyle}
+        onError={(e) => {
+          handleEnemyIconError(
+            e.currentTarget as HTMLImageElement,
+            assetsBase,
+            id,
+            withFallbackBox ? () => markIconFailed(id) : undefined,
+          );
+        }}
+      />
+    );
+  };
 
   const renderBossHeader = () => {
     if (!bossList.length) return null;
@@ -386,7 +420,7 @@ export function EnemyWidget({
                       title={`R${w.round} 悬赏 · ${bounty.name} +${bounty.count}`}
                       {...rowProps(bounty.enemyId, bounty.name, true, w.round)}
                     >
-                      {renderIcon(bounty.enemyId, bounty.name, true, 'ov-plan-icon')}
+                      {renderIcon(bounty.enemyId, bounty.name, true, 'ov-plan-icon', true)}
                       <span class="ov-plan-cnt mono">+{bounty.count}</span>
                     </div>
                   )}
@@ -397,7 +431,7 @@ export function EnemyWidget({
                       title={`R${w.round} ${e.name} ×${e.count}`}
                       {...(isCur ? rowProps(e.id, e.name, false, w.round) : {})}
                     >
-                      {renderIcon(e.id, e.name, false, 'ov-plan-icon')}
+                      {renderIcon(e.id, e.name, false, 'ov-plan-icon', true)}
                       <span class="ov-plan-cnt mono">{e.count}</span>
                     </div>
                   ))}
@@ -464,7 +498,7 @@ export function EnemyWidget({
                     class="ov-icon-pill"
                     title={`R${nextWave.round} ${e.name} ×${e.count}`}
                   >
-                    {renderIcon(e.id, e.name, false, 'ov-mini-icon')}
+                    {renderIcon(e.id, e.name, false, 'ov-mini-icon', true)}
                   </div>
                 ))}
               </div>

@@ -115,6 +115,16 @@ export interface NicItem {
   recommended?: boolean;
 }
 
+export interface AssetsHealth {
+  ok: boolean;
+  assetsDir: string;
+  exists: boolean;
+  enemyIcons: number;
+  operatorAvatars: number;
+  covenantIcons: number;
+  missingDirs: string[];
+}
+
 export interface AppInfo {
   version: string;
   isPackaged?: boolean;
@@ -126,6 +136,9 @@ export interface AppInfo {
   spRoot?: string | null;
   recordsDir?: string;
   writableRoot?: string;
+  logsDir?: string;
+  assetsDir?: string;
+  assetsHealth?: AssetsHealth;
 }
 
 export interface StudioBridgeApi {
@@ -133,7 +146,9 @@ export interface StudioBridgeApi {
   studioSetSource: (source: StudioSource) => Promise<StudioSource>;
   studioSetMode: (mode: StudioMode) => Promise<StudioMode>;
   appInfo: () => Promise<AppInfo>;
+  openAppDir?: () => Promise<void>;
   openDataDir: () => Promise<void>;
+  openLogsDir?: () => Promise<void>;
   minimizeToTray: () => Promise<void>;
   terrainMap: (levelId: string, stage: string) => Promise<unknown>;
   routeData: () => Promise<unknown>;

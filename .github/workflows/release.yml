@@ -142,6 +142,7 @@ jobs:
 
           $tests = @(
             'scripts/test-paths.js',
+            'scripts/test-logger.js',
             'scripts/test-lifecycle.js',
             'scripts/test-record-cleanup.js',
             'scripts/test-window-discovery.js',

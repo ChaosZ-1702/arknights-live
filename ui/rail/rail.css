@@ -99,6 +99,21 @@ body,
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
 }
 
+.rail-dot.waiting {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.78);
+}
+
+.rail-dot.starting {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.78);
+}
+
+.rail-dot.error {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.85);
+}
+
 .rail-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -43,6 +43,7 @@ export interface AppPaths {
   writableRoot: string;
   recordsDir: string;
   exportsDir: string;
+  logsDir: string;
   selftestDir: string;
   spRoot: string;
 }
@@ -108,6 +109,7 @@ export function resolveAppPaths(input: ResolveAppPathsInput): AppPaths {
   const envRecordsDir = trimEnv(env, 'AK_RECORDS_DIR');
   const recordsDir = envRecordsDir ? path.resolve(envRecordsDir) : path.join(writableRoot, 'records');
   const exportsDir = path.join(writableRoot, 'exports');
+  const logsDir = path.join(writableRoot, 'logs');
   const selftestDir = isPackaged ? path.join(userDataDir, 'selftest') : path.join(appRoot, 'shots', 'selftest');
 
   const scriptsDir = path.join(runtimeRoot, 'scripts');
@@ -138,7 +140,58 @@ export function resolveAppPaths(input: ResolveAppPathsInput): AppPaths {
     writableRoot,
     recordsDir,
     exportsDir,
+    logsDir,
     selftestDir,
     spRoot,
+  };
+}
+
+export interface AssetsHealth {
+  ok: boolean;
+  assetsDir: string;
+  exists: boolean;
+  enemyIcons: number;
+  operatorAvatars: number;
+  covenantIcons: number;
+  missingDirs: string[];
+}
+
+const IMAGE_EXT_RE = /\.(?:png|webp|jpg|jpeg)$/i;
+
+function countImageFiles(dir: string): number {
+  try {
+    if (!fs.existsSync(dir)) return 0;
+    let count = 0;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isFile() && IMAGE_EXT_RE.test(entry.name)) count += 1;
+    }
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 检查静态图片素材目录（`resources/assets`）是否完整：
+ * 若用户覆盖增量补丁时误删原 `resources` 目录，会丢失 `assets/` 导致敌情/干员头像全空。
+ */
+export function inspectAssetsHealth(assetsDir: string): AssetsHealth {
+  const resolved = path.resolve(assetsDir);
+  const exists = fs.existsSync(resolved);
+  const enemyIcons = exists ? countImageFiles(path.join(resolved, 'enemy-icons')) : 0;
+  const operatorAvatars = exists ? countImageFiles(path.join(resolved, 'operator-avatars')) : 0;
+  const covenantIcons = exists ? countImageFiles(path.join(resolved, 'covenant-icons')) : 0;
+  const missingDirs: string[] = [];
+  if (enemyIcons === 0) missingDirs.push('enemy-icons');
+  if (operatorAvatars === 0) missingDirs.push('operator-avatars');
+  if (covenantIcons === 0) missingDirs.push('covenant-icons');
+  return {
+    ok: exists && missingDirs.length === 0,
+    assetsDir: resolved,
+    exists,
+    enemyIcons,
+    operatorAvatars,
+    covenantIcons,
+    missingDirs,
   };
 }

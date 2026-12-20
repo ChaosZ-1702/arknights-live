@@ -9,7 +9,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const src = path.join(root, 'native', 'ak-cap', 'ak-cap.c');
+const nativeDir = path.join(root, 'native', 'ak-cap');
+const src = path.join(nativeDir, 'ak-cap.c');
+const rcFile = path.join(nativeDir, 'ak-cap.rc');
+const manifestFile = path.join(nativeDir, 'ak-cap.manifest');
+const pkgFile = path.join(root, 'package.json');
 const outDir = path.join(root, 'bin');
 const out = path.join(outDir, 'ak-cap.exe');
 const force = process.argv.includes('--force');
@@ -19,10 +23,22 @@ if (process.platform !== 'win32') {
   process.exit(0);
 }
 
+function readAppVersion() {
+  try {
+    const raw = String(JSON.parse(fs.readFileSync(pkgFile, 'utf8')).version || '0.2.0').trim();
+    const m = raw.match(/^(\d+)\.(\d+)\.(\d+)/);
+    if (m) return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), str: raw };
+  } catch {
+    /* ignore */
+  }
+  return { major: 0, minor: 2, patch: 0, str: '0.2.0' };
+}
+
 if (!force && fs.existsSync(out)) {
-  const srcMtime = fs.statSync(src).mtimeMs;
+  const inputs = [src, rcFile, manifestFile, pkgFile].filter((f) => fs.existsSync(f));
+  const latestSrcMtime = Math.max(...inputs.map((f) => fs.statSync(f).mtimeMs));
   const outMtime = fs.statSync(out).mtimeMs;
-  if (outMtime >= srcMtime && fs.statSync(out).size > 4096) {
+  if (outMtime >= latestSrcMtime && fs.statSync(out).size > 4096) {
     console.log(`ak-cap.exe is up to date (${Math.round(fs.statSync(out).size / 1024)} KB)`);
     process.exit(0);
   }
@@ -36,18 +52,54 @@ function which(cmd) {
   return r.stdout.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || null;
 }
 
+function findWindres(gccPath) {
+  if (gccPath) {
+    const sibling = path.join(path.dirname(gccPath), 'windres.exe');
+    if (fs.existsSync(sibling)) return sibling;
+  }
+  return which('windres');
+}
+
+const ver = readAppVersion();
+
 const gcc = process.env.AK_CC || which('gcc');
 if (gcc) {
+  const resObj = path.join(outDir, 'ak-cap.res.o');
+  let hasRes = false;
+  const windres = fs.existsSync(rcFile) ? findWindres(gcc) : null;
+  if (windres) {
+    const wr = spawnSync(
+      windres,
+      [
+        `-DAK_VER_MAJOR=${ver.major}`,
+        `-DAK_VER_MINOR=${ver.minor}`,
+        `-DAK_VER_PATCH=${ver.patch}`,
+        '-O', 'coff',
+        '-i', path.basename(rcFile),
+        '-o', resObj,
+      ],
+      { cwd: nativeDir, stdio: 'inherit' },
+    );
+    if (wr.status === 0 && fs.existsSync(resObj)) {
+      hasRes = true;
+    } else {
+      console.warn('windres 编译 ak-cap.rc 失败，将继续不带版本资源编译');
+    }
+  }
   const args = [
     '-O2', '-Wall', '-Wextra', '-std=c11',
     '-static', '-s',
     '-o', out,
     src,
-    '-liphlpapi', '-lws2_32', '-lshell32',
+    ...(hasRes ? [resObj] : []),
+    '-liphlpapi', '-lws2_32', '-lshell32', '-luser32', '-ladvapi32',
   ];
   const r = spawnSync(gcc, args, { stdio: 'inherit' });
+  if (hasRes) {
+    try { fs.rmSync(resObj, { force: true }); } catch {}
+  }
   if (r.status === 0) {
-    console.log(`Built ${out} (${Math.round(fs.statSync(out).size / 1024)} KB) via ${gcc}`);
+    console.log(`Built ${out} (${Math.round(fs.statSync(out).size / 1024)} KB${hasRes ? ', PE version+manifest' : ''}) via ${gcc}`);
     process.exit(0);
   }
   process.exit(r.status ?? 1);
@@ -55,11 +107,38 @@ if (gcc) {
 
 const cl = which('cl');
 if (cl) {
-  const args = ['/nologo', '/O2', '/W4', '/MT', src, `/Fe:${out}`, 'iphlpapi.lib', 'ws2_32.lib', 'shell32.lib'];
+  const resFile = path.join(outDir, 'ak-cap.res');
+  let hasRes = false;
+  const rcTool = fs.existsSync(rcFile) ? which('rc') : null;
+  if (rcTool) {
+    const rr = spawnSync(
+      rcTool,
+      [
+        '/nologo',
+        `/DAK_VER_MAJOR=${ver.major}`,
+        `/DAK_VER_MINOR=${ver.minor}`,
+        `/DAK_VER_PATCH=${ver.patch}`,
+        `/fo${resFile}`,
+        path.basename(rcFile),
+      ],
+      { cwd: nativeDir, stdio: 'inherit' },
+    );
+    if (rr.status === 0 && fs.existsSync(resFile)) hasRes = true;
+  }
+  const args = [
+    '/nologo', '/O2', '/W4', '/MT',
+    src,
+    ...(hasRes ? [resFile] : []),
+    `/Fe:${out}`,
+    'iphlpapi.lib', 'ws2_32.lib', 'shell32.lib', 'user32.lib', 'advapi32.lib',
+  ];
   const r = spawnSync(cl, args, { cwd: outDir, stdio: 'inherit' });
+  try { fs.rmSync(path.join(outDir, 'ak-cap.obj'), { force: true }); } catch {}
+  if (hasRes) {
+    try { fs.rmSync(resFile, { force: true }); } catch {}
+  }
   if (r.status === 0) {
-    try { fs.rmSync(path.join(outDir, 'ak-cap.obj'), { force: true }); } catch {}
-    console.log(`Built ${out} (${Math.round(fs.statSync(out).size / 1024)} KB) via MSVC cl`);
+    console.log(`Built ${out} (${Math.round(fs.statSync(out).size / 1024)} KB${hasRes ? ', PE version+manifest' : ''}) via MSVC cl`);
     process.exit(0);
   }
   process.exit(r.status ?? 1);

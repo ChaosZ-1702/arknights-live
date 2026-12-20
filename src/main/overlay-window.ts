@@ -48,6 +48,7 @@ export interface OverlayControllerOptions {
   onForegroundChange?: (active: boolean) => void;
   onEscapeCaptureChange?: (active: boolean) => void;
   onF8Mark?: () => void;
+  onLog?: (level: 'info' | 'warn' | 'error', msg: string, meta?: Record<string, unknown>) => void;
 }
 
 function nativeHandleString(win: BrowserWindow | null): string | null {
@@ -115,9 +116,17 @@ export class OverlayController {
   private lastStatusSig = '';
   private lastCursorSig = '';
   private lastFgActive = false;
+  private loggedVisible = false;
+  private lastHideLogKey = '';
+  private lastDiscoverEmptyLogged = false;
+  private lastModeLogSig = '';
 
   constructor(private readonly opts: OverlayControllerOptions) {
     this.prefs = loadOverlayPreferences(opts.preferencesFile);
+  }
+
+  private log(level: 'info' | 'warn' | 'error', msg: string, meta?: Record<string, unknown>): void {
+    this.opts.onLog?.(level, msg, meta);
   }
 
   getPreferences(): OverlayPreferences {
@@ -228,12 +237,18 @@ export class OverlayController {
     this.active = true;
     this.previewMode = false;
     this.widgetsHidden = false;
+    this.lastDiscoverEmptyLogged = false;
+    this.lastHideLogKey = '';
+    this.loggedVisible = false;
+    this.lastModeLogSig = '';
     this.ensureWindows();
     if (hwnd && /^(?:\d+|0x[0-9a-f]+)$/i.test(hwnd)) {
       this.autoDiscover = false;
+      this.log('info', 'start manual hwnd', { hwnd: BigInt(hwnd).toString() });
       this.attachHwnd(BigInt(hwnd).toString(), '目标游戏窗口');
     } else {
       this.autoDiscover = true;
+      this.log('info', 'start auto-discover');
       void this.discoverTarget();
     }
     this.emitStatus();
@@ -295,6 +310,8 @@ export class OverlayController {
   }
 
   stop(): void {
+    const wasActive = this.active;
+    const prevHwnd = this.targetHwnd;
     this.generation++;
     this.active = false;
     this.previewMode = false;
@@ -315,7 +332,7 @@ export class OverlayController {
     this.clearRetry();
     this.stopWatch?.();
     this.stopWatch = null;
-    this.hideBoth();
+    this.hideBoth(wasActive ? 'stop' : undefined, wasActive ? { prevHwnd } : undefined);
     this.syncEscapeCapture();
     this.emitStatus();
   }
@@ -543,19 +560,23 @@ export class OverlayController {
   handleSample(sample: WindowSample): void {
     if (!this.active || this.previewMode) return;
     if (!sample.exists) {
+      const closedHwnd = this.targetHwnd;
       this.targetHwnd = null;
       this.lastMode = 'idle';
       this.railVisible = false;
       this.stopWatch?.();
       this.stopWatch = null;
-      this.hideBoth();
+      this.hideBoth('not-exists', { targetHwnd: closedHwnd });
       this.emitStatus();
       this.scheduleDiscover();
       return;
     }
 
     if (sample.minimized || !sample.visible) {
-      this.hideBoth();
+      this.hideBoth(sample.minimized ? 'minimized' : 'invisible', {
+        targetHwnd: this.targetHwnd,
+        fg: sample.foreground,
+      });
       this.maybeReprobeTarget(sample.foreground, sample.visible ? 'foreground' : 'hidden');
       return;
     }
@@ -568,19 +589,27 @@ export class OverlayController {
       (ownRail !== null && sample.foreground === ownRail);
 
     if (!fgIsActive) {
-      this.hideBoth();
+      this.hideBoth('fg-changed', {
+        targetHwnd: this.targetHwnd,
+        fg: sample.foreground,
+      });
       this.maybeReprobeTarget(sample.foreground, 'foreground');
       return;
     }
 
     const rawClient = sample.client && sample.client.width > 0 && sample.client.height > 0 ? sample.client : sample;
     if (rawClient.width < 160 || rawClient.height < 90) {
-      this.hideBoth();
+      this.hideBoth('small-client', {
+        targetHwnd: this.targetHwnd,
+        w: rawClient.width,
+        h: rawClient.height,
+      });
       this.maybeReprobeTarget(sample.foreground, 'hidden');
       return;
     }
 
     this.lastReprobeFg = '';
+    this.lastHideLogKey = '';
     this.setFgActive(true);
 
     if (sample.f8Pressed) this.triggerF8Mark('probe');
@@ -597,6 +626,7 @@ export class OverlayController {
 
     this.ensureWindows();
     this.applyOverlayBounds(clientDip);
+    const wasHidden = !this.loggedVisible;
     if (this.overlayWin && !this.overlayWin.isDestroyed() && !this.overlayWin.isVisible()) {
       this.overlayWin.showInactive();
     }
@@ -617,6 +647,20 @@ export class OverlayController {
         this.railWin.hide();
       }
       this.railVisible = false;
+    }
+
+    const modeSig = `${this.targetHwnd}:${this.lastMode}:${this.railVisible}:${clientDip.width}x${clientDip.height}`;
+    if (wasHidden || modeSig !== this.lastModeLogSig) {
+      this.loggedVisible = true;
+      this.lastModeLogSig = modeSig;
+      this.log('info', wasHidden ? 'show' : 'layout-change', {
+        targetHwnd: this.targetHwnd,
+        title: this.targetTitle,
+        mode: this.lastMode,
+        railVisible: this.railVisible,
+        client: `${clientDip.x},${clientDip.y} ${clientDip.width}x${clientDip.height}`,
+        rawClient: `${rawClient.x},${rawClient.y} ${rawClient.width}x${rawClient.height}`,
+      });
     }
 
     if (this.overlayReady && this.overlayWin && !this.overlayWin.isDestroyed() && sample.cursor && rawClient.width > 0 && rawClient.height > 0) {
@@ -767,7 +811,9 @@ export class OverlayController {
     this.opts.onEscapeCaptureChange?.(need);
   }
 
-  private hideBoth(): void {
+  private hideBoth(reason?: string, meta?: Record<string, unknown>): void {
+    const wasVisible = this.loggedVisible;
+    this.loggedVisible = false;
     this.setFgActive(false);
     this.railVisible = false;
     this.drawerOpen = false;
@@ -781,6 +827,13 @@ export class OverlayController {
     }
     if (this.railWin && !this.railWin.isDestroyed() && this.railWin.isVisible()) {
       this.railWin.hide();
+    }
+    if (reason) {
+      const key = `${reason}:${String(meta?.fg ?? meta?.err ?? '')}`;
+      if (wasVisible || key !== this.lastHideLogKey) {
+        this.lastHideLogKey = key;
+        this.log(reason === 'watch-error' ? 'warn' : 'info', `hide (${reason})`, meta);
+      }
     }
   }
 
@@ -852,6 +905,14 @@ export class OverlayController {
         scoreAutoGameWindow(best, fg) > scoreAutoGameWindow(currentInList, fg);
 
       if (shouldSwitch) {
+        this.log('info', 'reprobe switch', {
+          mode,
+          fromHwnd: prevHwnd,
+          toHwnd: bestHwnd,
+          title: best.title,
+          className: best.className,
+          fg,
+        });
         this.attachHwnd(bestHwnd, best.title || '明日方舟');
       }
     } catch {
@@ -867,16 +928,22 @@ export class OverlayController {
     let windows: WinInfo[] = [];
     try {
       windows = await this.opts.findWindows();
-    } catch {
+    } catch (e) {
+      this.log('warn', 'discover findWindows failed', { err: e instanceof Error ? e.message : String(e) });
       this.scheduleDiscover();
       return;
     }
     if (!this.active || this.previewMode || gen !== this.generation) return;
     const found = pickAutoGameWindow(windows);
     if (!found) {
+      if (!this.lastDiscoverEmptyLogged) {
+        this.lastDiscoverEmptyLogged = true;
+        this.log('info', 'discover: game window not found yet', { totalWindows: windows.length });
+      }
       this.scheduleDiscover();
       return;
     }
+    this.lastDiscoverEmptyLogged = false;
     this.attachHwnd(normalizeHwndString(found.hwnd), found.title || '明日方舟');
   }
 
@@ -888,6 +955,10 @@ export class OverlayController {
     this.targetTitle = title;
     this.lastReprobeAt = 0;
     this.lastReprobeFg = '';
+    this.lastHideLogKey = '';
+    this.loggedVisible = false;
+    this.lastModeLogSig = '';
+    this.log('info', 'attach target window', { hwnd, title });
     const gen = this.generation;
     try {
       this.stopWatch = this.opts.watch(
@@ -895,16 +966,18 @@ export class OverlayController {
         (sample) => {
           if (gen === this.generation) this.handleSample(sample);
         },
-        () => {
+        (errMsg) => {
           if (gen !== this.generation) return;
           this.stopWatch = null;
+          const prev = this.targetHwnd;
           this.targetHwnd = null;
-          this.hideBoth();
+          this.hideBoth('watch-error', { targetHwnd: prev, err: errMsg });
           this.emitStatus();
           this.scheduleDiscover();
         },
       );
-    } catch {
+    } catch (e) {
+      this.log('warn', 'watch start threw', { hwnd, err: e instanceof Error ? e.message : String(e) });
       this.scheduleDiscover();
     }
     this.emitStatus();

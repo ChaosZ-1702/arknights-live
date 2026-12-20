@@ -270,6 +270,8 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
   border-radius: 3px;
   padding: 1px;
   transition: transform 120ms ease, background 120ms ease;
@@ -380,6 +382,8 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: clamp(36px, 4.4vh, 48px);
+  min-height: clamp(36px, 4.4vh, 48px);
   border-radius: 5px;
   padding: 1px;
   flex-shrink: 0;
@@ -399,6 +403,30 @@ body,
   display: block;
   background: rgba(0, 0, 0, 0.5);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+/* 图标缺失时的紧凑文字占位：保持与头像同尺寸，防止角标重叠遮挡回合号 */
+.ov-icon-fallback {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3px 2px 12px;
+  box-sizing: border-box;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  color: #e2e8f0;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.ov-mini-icon.ov-icon-fallback {
+  align-items: center;
+  padding: 2px;
+  font-size: 9.5px;
 }
 
 .ov-plan-cnt {
@@ -1380,6 +1408,21 @@ body,
 .ov-top-dot.live {
   background: #34d399;
   box-shadow: 0 0 7px rgba(52, 211, 153, 0.85);
+}
+
+.ov-top-dot.waiting {
+  background: #38bdf8;
+  box-shadow: 0 0 7px rgba(56, 189, 248, 0.8);
+}
+
+.ov-top-dot.starting {
+  background: #fbbf24;
+  box-shadow: 0 0 7px rgba(251, 191, 36, 0.8);
+}
+
+.ov-top-dot.error {
+  background: #f87171;
+  box-shadow: 0 0 7px rgba(248, 113, 113, 0.85);
 }
 
 .ov-top-drawer {

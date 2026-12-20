@@ -324,7 +324,9 @@ export function StudioApp() {
             onMinimizeToTray={() => void api?.minimizeToTray()}
             onOpenNpcap={() => void api?.openNpcapDownload()}
             onOpenVideoDir={() => void api?.openVideoDir()}
+            onOpenAppDir={() => void api?.openAppDir?.()}
             onOpenDataDir={() => void api?.openDataDir()}
+            onOpenLogsDir={() => void api?.openLogsDir?.()}
             overlayStatus={overlayStatus}
             overlayPrefs={overlayPrefs}
             onOverlayPreview={() => void api?.overlayPreview()}

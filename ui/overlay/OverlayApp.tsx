@@ -10,6 +10,7 @@ import { isShiftedBoardState, resolveActiveBoardQuad } from '@shared/board-proje
 import { solveRoutesForEnemy, type TerrainCellLike } from '@shared/routes-solver';
 import type {
   BoardQuad,
+  LiveStatus,
   OverlayBridgeApi,
   OverlayPhase,
   OverlayPreferences,
@@ -66,6 +67,7 @@ export function OverlayApp() {
   const api = window.overlayApi;
   const [state, setState] = useState<ViewState | null>(null);
   const [listening, setListening] = useState(false);
+  const [livePhase, setLivePhase] = useState<LiveStatus['phase'] | null>(null);
   const [sim, setSim] = useState<SimViewState | null>(null);
   const [prefs, setPrefs] = useState<OverlayPreferences>(DEFAULT_OVERLAY_PREFERENCES);
   const [status, setStatus] = useState<OverlayRuntimeStatus>(DEFAULT_STATUS);
@@ -252,6 +254,7 @@ export function OverlayApp() {
         }
         setState(nextState);
         setListening(Boolean(payload.listening));
+        setLivePhase(payload.live?.phase ?? null);
       }),
       api.onSimState((s) => setSim(s)),
       api.onStatus((st) => setStatus(st)),
@@ -677,6 +680,7 @@ export function OverlayApp() {
         <FullscreenTopBar
           open={topDrawerOpen || status.unlocked}
           listening={listening}
+          livePhase={livePhase}
           state={state}
           sim={sim}
           status={status}

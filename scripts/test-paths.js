@@ -1,7 +1,9 @@
 /** 路径解析（开发态 vs 打包态 userData / extraResources / 外部 Stronghold-Protocol）回归测试。 */
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const { resolveAppPaths } = require('../dist/main/paths');
+const { inspectAssetsHealth, resolveAppPaths } = require('../dist/main/paths');
 
 // 1) 开发态默认路径：records/exports 在仓库根，runtimeRoot 为仓库根
 {
@@ -17,6 +19,7 @@ const { resolveAppPaths } = require('../dist/main/paths');
   assert.equal(p.assetsDir, path.resolve('X:/work/arknights-live/assets'));
   assert.equal(p.recordsDir, path.resolve('X:/work/arknights-live/records'));
   assert.equal(p.exportsDir, path.resolve('X:/work/arknights-live/exports'));
+  assert.equal(p.logsDir, path.resolve('X:/work/arknights-live/logs'));
   assert.equal(p.liveCaptureScript, path.resolve('X:/work/arknights-live/scripts/live-capture.ps1'));
   assert.equal(p.capturerExe, path.resolve('X:/work/arknights-live/bin/ak-cap.exe'));
   assert.equal(p.simWorkerHostScript, path.resolve('X:/work/arknights-live/scripts/sim-worker-host.mjs'));
@@ -45,6 +48,7 @@ const { resolveAppPaths } = require('../dist/main/paths');
   assert.equal(p.simWorkerHostScript, path.resolve('C:/Apps/arknights-live/resources/scripts/sim-worker-host.mjs'));
   assert.equal(p.recordsDir, path.resolve('C:/Users/demo/AppData/Roaming/arknights-live/records'));
   assert.equal(p.exportsDir, path.resolve('C:/Users/demo/AppData/Roaming/arknights-live/exports'));
+  assert.equal(p.logsDir, path.resolve('C:/Users/demo/AppData/Roaming/arknights-live/logs'));
   assert.equal(p.selftestDir, path.resolve('C:/Users/demo/AppData/Roaming/arknights-live/selftest'));
   assert.equal(p.spRoot, path.resolve('C:/Apps/arknights-live/resources/vendor/stronghold-sim'));
 }
@@ -82,7 +86,40 @@ const { resolveAppPaths } = require('../dist/main/paths');
   });
   assert.equal(p.recordsDir, path.resolve('E:/MyData/records'));
   assert.equal(p.exportsDir, path.resolve('E:/MyData/exports'));
+  assert.equal(p.logsDir, path.resolve('E:/MyData/logs'));
   assert.equal(p.spRoot, '');
 }
 
-console.log('PASS app path resolution (dev, packaged asar+resourcesPath+userData, env overrides, SP discovery)');
+// 4) 素材目录完整性检查（完整 / 缺失目录 / 仅缺子目录）
+{
+  const realAssets = inspectAssetsHealth(path.resolve(__dirname, '..', 'assets'));
+  assert.equal(realAssets.ok, true, '仓库根目录 assets 应通过完整性检测');
+  assert.equal(realAssets.exists, true);
+  assert(realAssets.enemyIcons > 0 && realAssets.operatorAvatars > 0 && realAssets.covenantIcons > 0);
+  assert.deepEqual(realAssets.missingDirs, []);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-assets-health-'));
+  try {
+    const missingAll = inspectAssetsHealth(path.join(tmpDir, 'nonexistent'));
+    assert.equal(missingAll.ok, false);
+    assert.equal(missingAll.exists, false);
+    assert.deepEqual(missingAll.missingDirs, ['enemy-icons', 'operator-avatars', 'covenant-icons']);
+
+    const partialDir = path.join(tmpDir, 'partial');
+    fs.mkdirSync(path.join(partialDir, 'operator-avatars'), { recursive: true });
+    fs.mkdirSync(path.join(partialDir, 'covenant-icons'), { recursive: true });
+    fs.writeFileSync(path.join(partialDir, 'operator-avatars', 'char_a.png'), 'x');
+    fs.writeFileSync(path.join(partialDir, 'covenant-icons', 'cov_a.png'), 'x');
+    const partial = inspectAssetsHealth(partialDir);
+    assert.equal(partial.ok, false);
+    assert.equal(partial.exists, true);
+    assert.equal(partial.enemyIcons, 0);
+    assert.equal(partial.operatorAvatars, 1);
+    assert.equal(partial.covenantIcons, 1);
+    assert.deepEqual(partial.missingDirs, ['enemy-icons']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+console.log('PASS app path resolution (dev, packaged asar+resourcesPath+userData, env overrides, SP discovery, assets health)');

@@ -9,7 +9,7 @@ const { createRequire } = require('node:module');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const { DEFAULT_BATTLE_PORTS_SPEC, parseBattlePorts, formatBattlePorts } = require('../dist/engine/net');
+const { DEFAULT_BATTLE_PORTS_SPEC, parseBattlePorts, formatBattlePorts, l3Of, tcpOf } = require('../dist/engine/net');
 const { framesFromPcapng } = require('../dist/engine/convert');
 const { FlowTracker } = require('../dist/live/flows');
 
@@ -65,7 +65,7 @@ function block(type, body) {
   buf.writeUInt32LE(total, total - 4);
   return buf;
 }
-function ipv4TcpPacket(srcIp, sport, dstIp, dport, seq, flags, payload) {
+function ipv4TcpPayload(srcIp, sport, dstIp, dport, seq, flags, payload) {
   const ip = Buffer.alloc(20 + 20 + payload.length);
   ip[0] = 0x45;
   ip.writeUInt16BE(ip.length, 2);
@@ -78,9 +78,35 @@ function ipv4TcpPacket(srcIp, sport, dstIp, dport, seq, flags, payload) {
   ip[32] = 0x50;
   ip[33] = flags;
   payload.copy(ip, 40);
+  return ip;
+}
+function ipv4TcpPacket(srcIp, sport, dstIp, dport, seq, flags, payload) {
+  const ip = ipv4TcpPayload(srcIp, sport, dstIp, dport, seq, flags, payload);
   const eth = Buffer.alloc(14 + ip.length);
   eth.writeUInt16BE(0x0800, 12);
   ip.copy(eth, 14);
+  return eth;
+}
+function pppoeTcpPacket(srcIp, sport, dstIp, dport, seq, flags, payload, opts = {}) {
+  const ip = ipv4TcpPayload(srcIp, sport, dstIp, dport, seq, flags, payload);
+  const vlanTags = opts.vlanTags ?? [];
+  const pppHdr = opts.compressedPpp ? Buffer.from([0x21]) : Buffer.from([0x00, opts.pppProtoLo ?? 0x21]);
+  const pppoe = Buffer.alloc(6 + pppHdr.length + ip.length);
+  pppoe[0] = opts.verType ?? 0x11;
+  pppoe[1] = opts.code ?? 0x00;
+  pppoe.writeUInt16BE(opts.sid ?? 0x0042, 2);
+  pppoe.writeUInt16BE(pppHdr.length + ip.length, 4);
+  pppHdr.copy(pppoe, 6);
+  ip.copy(pppoe, 6 + pppHdr.length);
+  const eth = Buffer.alloc(14 + vlanTags.length * 4 + pppoe.length);
+  let off = 12;
+  for (const tpid of vlanTags) {
+    eth.writeUInt16BE(tpid, off);
+    eth.writeUInt16BE(100, off + 2);
+    off += 4;
+  }
+  eth.writeUInt16BE(0x8864, off);
+  pppoe.copy(eth, off + 2);
   return eth;
 }
 function epb(tsUs, frame) {
@@ -127,6 +153,43 @@ assert.deepEqual(
   ],
 );
 assert.equal(framesFromPcapng(synthPcap, 6101).frames.length, 0, '显式只查 6101 时不含 6100 帧');
+
+// 3b) PPPoE（0x8864）、VLAN/QinQ + PPPoE、压缩 PPP 协议号与 DLT_PPP（linktype=9）封装解析
+const pppoePcap = path.join(tempDir, 'pppoe6101.pcapng');
+const pppoeBuf = Buffer.concat([
+  block(0x0a0d0d0a, shbBody),
+  block(0x00000001, idbBody),
+  epb(2_000_000, pppoeTcpPacket('10.30.112.101', 51234, '203.0.113.10', 6101, 100, 0x02, Buffer.alloc(0))),
+  epb(2_005_000, pppoeTcpPacket('203.0.113.10', 6101, '10.30.112.101', 51234, 200, 0x12, Buffer.alloc(0), { vlanTags: [0x8100] })),
+  epb(2_010_000, pppoeTcpPacket('203.0.113.10', 6101, '10.30.112.101', 51234, 201, 0x18, makeFrame(302, [4, 2, 3]), { vlanTags: [0x88a8, 0x8100] })),
+  epb(2_020_000, pppoeTcpPacket('10.30.112.101', 51234, '203.0.113.10', 6101, 101, 0x18, makeFrame(376, [9]), { compressedPpp: true })),
+]);
+fs.writeFileSync(pppoePcap, pppoeBuf);
+const pppoeConverted = framesFromPcapng(pppoePcap);
+assert.deepEqual(pppoeConverted.flows, ['10.30.112.101:51234->203.0.113.10:6101'], 'PPPoE 拨号双向流应正常解包归并');
+assert.deepEqual(
+  pppoeConverted.frames.map((f) => [f.dir, f.msg, [...f.data]]),
+  [
+    ['s2c', 302, [4, 2, 3]],
+    ['c2s', 376, [9]],
+  ],
+);
+assert.equal(
+  l3Of(1, pppoeTcpPacket('10.30.112.101', 51234, '203.0.113.10', 6101, 1, 0x18, Buffer.alloc(0), { pppProtoLo: 0x57 })),
+  null,
+  'PPPoE 非 IPv4 负载（如 IPv6 0x0057）应返回 null',
+);
+assert.equal(
+  l3Of(1, pppoeTcpPacket('10.30.112.101', 51234, '203.0.113.10', 6101, 1, 0x18, Buffer.alloc(0), { code: 0xa7 })),
+  null,
+  'PPPoE 非 Session 报文（code!=0x00）应返回 null',
+);
+const rawIpForPpp = ipv4TcpPayload('10.30.112.101', 51234, '203.0.113.10', 6101, 500, 0x18, makeFrame(300, [1]));
+for (const hdr of [Buffer.from([0xff, 0x03, 0x00, 0x21]), Buffer.from([0x00, 0x21]), Buffer.from([0x21])]) {
+  const seg = tcpOf(l3Of(9, Buffer.concat([hdr, rawIpForPpp])));
+  assert(seg && seg.dport === 6101 && seg.src === '10.30.112.101', `DLT_PPP 帧头 ${hdr.toString('hex')} 应解出 TCP 6101`);
+}
+assert.equal(l3Of(9, Buffer.concat([Buffer.from([0xff, 0x03, 0x00, 0x57]), rawIpForPpp])), null);
 
 // 4) 提权脚本参数默认传 -Ports "6100-6109"
 function load(relative, mocks) {

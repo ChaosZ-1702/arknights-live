@@ -1,5 +1,6 @@
 import type {
   BoardQuad,
+  LiveStatus,
   OverlayPhase,
   OverlayPreferences,
   ThemeOverride,
@@ -21,6 +22,101 @@ export const DEFAULT_OVERLAY_PREFERENCES: OverlayPreferences = {
   boardQuad: DEFAULT_BOARD_QUAD,
   readyBoardQuad: null,
 };
+
+export type CompanionDotTone = 'idle' | 'starting' | 'waiting' | 'live' | 'error';
+
+export interface CompanionStatusBadge {
+  dot: CompanionDotTone;
+  tabLabel: string;
+  drawerTitle: string;
+  drawerSub: string;
+  railLabel: string;
+  railRound: string;
+}
+
+/**
+ * 统一解析全屏顶隙胶囊与窗口化窄侧栏的状态文案与指示灯：
+ * 仅在真正收到赛前 Ban 位或局内对局帧（round > 0 / livePhase === 'playing'）时显示绿灯与「对局中」，
+ * 避免抓包尚未就绪（starting）或尚未收到开局包（waiting）时误报「对局中」。
+ */
+export function resolveCompanionStatus(
+  state: Pick<ViewState, 'phase' | 'round'> | null | undefined,
+  listening: boolean,
+  livePhase?: LiveStatus['phase'] | null,
+): CompanionStatusBadge {
+  const round = state?.round && state.round > 0 ? state.round : 0;
+  const isPrematch = state?.phase === 'prematch' && round === 0;
+  if (isPrematch) {
+    return {
+      dot: listening ? 'live' : 'idle',
+      tabLabel: '赛前',
+      drawerTitle: '赛前',
+      drawerSub: 'Ban位',
+      railLabel: '赛前',
+      railRound: 'Ban',
+    };
+  }
+  if (!listening) {
+    const roundLbl = round ? `R${round}` : '伴侣';
+    return {
+      dot: 'idle',
+      tabLabel: roundLbl,
+      drawerTitle: roundLbl,
+      drawerSub: '伴侣',
+      railLabel: '待机',
+      railRound: round ? `R${round}` : '—',
+    };
+  }
+  const phase = livePhase ?? 'starting';
+  if (phase === 'error') {
+    return {
+      dot: 'error',
+      tabLabel: '启动异常',
+      drawerTitle: '伴侣',
+      drawerSub: '启动异常',
+      railLabel: '启动异常',
+      railRound: '—',
+    };
+  }
+  if (phase === 'finishing') {
+    return {
+      dot: 'waiting',
+      tabLabel: '保存中',
+      drawerTitle: round ? `R${round}` : '伴侣',
+      drawerSub: '保存中…',
+      railLabel: '保存中',
+      railRound: round ? `R${round}` : '—',
+    };
+  }
+  if (round > 0 || phase === 'playing') {
+    return {
+      dot: 'live',
+      tabLabel: round ? `R${round}` : '对局中',
+      drawerTitle: round ? `R${round}` : '伴侣',
+      drawerSub: '对局中',
+      railLabel: '对局中',
+      railRound: round ? `R${round}` : '—',
+    };
+  }
+  if (phase === 'starting') {
+    return {
+      dot: 'starting',
+      tabLabel: '启动中',
+      drawerTitle: '伴侣',
+      drawerSub: '启动中…',
+      railLabel: '启动中',
+      railRound: '—',
+    };
+  }
+  return {
+    dot: 'waiting',
+    tabLabel: '待开局',
+    drawerTitle: '伴侣',
+    drawerSub: '等待开局',
+    railLabel: '待开局',
+    railRound: '—',
+  };
+}
 
 /**
  * 将实时状态机 ViewState 映射为 6 阶段自动排布枚举：

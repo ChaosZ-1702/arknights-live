@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { OverlayRuntimeStatus, RailBridgeApi, SimViewState, ViewState } from '@shared/types';
+import type { LiveStatus, OverlayRuntimeStatus, RailBridgeApi, SimViewState, ViewState } from '@shared/types';
+import { resolveCompanionStatus } from '@shared/phase-layout';
 import { AssistBalanceWidget, RoundStacksWidget } from '@shared/LiveRailWidgets';
 import { InlineBanChipsWidget, hasPagerShop3Access } from '@shared/BanPoolWidgets';
 
@@ -14,6 +15,7 @@ export function RailApp() {
   const assetsBase = api?.assetsBase || '../../../assets';
   const [state, setState] = useState<ViewState | null>(null);
   const [listening, setListening] = useState(false);
+  const [livePhase, setLivePhase] = useState<LiveStatus['phase'] | null>(null);
   const [sim, setSim] = useState<SimViewState | null>(null);
   const [status, setStatus] = useState<OverlayRuntimeStatus | null>(null);
 
@@ -23,6 +25,7 @@ export function RailApp() {
       api.onFrame((p) => {
         setState(p.state);
         setListening(Boolean(p.listening));
+        setLivePhase(p.live?.phase ?? null);
       }),
       api.onSimState((s) => setSim(s)),
       api.onStatus((st) => setStatus(st)),
@@ -38,15 +41,17 @@ export function RailApp() {
   const simRunning = sim?.status === 'running';
   const isPrematch = state?.phase === 'prematch' && (!state.round || state.round <= 0);
   const showInGameBan = Boolean(!isPrematch && state?.banPool?.bonds?.length);
+  const badge = resolveCompanionStatus(state, listening, livePhase);
+  const dotCls = badge.dot === 'idle' ? '' : badge.dot;
 
   return (
     <div class="rail-shell">
       <div class="rail-head">
         <span class="rail-status">
-          <span class={`rail-dot ${listening ? 'live' : ''}`} />
-          <strong>{isPrematch ? '赛前' : listening ? '对局中' : '待机'}</strong>
+          <span class={`rail-dot ${dotCls}`} />
+          <strong>{badge.railLabel}</strong>
         </span>
-        <span class="mono rail-round">{isPrematch ? 'Ban' : state?.round ? `R${state.round}` : '—'}</span>
+        <span class="mono rail-round">{badge.railRound}</span>
       </div>
 
       {/* 窗口化对局仅保留最高频 2 个动作：解锁 + 重算 */}

@@ -1,9 +1,9 @@
 /**
- * 实时抓包的「提权入口」：以管理员身份拉起 scripts/live-capture.ps1。
- *
- * 该脚本一次 UAC 里仅起内置轻量抓包器 ak-cap.exe（直接调 Npcap，无需安装 Wireshark；
- * 仅在未编译内置抓包器时回退到系统 dumpcap.exe），被动嗅探战斗服端口段 6100-6109 写 battle.pcapng，
- * 不修改 hosts、不装根证书、不拦截 HTTPS、不插进游戏链路。收尾靠会话目录里的 live.stop 文件。
+ * 实时抓包的「提权入口」：
+ * - 首选内置 34 KB 原生抓包器 bin/ak-cap.exe：直接调用 Win32 ShellExecuteExW("runas") 锚定主窗前景弹 UAC
+ *   （管理员运行态则直接 spawn，全程零 PowerShell、零 Add-Type/csc.exe 编译、零 2 秒预检开销），
+ *   并在同一原生进程内完成 Npcap 抓包、状态/日志落盘与提权热键轮询。
+ * - 仅当内置 ak-cap.exe 缺失而回退 Wireshark dumpcap.exe 时，才走 scripts/live-capture.ps1 兜底。
  *
  * 网卡选择是个坑：机器上常有 Radmin VPN / VMware / Hyper-V / 加速器 这些虚拟网卡，
  * 按「有默认网关」随便挑会挑到它们上面（抓一堆空包）。所以这里：
@@ -129,8 +129,17 @@ function psText(command: string): Promise<string> {
 interface NetRow {
   name: string;
   desc: string;
+  type?: string;
   ip: string | null;
   up: boolean;
+}
+
+export interface EgressAdapterInfo {
+  ip: string;
+  name?: string;
+  desc?: string;
+  type?: string;
+  up?: boolean;
 }
 
 interface NetInfo {
@@ -141,16 +150,41 @@ interface NetInfo {
 
 /** 进程令牌提权状态在进程生命周期内恒定，缓存一次即可。 */
 let cachedElevated: boolean | null = null;
+/** 最近一次 UDP 探测到的默认出网源 IPv4（供诊断日志输出）。 */
+let lastNetEgress = '';
+/** 最近一次探测到的默认出网 IP 所属 Windows 网卡信息（区分直连 / PPPoE 拨号 / VPN 隧道）。 */
+let lastEgressInfo: EgressAdapterInfo | null = null;
+
+export function getLastNetEgress(): string {
+  return lastNetEgress;
+}
+
+export function getLastEgressInfo(): EgressAdapterInfo | null {
+  return lastEgressInfo;
+}
 
 /**
  * 检测当前进程是否已具备 Windows 管理员权限（结果缓存，不阻塞事件循环）。
- * 优先复用 `readNetInfo()` 顺带返回的值；未查询过时再执行一次轻量 PowerShell 检查。
+ * 优先复用 `readNetInfo()` 顺带返回的值或内置 `ak-cap.exe --is-admin`（零 PowerShell）；
+ * 缺失时再回退轻量 PowerShell 检查。
  */
-export async function checkProcessElevated(): Promise<boolean> {
+export async function checkProcessElevated(preferredBuiltinExe?: string): Promise<boolean> {
   if (cachedElevated !== null) return cachedElevated;
   if (process.platform !== 'win32') {
     cachedElevated = false;
     return false;
+  }
+  const cap = findCapturer(preferredBuiltinExe);
+  if (cap?.kind === 'builtin') {
+    try {
+      const out = (await run(cap.exe, ['--is-admin'], 3000)).trim();
+      if (out === '1' || out === '0') {
+        cachedElevated = out === '1';
+        return cachedElevated;
+      }
+    } catch {
+      /* 回退 PowerShell 检测 */
+    }
   }
   const script =
     '([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)';
@@ -176,18 +210,31 @@ async function readNetInfo(): Promise<NetInfo> {
     "$c.Client.LocalEndPoint.Address.ToString() } catch { '' };",
     '$adm = try { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { $false };',
     '$rows = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object {',
-    '$ip = ($_.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq "InterNetwork" } |',
-    ' Select-Object -First 1).Address.IPAddressToString;',
-    '[pscustomobject]@{ name = $_.Name; desc = $_.Description; ip = $ip; up = ($_.OperationalStatus -eq "Up") } };',
+    '$ips = @($_.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq "InterNetwork" } | ForEach-Object { $_.Address.IPAddressToString });',
+    '$ip = if ($u -and ($ips -contains $u)) { $u } elseif ($ips.Count -gt 0) { $ips[0] } else { $null };',
+    '[pscustomobject]@{ name = $_.Name; desc = $_.Description; type = $_.NetworkInterfaceType.ToString(); ip = $ip; up = ($_.OperationalStatus -eq "Up") } };',
     '[pscustomobject]@{ egress = $u; admin = $adm; rows = @($rows) } | ConvertTo-Json -Depth 4 -Compress',
   ].join(' ');
   try {
     const j = JSON.parse((await psText(script)) || '{}');
     const admin = typeof j.admin === 'boolean' ? j.admin : null;
     if (admin !== null) cachedElevated = admin;
+    const egress = typeof j.egress === 'string' ? j.egress : '';
+    const rows: NetRow[] = Array.isArray(j.rows) ? j.rows : j.rows ? [j.rows] : [];
+    lastNetEgress = egress;
+    const egressRow = egress ? rows.find((r) => r?.ip === egress) : undefined;
+    lastEgressInfo = egress
+      ? {
+          ip: egress,
+          name: egressRow?.name ? String(egressRow.name) : undefined,
+          desc: egressRow?.desc ? String(egressRow.desc) : undefined,
+          type: egressRow?.type ? String(egressRow.type) : undefined,
+          up: typeof egressRow?.up === 'boolean' ? egressRow.up : undefined,
+        }
+      : null;
     return {
-      egress: typeof j.egress === 'string' ? j.egress : '',
-      rows: Array.isArray(j.rows) ? j.rows : j.rows ? [j.rows] : [],
+      egress,
+      rows,
       admin,
     };
   } catch {
@@ -218,16 +265,21 @@ export function listInterfaces(force = false, preferredBuiltinExe?: string): Pro
     const net = await readNetInfo();
     const byName = new Map<string, NetRow>();
     for (const r of net.rows) if (r?.name) byName.set(String(r.name), r);
+    const egressRow = net.egress ? net.rows.find((r) => r?.ip === net.egress) : undefined;
+    const isPppEgress = egressRow?.type === 'Ppp';
 
     const list: IfInfo[] = raw.map((it) => {
       const row = byName.get(it.desc);
       const ip = row?.ip ?? '';
       const text = `${it.desc} ${it.name} ${row?.desc ?? ''}`;
+      // 纯宽带/校园网 PPPoE 桥接拨号时，底层物理有线口常无 DHCP 而拿到 169.254.x，只要链路为 Up 仍应视为有效抓包口
+      const apipaUnusable =
+        ip.startsWith('169.254.') && !(isPppEgress && row?.up && /ethernet/i.test(row.type ?? ''));
       return {
         ...it,
         ip,
         // 169.254.x 是没拿到地址的链路本地地址，等同不可用
-        virtual: VIRTUAL_RE.test(text) || ip.startsWith('169.254.'),
+        virtual: VIRTUAL_RE.test(text) || apipaUnusable,
         recommended: false,
       };
     });
@@ -235,6 +287,8 @@ export function listInterfaces(force = false, preferredBuiltinExe?: string): Pro
     const score = (i: IfInfo): number => {
       let s = 0;
       if (i.virtual) s += 1000;
+      // Npcap 的 WAN Miniport (IP) 适配器在 Windows 10/11 下常抓不到包，优先走底层物理网卡 + pppoes 过滤
+      if (/^wan miniport/i.test(i.desc)) s += 200;
       if (!i.ip) s += 300;
       if (!byName.get(i.desc)?.up) s += 100;
       if (net.egress && i.ip === net.egress) s -= 500;   // 出网口的 IP 最可信
@@ -275,6 +329,32 @@ export function quoteForStartProcess(v: string): string {
   return `'${quoted.replace(/'/g, "''")}'`;
 }
 
+/** 将端口规格字符串（如 "6000-6009,6100-6109" 或 "6101"）转为 BPF 过滤表达式。 */
+export function portsToBpfFilter(portsSpec = DEFAULT_BATTLE_PORTS_SPEC): string {
+  const parts: string[] = [];
+  for (const raw of String(portsSpec).split(',')) {
+    const token = raw.trim();
+    if (!token) continue;
+    const range = token.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (range) {
+      const p1 = Number(range[1]);
+      const p2 = Number(range[2]);
+      if (!Number.isInteger(p1) || !Number.isInteger(p2) || p1 < 1 || p2 > 65535 || p1 > p2) {
+        throw new Error(`非法端口区间：${token}`);
+      }
+      parts.push(`tcp portrange ${p1}-${p2}`);
+    } else if (/^\d+$/.test(token)) {
+      const p = Number(token);
+      if (p < 1 || p > 65535) throw new Error(`非法端口：${token}`);
+      parts.push(`tcp port ${p}`);
+    } else {
+      throw new Error(`无法解析端口参数：${token}`);
+    }
+  }
+  if (!parts.length) throw new Error('端口列表不能为空');
+  return parts.join(' or ');
+}
+
 export interface StartCaptureOptions {
   /** 会话目录：pcap、status、stop 文件都放这里 */
   dir: string;
@@ -287,8 +367,10 @@ export interface StartCaptureOptions {
   capturerPath?: string;
   /** 兼容旧字段名 */
   dumpcapPath?: string;
-  /** 当前进程是否已具备管理员权限；为 true 时直接拉起脚本，免去二次 Start-Process -Verb RunAs */
+  /** 当前进程是否已具备管理员权限；为 true 时直接拉起，免去 UAC 提权 */
   elevated?: boolean;
+  /** 触发 UAC 时的父窗口 HWND（十进制/十六进制），让 UAC 稳稳弹在主窗正前方 */
+  parentHwnd?: string;
 }
 
 /** 解码 Windows 子进程输出：优先按严格 UTF-8 解码，遇到中文系统默认 GBK/CP936 字节流自动回退 gb18030，避免报错乱码。 */
@@ -309,6 +391,7 @@ export class LiveCapture {
   private started = false;
   private startedAt = 0;
   private directMode = false;
+  private nativeMode = false;
   private launchProc: ChildProcess | null = null;
   private launchStderrChunks: Buffer[] = [];
   private launchStderrBytes = 0;
@@ -360,56 +443,102 @@ export class LiveCapture {
     return path.join(this.opts.dir, 'live.stop');
   }
 
-  /** 提权拉起（若当前进程已是管理员则直接拉起脚本）；不等它跑起来，用 waitRunning 等。 */
+  /** 启动抓包：内置 ak-cap.exe 走零 PowerShell 原生直启/原生 Win32 UAC；dumpcap 回退走 live-capture.ps1。 */
   start(): void {
     fs.mkdirSync(this.opts.dir, { recursive: true });
     fs.rmSync(this.stopFile, { force: true });
-    const args = [
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      this.opts.scriptPath,
-      '-Tag',
-      this.opts.tag,
-      '-Out',
-      this.opts.dir,
-      '-IfIndex',
-      String(this.opts.ifIndex),
-      ...(this.opts.ifName ? ['-InterfaceName', this.opts.ifName] : []),
-      '-Ports',
-      this.opts.ports ?? DEFAULT_BATTLE_PORTS_SPEC,
-      ...(this.opts.capturerPath
-        ? ['-Capturer', this.opts.capturerPath]
-        : this.opts.dumpcapPath
-          ? ['-Capturer', this.opts.dumpcapPath]
-          : []),
-    ];
+    const capExe = this.opts.capturerPath || this.opts.dumpcapPath || '';
+    const isNativeBuiltin = Boolean(capExe && path.basename(capExe).toLowerCase() === 'ak-cap.exe');
     this.directMode = Boolean(this.opts.elevated);
+    this.nativeMode = isNativeBuiltin;
     this.startedAt = Date.now();
     this.launch = { done: false, code: null };
     this.launchStderrChunks = [];
     this.launchStderrBytes = 0;
 
     let child: ChildProcess;
-    if (this.directMode) {
-      child = spawn('powershell.exe', args, {
-        windowsHide: true,
-        stdio: ['ignore', 'ignore', 'pipe'],
-      });
+    if (isNativeBuiltin) {
+      const bpf = portsToBpfFilter(this.opts.ports ?? DEFAULT_BATTLE_PORTS_SPEC);
+      const ifaceArg = this.opts.ifName || String(this.opts.ifIndex);
+      const capArgs = [
+        '-q',
+        '-i',
+        ifaceArg,
+        '-f',
+        bpf,
+        '-w',
+        this.pcapFile,
+        '--stop-file',
+        this.stopFile,
+        '--status-file',
+        this.statusFile,
+        '--log-file',
+        this.logFile,
+        '--tag',
+        this.opts.tag,
+        '--hotkey-file',
+        this.hotkeyFile,
+        '--esc-flag-file',
+        this.escFlagFile,
+      ];
+      if (this.directMode) {
+        child = spawn(capExe, capArgs, {
+          windowsHide: true,
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+      } else {
+        const parent = this.opts.parentHwnd?.trim();
+        const elevateArgs = [
+          '--elevate',
+          ...(parent && /^(?:\d+|0x[0-9a-f]+)$/i.test(parent) ? ['--parent-hwnd', parent] : []),
+          ...capArgs,
+        ];
+        child = spawn(capExe, elevateArgs, {
+          windowsHide: true,
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+      }
     } else {
-      const quoted = args.map(quoteForStartProcess).join(',');
-      const command =
-        '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' +
-        `try { Start-Process -ErrorAction Stop -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList @(${quoted}) } ` +
-        'catch { $e=$_.Exception; $ie=$e.InnerException; ' +
-        "$c=if($ie -and $ie.PSObject.Properties['NativeErrorCode']){$ie.NativeErrorCode}elseif($e.PSObject.Properties['NativeErrorCode']){$e.NativeErrorCode}else{0}; " +
-        "if($c -eq 1223){[Console]::Error.WriteLine('UAC_CANCELLED'); exit 1223}; " +
-        '[Console]::Error.WriteLine($e.Message); exit 1 }';
-      child = spawn('powershell.exe', ['-NoProfile', '-Command', command], {
-        windowsHide: true,
-        stdio: ['ignore', 'ignore', 'pipe'],
-      });
+      const args = [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        this.opts.scriptPath,
+        '-Tag',
+        this.opts.tag,
+        '-Out',
+        this.opts.dir,
+        '-IfIndex',
+        String(this.opts.ifIndex),
+        ...(this.opts.ifName ? ['-InterfaceName', this.opts.ifName] : []),
+        '-Ports',
+        this.opts.ports ?? DEFAULT_BATTLE_PORTS_SPEC,
+        ...(this.opts.capturerPath
+          ? ['-Capturer', this.opts.capturerPath]
+          : this.opts.dumpcapPath
+            ? ['-Capturer', this.opts.dumpcapPath]
+            : []),
+      ];
+      if (this.directMode) {
+        child = spawn('powershell.exe', args, {
+          windowsHide: true,
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+      } else {
+        const quoted = args.map(quoteForStartProcess).join(',');
+        const command =
+          '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' +
+          `try { Start-Process -ErrorAction Stop -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList @(${quoted}) } ` +
+          'catch { $e=$_.Exception; $ie=$e.InnerException; ' +
+          "$c=if($ie -and $ie.PSObject.Properties['NativeErrorCode']){$ie.NativeErrorCode}elseif($e.PSObject.Properties['NativeErrorCode']){$e.NativeErrorCode}else{0}; " +
+          "if($c -eq 1223){[Console]::Error.WriteLine('UAC_CANCELLED'); exit 1223}; " +
+          '[Console]::Error.WriteLine($e.Message); exit 1 }';
+        child = spawn('powershell.exe', ['-NoProfile', '-Command', command], {
+          windowsHide: true,
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+      }
     }
     this.launchProc = child;
     child.stderr?.on('data', (b: Buffer) => {
@@ -484,12 +613,18 @@ export class LiveCapture {
 
       const noFile = !this.hasAnyRuntimeFile();
       if (this.directMode) {
-        if (this.launch.done && noFile) {
+        if (this.launch.done) {
+          // 进程刚退出时再读一次状态文件，防止错过最后一刻落盘的 error detail
+          const finalSt = this.status();
+          if (finalSt.status === 'running') return finalSt;
+          if (finalSt.status === 'error') throw new Error(finalSt.detail || '抓包启动失败');
+          if (finalSt.status === 'stopped') throw new Error(`抓包进程提前退出：${finalSt.detail || '没有留下原因'}`);
           const detail = this.compactLaunchError();
+          const subject = this.nativeMode ? '抓包进程' : '抓包脚本';
           throw new Error(
             detail
-              ? `抓包脚本启动失败：${detail}`
-              : `抓包脚本提前退出（exit ${this.launch.code ?? -1}），未写出状态文件`,
+              ? `${subject}启动失败：${detail}`
+              : `${subject}提前退出（exit ${this.launch.code ?? -1}），${noFile ? '未写出状态文件' : '未能进入运行态'}`,
           );
         }
       } else {
@@ -500,7 +635,11 @@ export class LiveCapture {
           throw new Error(isCancel ? '管理员授权被取消，或提权失败' : `管理员提权失败：${detail}`);
         }
         if (this.launch.done && this.launch.code === 0 && noFile && Date.now() - began > 15000) {
-          throw new Error('提权脚本已启动但没写出状态文件（可能被安全软件拦截或 PowerShell 受限）');
+          throw new Error(
+            this.nativeMode
+              ? '抓包进程已提权但未写出状态文件（可能被安全软件拦截）'
+              : '提权脚本已启动但没写出状态文件（可能被安全软件拦截或 PowerShell 受限）',
+          );
         }
       }
       await new Promise((r) => setTimeout(r, 300));

@@ -9,6 +9,7 @@ release/
 records/
 shots/
 exports/
+logs/
 debug/
 
 # OS / editor / local backups & private agent instructions

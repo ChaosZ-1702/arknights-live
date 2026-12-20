@@ -19,8 +19,10 @@ const root = path.resolve(__dirname, '..');
 const exe = path.join(root, 'bin', 'ak-cap.exe');
 const {
   findCapturer,
+  getLastEgressInfo,
   listInterfaces,
   npcapPresent,
+  portsToBpfFilter,
   quoteWinArg,
   quoteForStartProcess,
 } = require('../dist/live/capture');
@@ -83,6 +85,11 @@ async function testCaptureLaunchAndFastStop() {
     assert.equal(parsed.Ports, '6000-6009,6100-6109');
     assert.equal(parsed.Capturer, fakeCap);
 
+    // A2) portsToBpfFilter 校验 + 原生 ak-cap.exe 直启与原生 --elevate 提权分支（全程零 PowerShell）
+    assert.equal(portsToBpfFilter('6000-6009,6100-6109'), 'tcp portrange 6000-6009 or tcp portrange 6100-6109');
+    assert.equal(portsToBpfFilter('6101'), 'tcp port 6101');
+    assert.throws(() => portsToBpfFilter('bad'));
+
     // B) 管理员直启分支（不走 Start-Process -Verb RunAs）+ 子进程未写文件提前退出立即报错
     const spawned = [];
     const { LiveCapture: MockCapture } = loadCaptureWithMockSpawn((bin, args) => {
@@ -94,6 +101,53 @@ async function testCaptureLaunchAndFastStop() {
       return proc;
     });
 
+    // B0) 原生 ak-cap.exe 管理员直启与普通态原生 --elevate --parent-hwnd（零 PowerShell）
+    const nativeCapPath = path.join(trickyDir, 'ak-cap.exe');
+    fs.writeFileSync(nativeCapPath, '');
+    const dirNativeAdmin = path.join(tmpBase, 'native admin');
+    const capNativeAdmin = new MockCapture({
+      dir: dirNativeAdmin,
+      tag: 't0a',
+      ifIndex: 5,
+      ifName: '\\Device\\NPF_{DEMO}',
+      ports: '6000-6009,6100-6109',
+      scriptPath: echoPs,
+      capturerPath: nativeCapPath,
+      elevated: true,
+    });
+    capNativeAdmin.start();
+    const sNativeAdmin = spawned.at(-1);
+    assert.equal(sNativeAdmin.bin, nativeCapPath, '原生 ak-cap.exe 管理员态应直接 spawn ak-cap.exe，不走 PowerShell');
+    assert(!sNativeAdmin.args.includes('--elevate'), '管理员态不应带 --elevate');
+    assert(sNativeAdmin.args.includes('--status-file') && sNativeAdmin.args.includes('--hotkey-file'));
+    sNativeAdmin.proc.stderr.emit('data', Buffer.from('native boom\n'));
+    sNativeAdmin.proc.emit('exit', 1);
+    await assert.rejects(capNativeAdmin.waitRunning(5000), /抓包进程启动失败：native boom/);
+    await capNativeAdmin.stop(60000);
+
+    const dirNativeUac = path.join(tmpBase, 'native uac');
+    const capNativeUac = new MockCapture({
+      dir: dirNativeUac,
+      tag: 't0b',
+      ifIndex: 5,
+      ports: '6100-6109',
+      scriptPath: echoPs,
+      capturerPath: nativeCapPath,
+      elevated: false,
+      parentHwnd: '987654',
+    });
+    capNativeUac.start();
+    const sNativeUac = spawned.at(-1);
+    assert.equal(sNativeUac.bin, nativeCapPath, '原生 ak-cap.exe 普通态应通过自身 --elevate 提权，不走 PowerShell');
+    assert.equal(sNativeUac.args[0], '--elevate');
+    assert.equal(sNativeUac.args[1], '--parent-hwnd');
+    assert.equal(sNativeUac.args[2], '987654');
+    sNativeUac.proc.stderr.emit('data', Buffer.from('UAC_CANCELLED\n'));
+    sNativeUac.proc.emit('exit', 1223);
+    await assert.rejects(capNativeUac.waitRunning(5000), /管理员授权被取消/);
+    await capNativeUac.stop(60000);
+
+    // B1) 回退 PowerShell（如 dumpcap.exe）管理员直启分支
     const dirDirect = path.join(tmpBase, 'direct mode');
     const capDirect = new MockCapture({ dir: dirDirect, tag: 't1', ifIndex: 1, scriptPath: echoPs, elevated: true });
     capDirect.start();
@@ -145,7 +199,73 @@ async function testCaptureLaunchAndFastStop() {
     assert(sHang.proc.killed, 'UAC 挂起时 stop() 应清理仍在等待的拉起进程');
     assert(Date.now() - t2 < 1000, 'UAC 挂起超时后 stop() 不应再空等 60 秒');
 
-    // E) live-capture.ps1 语法校验
+    // E) PPPoE 校园网/宽带拨号网卡排序与 egressAdapter 识别校验
+    const makeMockNetList = (netPayload) =>
+      loadCaptureWithMockSpawn((bin) => {
+        const proc = new EventEmitter();
+        proc.stdout = new EventEmitter();
+        proc.stderr = new EventEmitter();
+        proc.kill = () => {};
+        setImmediate(() => {
+          if (/powershell/i.test(bin)) {
+            proc.stdout.emit('data', Buffer.from(JSON.stringify(netPayload), 'utf8'));
+          } else {
+            proc.stdout.emit(
+              'data',
+              Buffer.from(
+                [
+                  '1. \\Device\\NPF_{WLAN} (WLAN)',
+                  '2. \\Device\\NPF_NdisWanIp (WAN Miniport (IP))',
+                  '3. \\Device\\NPF_{ETH} (以太网)',
+                  '4. \\Device\\NPF_Loopback (Adapter for loopback traffic capture)',
+                ].join('\n'),
+                'utf8',
+              ),
+            );
+          }
+          proc.emit('exit', 0);
+        });
+        return proc;
+      });
+
+    // E1) 校园网 PPPoE：出网 IP 在「宽带连接」(Ppp)，物理以太网为 172.17.x，不应选中 WAN Miniport
+    const mockCampus = makeMockNetList({
+      egress: '10.30.112.101',
+      admin: true,
+      rows: [
+        { name: '宽带连接', desc: 'WAN Miniport (PPPOE)', type: 'Ppp', ip: '10.30.112.101', up: true },
+        { name: '以太网', desc: 'Realtek PCIe GbE Family Controller', type: 'Ethernet', ip: '172.17.184.138', up: true },
+        { name: 'WLAN', desc: 'Intel Wi-Fi 6', type: 'Wireless80211', ip: '169.254.79.77', up: false },
+      ],
+    });
+    const campusList = await mockCampus.listInterfaces(true, nativeCapPath);
+    assert.equal(campusList[0].desc, '以太网', '校园网 PPPoE 场景应推荐物理以太网');
+    assert.equal(campusList[0].recommended, true);
+    assert.equal(campusList.find((x) => x.desc === 'WLAN').virtual, true);
+    assert.deepEqual({ ...mockCampus.getLastEgressInfo() }, {
+      ip: '10.30.112.101',
+      name: '宽带连接',
+      desc: 'WAN Miniport (PPPOE)',
+      type: 'Ppp',
+      up: true,
+    });
+
+    // E2) 纯桥接宽带 PPPoE：物理以太网无 DHCP（169.254.x 但链路 Up），仍应排在 WAN Miniport 之前
+    const mockBridge = makeMockNetList({
+      egress: '100.64.10.2',
+      admin: true,
+      rows: [
+        { name: '宽带连接', desc: 'WAN Miniport (PPPOE)', type: 'Ppp', ip: '100.64.10.2', up: true },
+        { name: '以太网', desc: 'Realtek PCIe GbE Family Controller', type: 'Ethernet', ip: '169.254.12.34', up: true },
+        { name: 'WLAN', desc: 'Intel Wi-Fi 6', type: 'Wireless80211', ip: '169.254.79.77', up: false },
+      ],
+    });
+    const bridgeList = await mockBridge.listInterfaces(true, nativeCapPath);
+    assert.equal(bridgeList[0].desc, '以太网', '桥接 PPPoE 下 Up 的物理以太网（169.254）不应被 WAN Miniport 抢占');
+    assert.equal(bridgeList[0].virtual, false);
+    assert.equal(bridgeList.find((x) => x.desc === 'WLAN').virtual, true);
+
+    // F) live-capture.ps1 语法校验
     const psCheck = spawnSync(
       'powershell.exe',
       [
@@ -169,8 +289,10 @@ async function testCaptureLaunchAndFastStop() {
   assert(capInfo && capInfo.kind === 'builtin' && path.resolve(capInfo.exe) === path.resolve(exe));
 
   const ver = execFileSync(exe, ['--version'], { encoding: 'utf8' }).trim();
-  assert(ver.startsWith('ak-cap 0.1.0'), `意外版本号：${ver}`);
-  console.log('PASS builtin capturer found:', ver);
+  assert(ver.startsWith('ak-cap 0.2.0'), `意外版本号：${ver}`);
+  const isAdm = execFileSync(exe, ['--is-admin'], { encoding: 'utf8' }).trim();
+  assert(isAdm === '0' || isAdm === '1', `ak-cap --is-admin 应输出 0 或 1，实际 ${isAdm}`);
+  console.log('PASS builtin capturer found:', ver, `isAdmin=${isAdm}`);
 
   if (!npcapPresent()) {
     console.log('SKIP live Npcap checks (Npcap not installed on this machine)');
@@ -180,7 +302,10 @@ async function testCaptureLaunchAndFastStop() {
   const ifaces = await listInterfaces(true, exe);
   assert(ifaces.length > 0, 'ak-cap -D 应至少枚举出 1 张网卡');
   assert(ifaces.some((i) => i.recommended), '应能选出推荐网卡');
-  console.log(`PASS ak-cap -D + listInterfaces: ${ifaces.length} interfaces, recommended=${ifaces.find((i) => i.recommended)?.desc}`);
+  const egressInfo = getLastEgressInfo();
+  console.log(
+    `PASS ak-cap -D + listInterfaces: ${ifaces.length} interfaces, recommended=${ifaces.find((i) => i.recommended)?.desc}, egress=${egressInfo ? `${egressInfo.ip}(${egressInfo.type ?? '?'})` : 'none'}`,
+  );
 
   // 真实环回 TCP 抓包端到端校验（含 Unicode 输出路径 + --stop-file 优雅刷盘退出）
   const loopback = ifaces.find((i) => /loopback/i.test(i.name) || /loopback/i.test(i.desc));
@@ -192,6 +317,10 @@ async function testCaptureLaunchAndFastStop() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-cap-test-'));
   const pcap = path.join(tmp, '中文路径_battle.pcapng');
   const stopFile = path.join(tmp, 'live.stop');
+  const statusFile = path.join(tmp, 'live-status.json');
+  const logFile = path.join(tmp, 'live-capture.log');
+  const hotkeyFile = path.join(tmp, 'hotkeys.jsonl');
+  const escFlagFile = path.join(tmp, 'esc-capture.flag');
 
   const srv = net.createServer((sock) => {
     sock.on('data', () => {
@@ -211,6 +340,11 @@ async function testCaptureLaunchAndFastStop() {
     '-f', `tcp port ${port}`,
     '-w', pcap,
     '--stop-file', stopFile,
+    '--status-file', statusFile,
+    '--log-file', logFile,
+    '--tag', 'selftest',
+    '--hotkey-file', hotkeyFile,
+    '--esc-flag-file', escFlagFile,
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
   let stderr = '';
@@ -225,6 +359,15 @@ async function testCaptureLaunchAndFastStop() {
     console.log('SKIP loopback capture (Npcap requires elevation):', stderr.trim());
     return;
   }
+
+  for (let i = 0; i < 20; i++) {
+    if (fs.existsSync(statusFile)) {
+      const st = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+      if (st.status === 'running') break;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.equal(JSON.parse(fs.readFileSync(statusFile, 'utf8')).status, 'running', '原生 ak-cap 应直接写出 running 状态文件');
 
   const tail = new PcapngTail(pcap);
   const tracker = new FlowTracker(port);
@@ -251,6 +394,13 @@ async function testCaptureLaunchAndFastStop() {
   srv.close();
 
   assert.equal(code, 0, `ak-cap 退出码应为 0，stderr=${stderr}`);
+  const finalStatus = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+  assert.equal(finalStatus.status, 'stopped', '优雅退出后应写入 stopped 状态');
+  assert.equal(finalStatus.tag, 'selftest');
+  const capLogText = fs.readFileSync(logFile, 'utf8');
+  assert.match(capLogText, /ak-cap 0\.2\.0 started/);
+  assert.match(capLogText, /running:/);
+  assert.match(capLogText, /done:/);
   const offlinePkts = readPcapng(fs.readFileSync(pcap));
   assert(offlinePkts.length >= 6, `预期至少抓到 6 个 TCP 包，实际 ${offlinePkts.length}`);
   assert(frames.some((f) => f.dir === 'c2s' && f.msg === 5), '应实时解出 c2s:5 握手帧');
@@ -271,8 +421,50 @@ async function testCaptureLaunchAndFastStop() {
   const endActs = lifecycle.tick(1100);
   assert(endActs.some((a) => a.type === 'end' && a.reason === 'result'), '宽限期后应自动结束');
 
+  // 顺带验证物理以太网（linktype=1）启动时会自动把 BPF 扩展为含 pppoes 兼容规则
+  const phys = ifaces.find((i) => i.recommended && !i.virtual && !/loopback/i.test(`${i.name} ${i.desc}`));
+  if (phys) {
+    const tmpEth = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-cap-pppoe-'));
+    const ethPcap = path.join(tmpEth, 'eth.pcapng');
+    const ethStop = path.join(tmpEth, 'eth.stop');
+    const ethStatus = path.join(tmpEth, 'eth-status.json');
+    const ethLog = path.join(tmpEth, 'eth.log');
+    const ethChild = spawn(exe, [
+      '-q',
+      '-i', phys.name,
+      '-f', 'tcp portrange 6000-6009 or tcp portrange 6100-6109',
+      '-w', ethPcap,
+      '--stop-file', ethStop,
+      '--status-file', ethStatus,
+      '--log-file', ethLog,
+      '--tag', 'pppoe-check',
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const ethExited = new Promise((r) => ethChild.on('exit', (c) => r(c)));
+    for (let i = 0; i < 40; i++) {
+      if (fs.existsSync(ethStatus)) {
+        const st = JSON.parse(fs.readFileSync(ethStatus, 'utf8'));
+        if (st.status === 'running' || st.status === 'error') break;
+      }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    fs.writeFileSync(ethStop, 'stop');
+    const ethCode = await ethExited;
+    if (ethCode === 0 && fs.existsSync(ethLog)) {
+      const ethLogText = fs.readFileSync(ethLog, 'utf8');
+      if (/linktype=1\b/.test(ethLogText)) {
+        assert.match(
+          ethLogText,
+          /filter=\[\(tcp portrange 6000-6009 or tcp portrange 6100-6109\) or \(pppoes and \(tcp portrange 6000-6009 or tcp portrange 6100-6109\)\)\]/,
+          `以太网 linktype=1 应自动启用 pppoes 兼容 BPF，实际日志：${ethLogText}`,
+        );
+        console.log('PASS ethernet linktype=1 auto-expands BPF with pppoes fallback');
+      }
+    }
+    fs.rmSync(tmpEth, { recursive: true, force: true });
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(`PASS real live Npcap loopback capture via 24KB ak-cap.exe (${offlinePkts.length} pkts, ${frames.length} frames, SYN+FIN, clean stop-file exit)`);
+  console.log(`PASS real live Npcap loopback capture via 34KB ak-cap.exe (${offlinePkts.length} pkts, ${frames.length} frames, SYN+FIN, clean stop-file exit)`);
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

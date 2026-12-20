@@ -2,6 +2,7 @@
 
 import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Menu, nativeImage, shell, screen, dialog, Tray } from 'electron';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadChessData, ChessData } from '../engine/chess';
@@ -10,7 +11,7 @@ import { LiveEngine, Step, Frame } from '../engine/engine';
 import { listRecords, readRecord, MatchRecord } from '../engine/record';
 import { LiveSession, LiveStatus } from '../live/session';
 import { listWindows } from '../live/windows';
-import { findCapturer, listInterfaces, npcapPresent } from '../live/capture';
+import { checkProcessElevated, findCapturer, getLastEgressInfo, getLastNetEgress, listInterfaces, npcapPresent } from '../live/capture';
 import { findFfmpeg } from '../live/video';
 import { WindowGrabber } from '../live/windows';
 import { VideoRecorder } from '../live/video';
@@ -30,7 +31,8 @@ import {
 import { loadTerrainMap, loadRouteData } from './maps';
 import { SimService, SimWorkerHostClient, type SimViewState } from './sim-service';
 import { FrameStream, ReplayController } from './replay-controller';
-import { resolveAppPaths, type AppPaths } from './paths';
+import { inspectAssetsHealth, resolveAppPaths, type AppPaths } from './paths';
+import { createAppLogger, type AppLogger } from './logger';
 import { resolveBuildFeatures, type BuildFeatures } from './features';
 import { collectRecordCleanupPlan, executeRecordFullDelete, formatBytes, isStrictlyInside } from './record-cleanup';
 
@@ -42,6 +44,9 @@ let appPaths: AppPaths = resolveAppPaths({
   userDataDir: app.getPath('userData'),
   exeDir: process.execPath ? path.dirname(process.execPath) : undefined,
 });
+let appLogger: AppLogger = createAppLogger(appPaths.logsDir);
+let lastNicLogSig = '';
+let lastWinLogSig = '';
 
 const isAutomatedShot = process.argv.includes('--shot');
 // 自动化无头截图或显式指定 AK_DISABLE_GPU=1 时关闭硬件加速以保证 capturePage 稳定；
@@ -321,6 +326,9 @@ function createWindow(): void {
     },
   });
   win.setMenu(null);
+  win.webContents.on('render-process-gone', (_e, details) => {
+    appLogger.error('studio', 'render-process-gone', { reason: details.reason, exitCode: details.exitCode });
+  });
   win.loadFile(path.join(appPaths.uiDir, 'studio', 'index.html'));
   win.on('minimize', () => {
     if (isAutomatedShot || !tray || !win || win.isDestroyed()) return;
@@ -742,6 +750,7 @@ app.whenReady().then(() => {
     userDataDir: app.getPath('userData'),
     exeDir: process.execPath ? path.dirname(process.execPath) : undefined,
   });
+  appLogger = createAppLogger(appPaths.logsDir);
   buildFeatures = resolveBuildFeatures({
     appRoot: appPaths.appRoot,
     isPackaged: appPaths.isPackaged,
@@ -749,6 +758,57 @@ app.whenReady().then(() => {
   const appIcon = loadAppIcon();
   chess = loadChessData(appPaths.appRoot);
   fs.mkdirSync(appPaths.recordsDir, { recursive: true });
+  fs.mkdirSync(appPaths.logsDir, { recursive: true });
+
+  const startupCap = findCapturer(appPaths.capturerExe);
+  const startupSim = readSimEngineMeta();
+  const startupAssets = inspectAssetsHealth(appPaths.assetsDir);
+  appLogger.info('app', 'startup', {
+    version: readPackageVersion(),
+    packaged: appPaths.isPackaged,
+    channel: buildFeatures.channel,
+    platform: `${process.platform} ${os.release()} ${process.arch}`,
+    node: process.versions.node,
+    electron: process.versions.electron,
+    npcap: npcapPresent(),
+    capturer: startupCap ? `${startupCap.kind}:${startupCap.exe}` : 'missing',
+    winHelper: fs.existsSync(appPaths.winHelperExe) ? appPaths.winHelperExe : 'missing',
+    simSource: startupSim.source,
+    simCommit: startupSim.commit?.slice(0, 7) ?? null,
+    assetsDir: startupAssets.assetsDir,
+    assetsOk: startupAssets.ok,
+    enemyIcons: startupAssets.enemyIcons,
+    operatorAvatars: startupAssets.operatorAvatars,
+    covenantIcons: startupAssets.covenantIcons,
+    appRoot: appPaths.appRoot,
+    writableRoot: appPaths.writableRoot,
+  });
+  if (!startupAssets.ok) {
+    appLogger.warn('app', 'assets missing or incomplete', {
+      assetsDir: startupAssets.assetsDir,
+      exists: startupAssets.exists,
+      missingDirs: startupAssets.missingDirs,
+      enemyIcons: startupAssets.enemyIcons,
+      operatorAvatars: startupAssets.operatorAvatars,
+      covenantIcons: startupAssets.covenantIcons,
+    });
+  }
+  void checkProcessElevated(appPaths.capturerExe).then((elevated) => {
+    appLogger.info('app', 'privilege check', { elevated });
+  });
+  process.on('uncaughtException', (err) => {
+    appLogger.error('process', 'uncaughtException', {
+      message: err?.message ?? String(err),
+      stack: err?.stack?.split(/\r?\n/).slice(0, 8).join(' | '),
+    });
+  });
+  process.on('unhandledRejection', (reason) => {
+    const err = reason instanceof Error ? reason : null;
+    appLogger.error('process', 'unhandledRejection', {
+      message: err ? err.message : String(reason),
+      stack: err?.stack?.split(/\r?\n/).slice(0, 8).join(' | '),
+    });
+  });
 
   if (buildFeatures.devFeatures) {
     // 仅开发版/本地开发态加载复盘攻略工作台（用户发行包中已彻底剥离相关文件）
@@ -766,7 +826,13 @@ app.whenReady().then(() => {
   }
 
   overlayController = new OverlayController({
-    createWindow: (options) => new BrowserWindow(appIcon ? { ...options, icon: appIcon } : options),
+    createWindow: (options) => {
+      const w = new BrowserWindow(appIcon ? { ...options, icon: appIcon } : options);
+      w.webContents.on('render-process-gone', (_e, details) => {
+        appLogger.error('overlay', 'render-process-gone', { title: options.title, reason: details.reason, exitCode: details.exitCode });
+      });
+      return w;
+    },
     displays: screen,
     watch: (hwnd, sample, error, sidebarHwnd) =>
       watchWindow(appPaths.watchWindowScript, hwnd, sample, error, sidebarHwnd),
@@ -776,6 +842,7 @@ app.whenReady().then(() => {
     railHtml: path.join(appPaths.uiDir, 'rail', 'index.html'),
     railPreload: path.join(__dirname, 'rail-preload.js'),
     preferencesFile: path.join(app.getPath('userData'), 'overlay-preferences.json'),
+    onLog: appLogger.scoped('overlay'),
     onStatusChanged: (st) => {
       if (win && !win.isDestroyed()) win.webContents.send('overlay:status', st);
       refreshTrayMenu();
@@ -1164,6 +1231,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('app:info', () => {
     const sim = readSimEngineMeta();
+    const assetsHealth = inspectAssetsHealth(appPaths.assetsDir);
     return {
       version: readPackageVersion(),
       isPackaged: appPaths.isPackaged,
@@ -1175,7 +1243,17 @@ app.whenReady().then(() => {
       spRoot: appPaths.spRoot,
       recordsDir: appPaths.recordsDir,
       writableRoot: appPaths.writableRoot,
+      logsDir: appPaths.logsDir,
+      assetsDir: appPaths.assetsDir,
+      assetsHealth,
     };
+  });
+
+  ipcMain.handle('app:open-app-dir', async () => {
+    const target = appPaths.isPackaged ? path.dirname(appPaths.runtimeRoot) : appPaths.appRoot;
+    const err = await shell.openPath(target);
+    if (err) throw new Error(err);
+    return target;
   });
 
   ipcMain.handle('app:open-data-dir', async () => {
@@ -1183,6 +1261,13 @@ app.whenReady().then(() => {
     const err = await shell.openPath(appPaths.writableRoot);
     if (err) throw new Error(err);
     return appPaths.writableRoot;
+  });
+
+  ipcMain.handle('app:open-logs-dir', async () => {
+    appLogger.ensureDir();
+    const err = await shell.openPath(appPaths.logsDir);
+    if (err) throw new Error(err);
+    return appPaths.logsDir;
   });
 
   ipcMain.handle('record:open', (_e, file: string) => openRecordFile(file));
@@ -1201,8 +1286,25 @@ app.whenReady().then(() => {
     const npcapReady = npcapPresent();
     const cap = findCapturer(appPaths.capturerExe);
     const capturerReady = Boolean(cap);
+    const windows = await listWindows(appPaths.winHelperExe);
+    const autoWin = pickAutoGameWindow(windows);
+    const gameWins = windows
+      .filter((w) => /明日方舟|arknights|unitywndclass/i.test(`${w.title} ${w.className}`))
+      .slice(0, 6)
+      .map((w) => ({ hwnd: w.hwnd, cls: w.className, title: w.title }));
+    const winSig = JSON.stringify({ npcapReady, capturer: cap?.kind ?? null, picked: autoWin?.hwnd ?? null, gameWins });
+    if (winSig !== lastWinLogSig) {
+      lastWinLogSig = winSig;
+      appLogger.info('live', 'enumerate windows', {
+        total: windows.length,
+        npcapReady,
+        capturer: cap?.kind ?? null,
+        autoPicked: autoWin ? { hwnd: autoWin.hwnd, cls: autoWin.className, title: autoWin.title } : null,
+        candidates: gameWins,
+      });
+    }
     return {
-      windows: await listWindows(appPaths.winHelperExe),
+      windows,
       canCapture: npcapReady && capturerReady,
       npcapReady,
       capturerReady,
@@ -1223,7 +1325,24 @@ app.whenReady().then(() => {
   });
 
   // 网卡枚举要起外部进程，单独一个通道，别把窗口列表也拖慢
-  ipcMain.handle('live:interfaces', () => listInterfaces(false, appPaths.capturerExe));
+  ipcMain.handle('live:interfaces', async () => {
+    const list = await listInterfaces(false, appPaths.capturerExe);
+    const summary = list.map((n) => ({
+      i: n.index,
+      desc: n.desc,
+      ip: n.ip,
+      virt: n.virtual,
+      rec: n.recommended,
+    }));
+    const egress = getLastNetEgress();
+    const egressAdapter = getLastEgressInfo();
+    const nicSig = JSON.stringify({ egress, egressAdapter, summary });
+    if (nicSig !== lastNicLogSig) {
+      lastNicLogSig = nicSig;
+      appLogger.info('live', 'enumerate interfaces', { egress, egressAdapter, count: list.length, list: summary });
+    }
+    return list;
+  });
 
   const videoPrefsFile = path.join(app.getPath('userData'), 'video-preferences.json');
   let videoPrefs: VideoPreferences = loadVideoPreferences(videoPrefsFile);
@@ -1250,6 +1369,13 @@ app.whenReady().then(() => {
     ifName?: string;
   }) => {
     if (live) throw new Error('已经在监听中');
+    appLogger.info('live', 'live:start requested', {
+      hwnd: opts.hwnd ?? 'auto',
+      ifIndex: opts.ifIndex ?? null,
+      ifName: opts.ifName ?? null,
+      recordVideo: opts.recordVideo ?? null,
+      continuous: opts.continuous ?? true,
+    });
     const browsing = studioMode === 'replay' && studioSource === 'replay' && replay.hasRecord();
     liveStatus = null;
     liveStartedAt = Date.now();
@@ -1338,6 +1464,15 @@ app.whenReady().then(() => {
     session.on('finished', (st: LiveStatus) => {
       if (live !== session) return;
       liveStatus = st;
+      const capLog = session.captureLogFile();
+      if (capLog) appLogger.mirrorFileTail('capture', capLog);
+      if (st.phase === 'error') {
+        appLogger.error('live', 'session finished with error', { message: st.message, error: st.error });
+        overlayController?.stop();
+        if (!isAutomatedShot) showMainWindow();
+      } else {
+        appLogger.info('live', 'session finished', { phase: st.phase, savedCount: st.savedCount, message: st.message });
+      }
       finishLive();
     });
     const effVideo = normalizeVideoPreferences(
@@ -1352,9 +1487,19 @@ app.whenReady().then(() => {
       },
       videoPrefs ?? DEFAULT_VIDEO_PREFERENCES,
     );
+    const studioParentHwnd = (() => {
+      if (!win || win.isDestroyed() || typeof win.getNativeWindowHandle !== 'function') return undefined;
+      try {
+        const h = win.getNativeWindowHandle();
+        return h.length >= 8 ? h.readBigUInt64LE().toString() : String(h.readUInt32LE());
+      } catch {
+        return undefined;
+      }
+    })();
     liveStartTask = session
       .start({
         ...opts,
+        parentHwnd: studioParentHwnd,
         resolveWindow: async () => {
           const attached = overlayController?.getTargetWindow();
           if (attached) return attached;
@@ -1388,12 +1533,14 @@ app.whenReady().then(() => {
           return suggestRecordName(buildMatchReview(fakeRec, chess), stamp);
         },
         versionForRecord: (frames) => detectVersionFromRecord({ frames }, chess),
+        onLog: appLogger.scoped('live'),
         dataDir: appPaths.dataDir,
         recordsDir: appPaths.recordsDir,
         scriptDir: appPaths.scriptsDir,
       })
       .then(() => {
         if (live !== session || generation !== liveGeneration) return;
+        appLogger.info('live', 'session started successfully');
         syncEscapeHotkeyRegistration(overlayController?.isEscapeCaptureActive() ?? false);
         refreshTrayMenu();
         // 监听启动成功后，自动将紧凑主面板收进右下角系统托盘，让玩家无缝切回游戏
@@ -1404,9 +1551,12 @@ app.whenReady().then(() => {
       .catch(async (e: unknown) => {
         if (live !== session) return;
         const msg = e instanceof Error ? e.message : String(e);
+        appLogger.error('live', 'session start failed', { error: msg });
         // 启动失败也要关掉已连接的窗口/抓包与悬浮跟随资源；主面板保持可见以展示报错
         overlayController?.stop();
         await session.stop();
+        const capLog = session.captureLogFile();
+        if (capLog) appLogger.mirrorFileTail('capture', capLog);
         if (generation !== liveGeneration) return;
         liveStatus = { ...session.current, phase: 'error', message: `启动失败：${msg}`, error: msg };
         if (live === session) {
@@ -1425,6 +1575,7 @@ app.whenReady().then(() => {
   ipcMain.handle('mark:add', (_e, note?: string) => addMark(typeof note === 'string' ? note : ''));
 
   ipcMain.handle('live:stop', async () => {
+    appLogger.info('live', 'live:stop requested', { hasLive: Boolean(live), phase: liveStatus?.phase ?? null });
     overlayController?.stop();
     if (!live) {
       refreshTrayMenu();

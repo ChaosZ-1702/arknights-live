@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { BanBondView, OverlayRuntimeStatus, SimViewState, ViewState } from '@shared/types';
+import type { BanBondView, LiveStatus, OverlayRuntimeStatus, SimViewState, ViewState } from '@shared/types';
+import { resolveCompanionStatus } from '@shared/phase-layout';
 import { AssistBalanceWidget, RoundStacksWidget } from '@shared/LiveRailWidgets';
 import { BanSinglePopover, InlineBanChipsWidget, hasPagerShop3Access } from '@shared/BanPoolWidgets';
 
 interface Props {
   open: boolean;
   listening: boolean;
+  livePhase?: LiveStatus['phase'] | null;
   state: ViewState | null;
   sim: SimViewState | null;
   status: OverlayRuntimeStatus;
@@ -28,6 +30,7 @@ interface Props {
 export function FullscreenTopBar({
   open,
   listening,
+  livePhase,
   state,
   sim,
   status,
@@ -41,7 +44,8 @@ export function FullscreenTopBar({
 }: Props) {
   const [hoveredBond, setHoveredBond] = useState<BanBondView | null>(null);
   const isPrematch = state?.phase === 'prematch' && (!state.round || state.round <= 0);
-  const roundLbl = isPrematch ? '赛前' : state?.round ? `R${state.round}` : '伴侣';
+  const badge = resolveCompanionStatus(state, listening, livePhase);
+  const dotCls = badge.dot === 'idle' ? '' : badge.dot;
   const simRunning = sim?.status === 'running';
   const showInGameBan = Boolean(!isPrematch && state?.banPool?.bonds?.length);
 
@@ -81,9 +85,9 @@ export function FullscreenTopBar({
           onClick={onToggleOpen}
           title="移入或按 F10 展开全屏控制与战况栏"
         >
-          <span class={`ov-top-dot ${listening ? 'live' : ''}`} />
+          <span class={`ov-top-dot ${dotCls}`} />
           <span class="mono">
-            {status.widgetsHidden ? '隐屏 · 恢复' : status.unlocked ? '编辑布局' : roundLbl}
+            {status.widgetsHidden ? '隐屏 · 恢复' : status.unlocked ? '编辑布局' : badge.tabLabel}
           </span>
           <span class="ov-top-caret">▾</span>
         </button>
@@ -95,9 +99,9 @@ export function FullscreenTopBar({
         >
           <div class="ov-top-drawer-head">
             <span class="ov-top-drawer-brand">
-              <span class={`ov-top-dot ${listening ? 'live' : ''}`} />
-              <strong class="mono">{roundLbl}</strong>
-              <span>{isPrematch ? 'Ban位' : listening ? '对局中' : '伴侣'}</span>
+              <span class={`ov-top-dot ${dotCls}`} />
+              <strong class="mono">{badge.drawerTitle}</strong>
+              <span>{badge.drawerSub}</span>
             </span>
             <button
               type="button"

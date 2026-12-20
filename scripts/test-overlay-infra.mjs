@@ -24,6 +24,7 @@ const { resolveBuildFeatures } = require(path.join(root, 'dist/main/features.js'
 // Node 22.17 需启用 NODE_OPTIONS=--experimental-strip-types，Node 24 默认支持。
 const phaseMod = await import('../ui/shared/phase-layout.ts');
 const enemyExpandMod = await import('../ui/shared/enemy-expand.ts');
+const enemyIconMod = await import('../ui/shared/enemy-icon.ts');
 const projMod = await import('../ui/shared/board-projection.ts');
 const routesMod = await import('../ui/shared/routes-solver.ts');
 const { LiveEngine } = require(path.join(root, 'dist/engine/engine.js'));
@@ -1003,6 +1004,89 @@ test('ready-board-projection: 准备态/观战态棋盘偏移推导、射影不�
     assert.ok(cancelTransitions >= 2, `真实录包应检测到多次取消准备，实测 ${cancelTransitions}`);
     assert.equal(stuckInBattle, false, '非休整阶段绝不得残留 prepReady=true');
   }
+});
+
+test('companion-status: 顶隙胶囊与侧栏状态文案严格区分启动中/等待开局/赛前/对局中', () => {
+  // 抓包刚启动尚未就绪（liveStatus 为 null 或 phase=starting）时绝不得误报「对局中」
+  const startingNull = phaseMod.resolveCompanionStatus({ phase: 'idle', round: 0 }, true, null);
+  assert.equal(startingNull.dot, 'starting');
+  assert.equal(startingNull.tabLabel, '启动中');
+  assert.equal(startingNull.drawerSub, '启动中…');
+  assert.equal(startingNull.railLabel, '启动中');
+
+  const startingExplicit = phaseMod.resolveCompanionStatus({ phase: 'idle', round: 0 }, true, 'starting');
+  assert.equal(startingExplicit.dot, 'starting');
+  assert.equal(startingExplicit.drawerSub, '启动中…');
+
+  // 抓包已就绪但尚未收到开局包（0 帧 waiting）时显示「等待开局」而非「对局中」
+  const waiting = phaseMod.resolveCompanionStatus({ phase: 'idle', round: 0 }, true, 'waiting');
+  assert.equal(waiting.dot, 'waiting');
+  assert.equal(waiting.tabLabel, '待开局');
+  assert.equal(waiting.drawerSub, '等待开局');
+  assert.equal(waiting.railLabel, '待开局');
+
+  // 赛前收到房间 Ban 池
+  const prematch = phaseMod.resolveCompanionStatus({ phase: 'prematch', round: 0 }, true, 'waiting');
+  assert.equal(prematch.dot, 'live');
+  assert.equal(prematch.tabLabel, '赛前');
+  assert.equal(prematch.drawerSub, 'Ban位');
+  assert.equal(prematch.railLabel, '赛前');
+  assert.equal(prematch.railRound, 'Ban');
+
+  // 真正进入对局（livePhase=playing 或已推进到 R1）才显示绿灯与「对局中」
+  const playingR0 = phaseMod.resolveCompanionStatus({ phase: 'idle', round: 0 }, true, 'playing');
+  assert.equal(playingR0.dot, 'live');
+  assert.equal(playingR0.tabLabel, '对局中');
+  assert.equal(playingR0.drawerSub, '对局中');
+  assert.equal(playingR0.railLabel, '对局中');
+
+  const playingR3 = phaseMod.resolveCompanionStatus({ phase: 'prep', round: 3 }, true, 'playing');
+  assert.equal(playingR3.dot, 'live');
+  assert.equal(playingR3.tabLabel, 'R3');
+  assert.equal(playingR3.drawerTitle, 'R3');
+  assert.equal(playingR3.drawerSub, '对局中');
+  assert.equal(playingR3.railLabel, '对局中');
+  assert.equal(playingR3.railRound, 'R3');
+
+  // 收尾保存 / 启动异常 / 非监听待机
+  const finishing = phaseMod.resolveCompanionStatus({ phase: 'result', round: 15 }, true, 'finishing');
+  assert.equal(finishing.dot, 'waiting');
+  assert.equal(finishing.tabLabel, '保存中');
+  assert.equal(finishing.drawerSub, '保存中…');
+
+  const err = phaseMod.resolveCompanionStatus({ phase: 'idle', round: 0 }, true, 'error');
+  assert.equal(err.dot, 'error');
+  assert.equal(err.drawerSub, '启动异常');
+
+  const idle = phaseMod.resolveCompanionStatus({ phase: 'prep', round: 5 }, false, null);
+  assert.equal(idle.dot, 'idle');
+  assert.equal(idle.tabLabel, 'R5');
+  assert.equal(idle.drawerSub, '伴侣');
+  assert.equal(idle.railLabel, '待机');
+  assert.equal(idle.railRound, 'R5');
+});
+
+test('enemy-icon-fallback: 图标缺失防塌陷占位简称与 _2 回退回调', () => {
+  assert.equal(enemyIconMod.shortEnemyFallbackLabel('假想敌：铳', 'enemy_9017_achunt'), '铳');
+  assert.equal(enemyIconMod.shortEnemyFallbackLabel('盐风主教昆图斯', 'enemy_1521_dslily'), '盐风主');
+  assert.equal(enemyIconMod.shortEnemyFallbackLabel('源石虫', 'enemy_1007_slime'), '源石虫');
+  assert.equal(enemyIconMod.shortEnemyFallbackLabel('', 'enemy_2085_skzjxd_2'), 'skz');
+
+  // _2 变体先回退一次基础 ID，不立即触发最终失败；再次失败才隐藏并触发 onFinalFail
+  let finalFailed = 0;
+  const img = { src: '', dataset: {}, style: { display: '' } };
+  enemyIconMod.handleEnemyIconError(img, 'file:///assets', 'enemy_2085_skzjxd_2', () => { finalFailed += 1; });
+  assert.equal(img.src, 'file:///assets/enemy-icons/enemy_2085_skzjxd.png');
+  assert.equal(img.style.display, '');
+  assert.equal(finalFailed, 0);
+
+  enemyIconMod.handleEnemyIconError(img, 'file:///assets', 'enemy_2085_skzjxd_2', () => { finalFailed += 1; });
+  assert.equal(img.style.display, 'none');
+  assert.equal(finalFailed, 1);
+
+  const overlayCss = fs.readFileSync(path.join(root, 'ui/overlay/overlay.css'), 'utf8');
+  assert.match(overlayCss, /\.ov-plan-pill\s*\{[^}]*min-width\s*:/, '.ov-plan-pill 必须声明 min-width 防止图标缺失时塌陷叠字');
+  assert.match(overlayCss, /\.ov-icon-fallback\s*\{/, 'overlay.css 必须声明 .ov-icon-fallback 占位样式');
 });
 
 console.log(`\n全部通过：${passed} / ${passed}`);

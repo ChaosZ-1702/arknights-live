@@ -97,15 +97,32 @@ export function l3Of(linktype: number, pkt: Buffer): Buffer | null {
     if (pkt.length < 14) return null;
     let etype = pkt.readUInt16BE(12);
     let off = 14;
-    while (etype === 0x8100 && pkt.length >= off + 4) {
+    while ((etype === 0x8100 || etype === 0x88a8) && pkt.length >= off + 4) {
       etype = pkt.readUInt16BE(off + 2);
       off += 4;
+    }
+    if (etype === 0x8864) {
+      // PPPoE Session（RFC 2516，校园网/宽带拨号）：6B 头 [0x11, 0x00, sid:u16, len:u16] + 2B PPP 协议号（0x0021=IPv4）
+      if (pkt.length < off + 8 || pkt[off] !== 0x11 || pkt[off + 1] !== 0x00) return null;
+      const pppProto = pkt.readUInt16BE(off + 6);
+      if (pppProto === 0x0021) return pkt.subarray(off + 8);
+      if (pkt[off + 6] === 0x21) return pkt.subarray(off + 7);
+      return null;
     }
     return pkt.subarray(off);
   }
   if (linktype === 0) {
     // BSD Null / Npcap Loopback：前 4 字节为地址族（IPv4 = 2，小端）
     return pkt.length >= 4 && pkt.readUInt32LE(0) === 2 ? pkt.subarray(4) : null;
+  }
+  if (linktype === 9) {
+    // DLT_PPP：可选 HDLC 帧头 ff 03 + 2B 协议号 00 21（或压缩 1B 0x21）
+    if (pkt.length >= 4 && pkt[0] === 0xff && pkt[1] === 0x03 && pkt.readUInt16BE(2) === 0x0021) {
+      return pkt.subarray(4);
+    }
+    if (pkt.length >= 2 && pkt.readUInt16BE(0) === 0x0021) return pkt.subarray(2);
+    if (pkt.length >= 1 && pkt[0] === 0x21) return pkt.subarray(1);
+    return null;
   }
   if (linktype === 101 || linktype === 12 || linktype === 228) return pkt;
   return null;

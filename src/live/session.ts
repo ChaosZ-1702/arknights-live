@@ -88,6 +88,12 @@ export interface StartOptions {
   nameForRecord?: (frames: Frame[], seat: number, stamp: string) => string | null;
   /** 对局结束后识别游戏数据版本写入记录头（如 V3_1_1） */
   versionForRecord?: (frames: Frame[]) => string | undefined;
+  /** 可选运行日志回调（记录网卡/抓包进程/首批包与生命周期事件，绝不含原始包体）。 */
+  onLog?: (level: 'info' | 'warn' | 'error', msg: string, meta?: Record<string, unknown>) => void;
+  /** 运行中轮询抓包进程健康态的间隔毫秒（默认 1500ms，单测可缩短）。 */
+  captureHealthIntervalMs?: number;
+  /** 触发 UAC 提权时的父窗口 HWND（十进制），让 UAC 锚定在主控窗正前方。 */
+  parentHwnd?: string;
   dataDir: string;      // <项目>/data
   recordsDir: string;   // <项目>/records
   scriptDir: string;    // <项目>/scripts
@@ -160,9 +166,33 @@ export class LiveSession extends EventEmitter {
   private matchFinalizeTask: Promise<void> | null = null;
   private stopping = false;
   private finishTask: Promise<LiveStatus> | null = null;
+  private captureAbortError: string | null = null;
+  private lastCaptureHealthAt = 0;
+  private loggedFirstBattlePkt = false;
+  private loggedFirstRoomPkt = false;
+  private loggedFirstFrame = false;
 
   constructor(private readonly captureScript: string, private readonly preferredCapturerExe?: string) {
     super();
+  }
+
+  private log(level: 'info' | 'warn' | 'error', msg: string, meta?: Record<string, unknown>): void {
+    this.opts?.onLog?.(level, msg, meta);
+  }
+
+  /** 返回当前会话抓包脚本日志路径（供主进程在异常或结束时镜像进本体日志）。 */
+  captureLogFile(): string | null {
+    return this.capture?.logFile ?? (this.captureDir ? path.join(this.captureDir, 'live-capture.log') : null);
+  }
+
+  private pcapSizeBytes(): number {
+    const f = this.capture?.pcapFile ?? (this.captureDir ? path.join(this.captureDir, 'battle.pcapng') : '');
+    if (!f) return 0;
+    try {
+      return fs.statSync(f).size;
+    } catch {
+      return 0;
+    }
   }
 
   get current(): LiveStatus {
@@ -204,6 +234,11 @@ export class LiveSession extends EventEmitter {
     this.recordVideo = Boolean(opts.recordVideo);
     this.stopping = false;
     this.finishTask = null;
+    this.captureAbortError = null;
+    this.lastCaptureHealthAt = 0;
+    this.loggedFirstBattlePkt = false;
+    this.loggedFirstRoomPkt = false;
+    this.loggedFirstFrame = false;
     this.matchFinalizing = false;
     this.matchFinalizeTask = null;
     this.videoStarting = false;
@@ -298,7 +333,7 @@ export class LiveSession extends EventEmitter {
     this.roomFlows = roomPorts ? new FlowTracker(roomPorts) : null;
     this.lifecycle = new BattleLifecycleDetector(opts.lifecycle);
     const capturer = typeof findCapturer === 'function' ? findCapturer(builtinExe) : null;
-    const elevated = typeof checkProcessElevated === 'function' ? await checkProcessElevated() : false;
+    const elevated = typeof checkProcessElevated === 'function' ? await checkProcessElevated(builtinExe) : false;
     this.capture = new LiveCapture({
       dir: this.captureDir,
       tag: this.tag,
@@ -308,8 +343,23 @@ export class LiveSession extends EventEmitter {
       scriptPath: this.captureScript,
       capturerPath: capturer?.exe,
       elevated,
+      parentHwnd: opts.parentHwnd,
     });
     const ifLabel = `${iface.desc || iface.index}${iface.ip ? ` / ${iface.ip}` : ''}`;
+    this.log('info', 'capture starting', {
+      tag: this.tag,
+      ifIndex: iface.index,
+      ifDesc: iface.desc,
+      ifIp: iface.ip,
+      ifVirtual: iface.virtual,
+      ifRecommended: iface.recommended,
+      ports: portsSpec,
+      elevated,
+      capturer: capturer?.kind ?? 'unknown',
+      autoWindow: this.autoWindow,
+      recordVideo: this.recordVideo,
+      continuous: this.continuous,
+    });
     this.emitStatus(
       elevated
         ? `正在启动抓包（已管理员权限 · 网卡：${ifLabel}）…`
@@ -319,6 +369,7 @@ export class LiveSession extends EventEmitter {
     // UAC 可能缩在任务栏闪盾牌或被游戏窗口遮挡：12 秒后换一句明确提示，别让界面看着像卡死
     const hint = setTimeout(() => {
       if (this.status.phase === 'starting') {
+        this.log('warn', 'capture start slow (>12s)', { elevated, status: this.capture?.status().status });
         this.emitStatus(
           elevated
             ? '抓包脚本启动较慢，正在等待就绪（如持续超时请检查安全软件是否拦截）…'
@@ -327,14 +378,17 @@ export class LiveSession extends EventEmitter {
       }
     }, 12000);
     try {
-      await this.capture.waitRunning(60000, (st) => {
+      const runningSt = await this.capture.waitRunning(60000, (st) => {
         if (this.status.phase === 'starting' && st.detail) {
+          this.log('info', 'capture status', { status: st.status, detail: st.detail });
           this.emitStatus(`抓包准备中：${st.detail}`);
         }
       });
+      this.log('info', 'capture running', { detail: runningSt.detail, pcap: this.capture.pcapFile });
     } finally {
       clearTimeout(hint);
     }
+    this.lastCaptureHealthAt = Date.now();
     this.status.capture = { status: 'running', pcap: this.capture.pcapFile, detail: '' };
     const modeNote = this.continuous ? '等待对局开始（持续监听中）' : '等待对局开始';
     this.emitStatus(`抓包已启动（${ifLabel}），${modeNote}`, 'waiting');
@@ -451,6 +505,15 @@ export class LiveSession extends EventEmitter {
                 toRoom && !fromRoom
                   ? `${tcp.src}:${tcp.sport}->${tcp.dst}:${tcp.dport}`
                   : `${tcp.dst}:${tcp.dport}->${tcp.src}:${tcp.sport}`;
+              if (!this.loggedFirstRoomPkt) {
+                this.loggedFirstRoomPkt = true;
+                this.log('info', 'first room tcp packet', {
+                  linktype: pkt.linktype,
+                  dport: toRoom ? tcp.dport : tcp.sport,
+                  payloadLen: tcp.payload.length,
+                  pcapBytes: this.pcapSizeBytes(),
+                });
+              }
               const tmp: Frame[] = [];
               this.roomFlows.push(
                 {
@@ -510,6 +573,16 @@ export class LiveSession extends EventEmitter {
         );
         if (matched) {
           hadBattleTraffic = true;
+          if (!this.loggedFirstBattlePkt) {
+            this.loggedFirstBattlePkt = true;
+            this.log('info', 'first battle tcp packet', {
+              linktype: pkt.linktype,
+              dport: toBattle ? tcp.dport : tcp.sport,
+              payloadLen: tcp.payload.length,
+              flags: tcp.flags,
+              pcapBytes: this.pcapSizeBytes(),
+            });
+          }
           if (canonical) tickFlows?.add(canonical);
           const copy: PcapPacket = { ts: pkt.ts, linktype: pkt.linktype, data: Buffer.from(pkt.data) };
           if (isWaiting) {
@@ -531,7 +604,7 @@ export class LiveSession extends EventEmitter {
     return hadBattleTraffic;
   }
 
-  /** 每 250ms：读新包 → 分轨处理赛前 Ban 位与战斗帧 → 推进对局生命周期。 */
+  /** 每 250ms：读新包 → 分轨处理赛前 Ban 位与战斗帧 → 推进对局生命周期 → 定期核查抓包进程健康态。 */
   private pump(): void {
     if (!this.tail || !this.opts || this.matchFinalizing || this.stopping) return;
     const flowEvents: FlowEvent[] = [];
@@ -543,9 +616,41 @@ export class LiveSession extends EventEmitter {
     if (this.frameBuffer.length) {
       batch = this.frameBuffer;
       this.frameBuffer = [];
+      if (!this.loggedFirstFrame) {
+        this.loggedFirstFrame = true;
+        const f0 = batch[0];
+        this.log('info', 'first decoded battle frame', {
+          dir: f0.dir,
+          msg: f0.msg,
+          len: f0.data.length,
+          batchLen: batch.length,
+        });
+      }
     }
 
     const now = Date.now();
+    const healthInterval = this.opts.captureHealthIntervalMs ?? 1500;
+    if (
+      this.capture &&
+      typeof this.capture.status === 'function' &&
+      now - this.lastCaptureHealthAt >= healthInterval
+    ) {
+      this.lastCaptureHealthAt = now;
+      const cst = this.capture.status();
+      if (cst.status === 'error' || cst.status === 'stopped') {
+        const detail = cst.detail?.trim() || (cst.status === 'error' ? '抓包进程异常退出' : '抓包进程已意外停止');
+        this.captureAbortError = `抓包进程中途退出：${detail}`;
+        this.status.capture = { status: cst.status, pcap: cst.pcap ?? this.capture.pcapFile, detail: cst.detail };
+        this.log('error', 'capture exited unexpectedly mid-session', {
+          captureStatus: cst.status,
+          detail: cst.detail,
+          pcapBytes: this.pcapSizeBytes(),
+          frames: this.status.frames,
+        });
+        void this.finish();
+        return;
+      }
+    }
     const wasWaiting = this.lifecycle.phase === 'waiting';
 
     // 先处理赛前房间服 Ban 位（仅 waiting 态有效），这样若同拍恰好开局也能带着 prematchFrames 进场
@@ -833,6 +938,13 @@ export class LiveSession extends EventEmitter {
       ...(midJoin ? { midJoin: true } : {}),
     };
 
+    this.log('info', 'match start', {
+      matchIndex: this.matchCount,
+      midJoin,
+      detail,
+      prematchFrames: this.matchPrematchFrames.length,
+      pcapBytes: this.pcapSizeBytes(),
+    });
     // 先通知主进程重置单局引擎/伤害窗/打点（携带赛前 Ban 位帧供无缝衔接），再发状态和开局帧
     this.emit('match-start', {
       matchIndex: this.matchCount,
@@ -847,6 +959,13 @@ export class LiveSession extends EventEmitter {
 
   private onMatchEnd(detail = '对局结束，正在收尾'): void {
     if (this.matchFinalizing || this.stopping) return;
+    this.log('info', 'match end', {
+      matchIndex: this.matchCount,
+      detail,
+      frames: this.status.frames,
+      gaps: this.status.gaps,
+      pcapBytes: this.pcapSizeBytes(),
+    });
     if (this.status.match) this.status.match.endedAt = new Date().toISOString();
     if (!this.continuous) {
       if (this.status.phase === 'finishing' || this.status.phase === 'saved') return;
@@ -1109,6 +1228,11 @@ export class LiveSession extends EventEmitter {
           this.emitStatus(`已停止监听（本次共保存 ${this.savedCount} 局）`, 'saved');
           return this.current;
         }
+        if (this.captureAbortError) {
+          this.status.error = this.captureAbortError;
+          this.emitStatus(this.captureAbortError, 'error');
+          return this.current;
+        }
         const battlePorts = this.flows.ports ?? DEFAULT_BATTLE_PORTS;
         if (pcap && fs.existsSync(pcap) && fs.statSync(pcap).size > 0) {
           this.emitStatus(`抓到的战斗包里没有有效战斗帧（端口 ${formatBattlePorts(battlePorts)}）`, 'error');
@@ -1118,13 +1242,21 @@ export class LiveSession extends EventEmitter {
         return this.current;
       }
 
+      if (this.captureAbortError) {
+        this.status.error = this.captureAbortError;
+        this.emitStatus(this.captureAbortError, 'error');
+        return this.current;
+      }
+
       if (this.savedCount > 0) {
         this.status.record = this.lastSavedFile;
+        this.log('info', 'session stopped', { savedCount: this.savedCount, pcapBytes: this.pcapSizeBytes(), gaps: this.flows.gaps, resets: this.flows.resets });
         this.emitStatus(`已停止监听（本次共保存 ${this.savedCount} 局）`, 'saved');
         return this.current;
       }
 
       // 持续监听模式下尚未开局就手动点了停止：属于正常退出，不报红错
+      this.log('info', 'session stopped idle', { pcapBytes: this.pcapSizeBytes(), gaps: this.flows.gaps, resets: this.flows.resets });
       this.emitStatus('已停止监听', 'idle');
       return this.current;
     } catch (e) {
