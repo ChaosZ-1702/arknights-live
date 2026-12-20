@@ -628,7 +628,7 @@ function finishLive(): void {
   liveStartedAt = 0;
   if (liveTimer) clearInterval(liveTimer);
   liveTimer = null;
-  syncEscapeHotkeyRegistration(overlayController?.isEscapeCaptureActive() ?? false);
+  syncManagedHotkeys();
   resetLiveEngine();
   replay.setDeferAuto(false);
   if (studioSource === 'replay' && replay.hasRecord()) {
@@ -643,34 +643,126 @@ function finishLive(): void {
 }
 
 /**
- * 同步 Escape 动态热键捕获：
- * - 提权抓包会话在线时，完全委托给管理员态 live-capture.ps1 注册/注销 VK_ESCAPE（避免普通态先占坑导致提权端失败，
- *   同时解决提权游戏全屏下 UIPI 阻断普通 globalShortcut 的问题）；
- * - 离线/仅预览时回退到 Electron globalShortcut。
+ * 统一互斥托管 5 个快捷键（F8 / F9 / F10 / ` / Escape）：
+ * - 提权抓包会话在线时：Electron 立即释放全部 globalShortcut 坑位，改由管理员态 ak-cap.exe
+ *   纯事件驱动 RegisterHotKey 动态接管（游戏/悬浮前台才注册 F8/F9/F10/`，展开弹窗/解锁才注册 Esc，
+ *   切回桌面立刻注销绝不吞键，且 100% 穿透管理员全屏游戏、零 GetAsyncKeyState 轮询）；
+ * - 离线 / 仅预览态时：回退由 Electron globalShortcut 管理。
  */
-function syncEscapeHotkeyRegistration(active: boolean): void {
-  const useElevated = Boolean(live && live.hasElevatedHotkeys());
-  if (useElevated) {
-    try {
-      if (globalShortcut.isRegistered('Escape')) globalShortcut.unregister('Escape');
-    } catch {
-      /* ignore */
-    }
-    live!.setEscapeCapture(active);
-    return;
-  }
+function safeRegisterShortcut(accel: string, handler: () => void): boolean {
   try {
-    if (active) {
-      if (!globalShortcut.isRegistered('Escape')) {
-        globalShortcut.register('Escape', () => {
-          overlayController?.handleEscape('hotkey');
-        });
-      }
-    } else if (globalShortcut.isRegistered('Escape')) {
-      globalShortcut.unregister('Escape');
+    if (globalShortcut.isRegistered(accel)) return true;
+    return Boolean(globalShortcut.register(accel, handler));
+  } catch {
+    /* 被其它程序占用时忽略 */
+    return false;
+  }
+}
+
+function safeUnregisterShortcut(accel: string): void {
+  try {
+    if (globalShortcut.isRegistered(accel)) {
+      globalShortcut.unregister(accel);
     }
   } catch {
     /* ignore */
+  }
+}
+
+let hotkeyRetryTimer: NodeJS.Timeout | null = null;
+
+function clearHotkeyRetry(): void {
+  if (hotkeyRetryTimer) {
+    clearTimeout(hotkeyRetryTimer);
+    hotkeyRetryTimer = null;
+  }
+}
+
+function syncManagedHotkeys(retryAttempt = 0): void {
+  clearHotkeyRetry();
+  const fgActive = overlayController?.isForegroundActive() ?? false;
+  const escActive = overlayController?.isEscapeCaptureActive() ?? false;
+  const inPreview = overlayController?.isPreviewMode?.() ?? false;
+  const hasElevated = Boolean(live && live.hasElevatedHotkeys());
+  const useElevated = hasElevated && !inPreview;
+
+  if (useElevated) {
+    safeUnregisterShortcut('F8');
+    safeUnregisterShortcut('F9');
+    safeUnregisterShortcut('F10');
+    safeUnregisterShortcut('`');
+    safeUnregisterShortcut('Escape');
+    live!.setForegroundCapture?.(fgActive);
+    live!.setEscapeCapture?.(escActive);
+    return;
+  }
+
+  if (hasElevated && inPreview) {
+    live!.setForegroundCapture?.(false);
+    live!.setEscapeCapture?.(false);
+  }
+
+  let anyFailed = false;
+  if (
+    !safeRegisterShortcut('F8', () => {
+      if (overlayController?.isActive()) {
+        overlayController.triggerF8Mark('hotkey');
+      } else {
+        addMark('', true);
+      }
+    })
+  ) {
+    anyFailed = true;
+  }
+
+  if (fgActive) {
+    if (
+      !safeRegisterShortcut('F9', () => {
+        overlayController?.toggleHotkeyUnlock('hotkey');
+      })
+    ) {
+      anyFailed = true;
+    }
+    if (
+      !safeRegisterShortcut('`', () => {
+        overlayController?.toggleWavePlanExpand('hotkey');
+      })
+    ) {
+      anyFailed = true;
+    }
+    if (
+      !safeRegisterShortcut('F10', () => {
+        overlayController?.toggleDrawer('hotkey');
+      })
+    ) {
+      anyFailed = true;
+    }
+  } else {
+    safeUnregisterShortcut('F9');
+    safeUnregisterShortcut('`');
+    safeUnregisterShortcut('F10');
+  }
+
+  if (escActive) {
+    if (
+      !safeRegisterShortcut('Escape', () => {
+        overlayController?.handleEscape('hotkey');
+      })
+    ) {
+      anyFailed = true;
+    }
+  } else {
+    safeUnregisterShortcut('Escape');
+  }
+
+  // 监听中切入开发预览时，提权 ak-cap.exe 最多需 ~25ms 响应删旗标注销热键；若短暂撞坑则延迟重试接管
+  if (anyFailed && hasElevated && inPreview && retryAttempt < 2) {
+    const delayMs = retryAttempt === 0 ? 70 : 160;
+    hotkeyRetryTimer = setTimeout(() => {
+      hotkeyRetryTimer = null;
+      syncManagedHotkeys(retryAttempt + 1);
+    }, delayMs);
+    hotkeyRetryTimer.unref?.();
   }
 }
 
@@ -846,7 +938,7 @@ app.whenReady().then(() => {
     },
     displays: screen,
     watch: (hwnd, sample, error, sidebarHwnd) =>
-      watchWindow(appPaths.watchWindowScript, hwnd, sample, error, sidebarHwnd),
+      watchWindow(appPaths.winHelperExe, hwnd, sample, error, sidebarHwnd),
     findWindows: () => listWindows(appPaths.winHelperExe),
     overlayHtml: path.join(appPaths.uiDir, 'overlay', 'index.html'),
     overlayPreload: path.join(__dirname, 'overlay-preload.js'),
@@ -864,29 +956,11 @@ app.whenReady().then(() => {
     onF8Mark: () => {
       addMark('', true);
     },
-    onEscapeCaptureChange: (active) => {
-      syncEscapeHotkeyRegistration(active);
+    onEscapeCaptureChange: () => {
+      syncManagedHotkeys();
     },
-    onForegroundChange: (active) => {
-      try {
-        if (active) {
-          if (!globalShortcut.isRegistered('`')) {
-            globalShortcut.register('`', () => {
-              overlayController?.toggleWavePlanExpand('hotkey');
-            });
-          }
-          if (!globalShortcut.isRegistered('F10')) {
-            globalShortcut.register('F10', () => {
-              overlayController?.toggleDrawer('hotkey');
-            });
-          }
-        } else {
-          if (globalShortcut.isRegistered('`')) globalShortcut.unregister('`');
-          if (globalShortcut.isRegistered('F10')) globalShortcut.unregister('F10');
-        }
-      } catch {
-        /* ignore */
-      }
+    onForegroundChange: () => {
+      syncManagedHotkeys();
     },
   });
   const simOptions = {
@@ -1295,13 +1369,24 @@ app.whenReady().then(() => {
   // ---------------------------------------------------------------- 监听游戏（阶段 3）
   ipcMain.handle('live:windows', async () => {
     const npcapReady = npcapPresent();
-    const cap = findCapturer(appPaths.capturerExe);
+    const rawCap = findCapturer(appPaths.capturerExe);
+    const cap =
+      rawCap?.kind === 'dumpcap' && (!appPaths.liveCaptureScript || !fs.existsSync(appPaths.liveCaptureScript))
+        ? null
+        : rawCap;
     const capturerReady = Boolean(cap);
     const etwReady = etwAvailable() && cap?.kind === 'builtin';
     const canCapture = (npcapReady && capturerReady) || etwReady;
     const defaultBackend: 'npcap' | 'etw' | null =
       npcapReady && capturerReady ? 'npcap' : etwReady ? 'etw' : null;
-    const windows = await listWindows(appPaths.winHelperExe);
+    let windows: Awaited<ReturnType<typeof listWindows>> = [];
+    try {
+      windows = await listWindows(appPaths.winHelperExe);
+    } catch (e) {
+      appLogger.warn('live', 'enumerate windows failed', {
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
     const autoWin = pickAutoGameWindow(windows);
     const gameWins = windows
       .filter((w) => /明日方舟|arknights|unitywndclass/i.test(`${w.title} ${w.className}`))
@@ -1344,9 +1429,10 @@ app.whenReady().then(() => {
   });
 
   // 网卡枚举要起外部进程，单独一个通道，别把窗口列表也拖慢
-  ipcMain.handle('live:interfaces', async (_e, rawBackend?: unknown) => {
+  ipcMain.handle('live:interfaces', async (_e, rawBackend?: unknown, rawForce?: unknown) => {
     const backend = normalizeCaptureBackend(rawBackend);
-    const list = await listInterfaces(false, appPaths.capturerExe, backend);
+    const force = Boolean(rawForce);
+    const list = await listInterfaces(force, appPaths.capturerExe, backend);
     const summary = list.map((n) => ({
       i: n.index,
       name: n.name,
@@ -1449,6 +1535,7 @@ app.whenReady().then(() => {
       if (live !== session) return;
       liveStatus = st;
       replay.setDeferAuto(st.phase === 'playing');
+      syncManagedHotkeys();
       refreshTrayMenu();
       broadcastLive(true);
     });
@@ -1565,7 +1652,7 @@ app.whenReady().then(() => {
       .then(() => {
         if (live !== session || generation !== liveGeneration) return;
         appLogger.info('live', 'session started successfully');
-        syncEscapeHotkeyRegistration(overlayController?.isEscapeCaptureActive() ?? false);
+        syncManagedHotkeys();
         refreshTrayMenu();
         // 监听启动成功后，自动将紧凑主面板收进右下角系统托盘，让玩家无缝切回游戏
         if (!isAutomatedShot && tray && studioMode === 'compact') {
@@ -1623,25 +1710,8 @@ app.whenReady().then(() => {
     refreshStudio();
   });
 
-  // F8 打点 / F9 切换悬浮层布局解锁：全局热键（同时由 watch-window.ps1 探针兜底提权游戏）
-  try {
-    globalShortcut.register('F8', () => {
-      if (overlayController?.isActive()) {
-        overlayController.triggerF8Mark('hotkey');
-      } else {
-        addMark('', true);
-      }
-    });
-  } catch {
-    /* 被别的程序占了就算了，界面按钮仍可用 */
-  }
-  try {
-    globalShortcut.register('F9', () => {
-      overlayController?.toggleHotkeyUnlock('hotkey');
-    });
-  } catch {
-    /* ignore */
-  }
+  // 初始化热键托管（离线态由 Electron globalShortcut 管理；监听中自动无缝交接给提权 ak-cap.exe RegisterHotKey）
+  syncManagedHotkeys();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -1663,6 +1733,7 @@ app.on('before-quit', (e) => {
 });
 
 app.on('will-quit', () => {
+  clearHotkeyRetry();
   if (tray && !tray.isDestroyed()) tray.destroy();
   tray = null;
   overlayController?.dispose();

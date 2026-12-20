@@ -169,6 +169,14 @@ export class OverlayController {
     return this.active && (this.previewMode || this.targetHwnd !== null);
   }
 
+  isPreviewMode(): boolean {
+    return this.previewMode;
+  }
+
+  isForegroundActive(): boolean {
+    return this.lastFgActive;
+  }
+
   isEscapeCaptureActive(): boolean {
     return this.lastEscCaptureActive;
   }

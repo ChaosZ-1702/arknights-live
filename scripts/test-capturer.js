@@ -122,7 +122,12 @@ async function testCaptureLaunchAndFastStop() {
     assert(!sNativeAdmin.args.includes('--elevate'), '管理员态不应带 --elevate');
     assert(sNativeAdmin.args.includes('--backend') && sNativeAdmin.args.includes('auto'));
     assert(sNativeAdmin.args.includes('--ports') && sNativeAdmin.args.includes('6000-6009,6100-6109'));
-    assert(sNativeAdmin.args.includes('--status-file') && sNativeAdmin.args.includes('--hotkey-file'));
+    assert(
+      sNativeAdmin.args.includes('--status-file') &&
+        sNativeAdmin.args.includes('--hotkey-file') &&
+        sNativeAdmin.args.includes('--fg-flag-file') &&
+        sNativeAdmin.args.includes('--esc-flag-file'),
+    );
     sNativeAdmin.proc.stderr.emit('data', Buffer.from('native boom\n'));
     sNativeAdmin.proc.emit('exit', 1);
     await assert.rejects(capNativeAdmin.waitRunning(5000), /抓包进程启动失败：native boom/);
@@ -224,7 +229,7 @@ async function testCaptureLaunchAndFastStop() {
     assert(Date.now() - t2 < 1000, 'UAC 挂起超时后 stop() 不应再空等 60 秒');
 
     // E) PPPoE 校园网/宽带拨号网卡排序与 egressAdapter 识别校验（优先走原生 ak-cap --net-info，零 PowerShell）
-    const makeMockNetList = (netPayload, seenBins = []) =>
+    const makeMockNetList = (netPayload, seenBins = [], npcapEmpty = false) =>
       loadCaptureWithMockSpawn((bin, args) => {
         seenBins.push({ bin, args });
         const proc = new EventEmitter();
@@ -236,7 +241,7 @@ async function testCaptureLaunchAndFastStop() {
             proc.stdout.emit('data', Buffer.from(JSON.stringify(netPayload), 'utf8'));
           } else if (/powershell/i.test(bin)) {
             proc.stdout.emit('data', Buffer.from(JSON.stringify(netPayload), 'utf8'));
-          } else {
+          } else if (!npcapEmpty) {
             proc.stdout.emit(
               'data',
               Buffer.from(
@@ -251,6 +256,7 @@ async function testCaptureLaunchAndFastStop() {
             );
           }
           proc.emit('exit', 0);
+          proc.emit('close', 0);
         });
         return proc;
       });
@@ -285,6 +291,21 @@ async function testCaptureLaunchAndFastStop() {
     assert.equal(etwMockList[0].recommended, true);
     assert.equal(etwMockList[0].backend, 'etw');
     assert(etwMockList.some((x) => x.name === 'etw:7' && x.desc === '以太网'), 'ETW 模式应附带单网卡选项');
+
+    // E1c) 缓存隔离校验：Npcap -D 为空且 auto 自动回退 ETW 时，绝不污染 npcap 缓存槽
+    const mockAdminOnlyNpcap = makeMockNetList(
+      {
+        egress: '192.168.1.3',
+        admin: false,
+        rows: [{ ifIndex: 7, name: '以太网', desc: 'Realtek PCIe GbE', type: 'Ethernet', ip: '192.168.1.3', up: true }],
+      },
+      [],
+      true,
+    );
+    const autoFallbackList = await mockAdminOnlyNpcap.listInterfaces(false, nativeCapPath, 'auto');
+    assert.equal(autoFallbackList[0].name, 'etw:all', 'Npcap -D 为空时 auto 应自动回退 ETW 列表');
+    const strictNpcapList = await mockAdminOnlyNpcap.listInterfaces(false, nativeCapPath, 'npcap');
+    assert.equal(strictNpcapList.length, 0, '紧随其后切到 npcap 后端时不应读到被 auto 污染的 etw 缓存');
 
     // E2) 纯桥接宽带 PPPoE：物理以太网无 DHCP（169.254.x 但链路 Up），仍应排在 WAN Miniport 之前
     const mockBridge = makeMockNetList({
@@ -383,8 +404,60 @@ async function testSessionZeroNpcapFallback() {
     assert.equal(startedOpts[0].ifName, 'etw:all');
     assert(statuses.some((s) => s.phase === 'waiting' && /Windows 原生免驱动/.test(s.message)));
     await session.stop();
+
+    // 额外校验：有 Npcap 但 -D 为空在 auto 下降级返回 ETW 列表时，既能保留手选 etw:7，也能丢弃过期 NPF 设备名
     delete require.cache[sessionModPath];
-    console.log('PASS LiveSession zero-Npcap automatic ETW fallback');
+    const autoFallbackOpts = [];
+    Module._load = function (request, parent, isMain) {
+      if (parent && parent.filename === sessionModPath && request === './capture') {
+        return {
+          npcapPresent: () => true,
+          etwAvailable: () => true,
+          normalizeCaptureBackend: (v) => (v === 'npcap' || v === 'etw' || v === 'auto' ? v : 'auto'),
+          findCapturer: () => ({ exe: 'ak-cap.exe', kind: 'builtin' }),
+          checkProcessElevated: async () => true,
+          listInterfaces: async () => [
+            { index: 0, name: 'etw:all', desc: '全部网卡（Windows 原生免驱动）', ip: '192.168.1.3', virtual: false, recommended: true, backend: 'etw' },
+            { index: 7, name: 'etw:7', desc: '以太网', ip: '192.168.1.3', virtual: false, recommended: false, backend: 'etw' },
+          ],
+          LiveCapture: class {
+            constructor(opts) {
+              autoFallbackOpts.push(opts);
+              this.pcapFile = path.join(opts.dir, 'battle.pcapng');
+              this.logFile = path.join(opts.dir, 'live-capture.log');
+              this.hotkeyFile = path.join(opts.dir, 'hotkeys.jsonl');
+            }
+            setForegroundCapture() {}
+            setEscapeCapture() {}
+            start() {
+              fs.mkdirSync(path.dirname(this.pcapFile), { recursive: true });
+              fs.writeFileSync(this.pcapFile, Buffer.alloc(48));
+            }
+            status() {
+              return { status: 'running', detail: 'ak-cap pid=1001 (backend=etw, linktype=101, ifIndex=7)', pcap: this.pcapFile, updatedAt: null };
+            }
+            async waitRunning() { return this.status(); }
+            async stop() { return { status: 'stopped', detail: 'ok', pcap: this.pcapFile, updatedAt: null }; }
+          },
+        };
+      }
+      return origLoad.call(this, request, parent, isMain);
+    };
+    const { LiveSession: FallbackSession } = require(sessionModPath);
+    const s1 = new FallbackSession('fake.ps1', 'ak-cap.exe');
+    await s1.start({ ifName: 'etw:7', continuous: true, recordVideo: false, dataDir: tmp, recordsDir: tmp, scriptDir: tmp });
+    assert.equal(autoFallbackOpts.at(-1).backend, 'etw');
+    assert.equal(autoFallbackOpts.at(-1).ifName, 'etw:7', 'auto 降级 ETW 时应保留用户手动选中的 etw:7');
+    await s1.stop();
+
+    const s2 = new FallbackSession('fake.ps1', 'ak-cap.exe');
+    await s2.start({ ifName: '\\Device\\NPF_{GONE}', continuous: true, recordVideo: false, dataDir: tmp, recordsDir: tmp, scriptDir: tmp });
+    assert.equal(autoFallbackOpts.at(-1).backend, 'etw');
+    assert.equal(autoFallbackOpts.at(-1).ifName, 'etw:all', 'auto 降级 ETW 时应自动丢弃旧 NPF 名称避免报错阻断');
+    await s2.stop();
+
+    delete require.cache[sessionModPath];
+    console.log('PASS LiveSession zero-Npcap automatic ETW fallback (incl. auto-downgrade cache/ifName isolation)');
   } finally {
     Module._load = origLoad;
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -406,7 +479,14 @@ async function testSessionZeroNpcapFallback() {
   const netInfoRaw = execFileSync(exe, ['--net-info'], { encoding: 'utf8' }).trim();
   const netInfo = JSON.parse(netInfoRaw);
   assert(Array.isArray(netInfo.rows) && typeof netInfo.admin === 'boolean', 'ak-cap --net-info 应返回有效网卡 JSON');
-  console.log('PASS builtin capturer found:', ver, `isAdmin=${isAdm}`, `adapters=${netInfo.rows.length}`);
+  // 静态防误报审计：ak-cap.exe 与 ak-win.exe 均不得导入 GetAsyncKeyState / SetWindowsHookEx 等键盘轮询/钩子 API
+  const winExe = path.join(root, 'bin', 'ak-win.exe');
+  for (const binPath of [exe, ...(fs.existsSync(winExe) ? [winExe] : [])]) {
+    const rawBin = fs.readFileSync(binPath);
+    assert(!rawBin.includes(Buffer.from('GetAsyncKeyState')), `${path.basename(binPath)} 不应包含 GetAsyncKeyState 导入`);
+    assert(!rawBin.includes(Buffer.from('SetWindowsHookEx')), `${path.basename(binPath)} 不应包含 SetWindowsHookEx 导入`);
+  }
+  console.log('PASS builtin capturer found:', ver, `isAdmin=${isAdm}`, `adapters=${netInfo.rows.length}`, '(zero keylogger API imports)');
 
   if (etwAvailable()) {
     const etwIfaces = await listInterfaces(true, exe, 'etw');

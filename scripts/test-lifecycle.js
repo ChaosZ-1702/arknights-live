@@ -286,6 +286,7 @@ function loadMocked(relative, mocks) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arknights-lifecycle-'));
   let pcapPath = '';
   let hotkeyPath = '';
+  let fgFlagPath = '';
   let escFlagPath = '';
   let grabberOpens = 0;
   let grabberOpenedHwnds = [];
@@ -303,10 +304,15 @@ function loadMocked(relative, mocks) {
           this.opts = opts;
           pcapPath = path.join(opts.dir, 'battle.pcapng');
           hotkeyPath = path.join(opts.dir, 'hotkeys.jsonl');
+          fgFlagPath = path.join(opts.dir, 'fg-active.flag');
           escFlagPath = path.join(opts.dir, 'esc-capture.flag');
         }
         get pcapFile() { return pcapPath; }
         get hotkeyFile() { return hotkeyPath; }
+        setForegroundCapture(active) {
+          if (active) fs.writeFileSync(fgFlagPath, '1\n', 'utf8');
+          else fs.rmSync(fgFlagPath, { force: true });
+        }
         setEscapeCapture(active) {
           if (active) fs.writeFileSync(escFlagPath, '1\n', 'utf8');
           else fs.rmSync(escFlagPath, { force: true });
@@ -383,12 +389,16 @@ function loadMocked(relative, mocks) {
   assert.equal(session.current.recordVideo, false, '默认应关闭录像');
   assert.equal(grabberOpens, 0, '关闭录像时不应打开窗口抓帧器');
   assert.equal(session.hasElevatedHotkeys(), true, '应暴露提权热键桥状态');
+  session.setForegroundCapture(true);
+  assert.equal(fs.existsSync(fgFlagPath), true, 'setForegroundCapture(true) 应写入 fg-active.flag');
   session.setEscapeCapture(true);
   assert.equal(fs.existsSync(escFlagPath), true, 'setEscapeCapture(true) 应写入 esc-capture.flag');
   fs.appendFileSync(hotkeyPath, JSON.stringify({ k: 'F10', fg: '1', t: Date.now() }) + '\n', 'utf8');
   for (let i = 0; i < 15 && elevatedHotkeys.length === 0; i++) await new Promise((r) => setTimeout(r, 30));
   assert.equal(elevatedHotkeys.length, 1, 'LiveSession 应实时消费 hotkeys.jsonl 事件');
   assert.equal(elevatedHotkeys[0].key, 'F10');
+  session.setForegroundCapture(false);
+  assert.equal(fs.existsSync(fgFlagPath), false, 'setForegroundCapture(false) 应清理 fg-active.flag');
   session.setEscapeCapture(false);
   assert.equal(fs.existsSync(escFlagPath), false, 'setEscapeCapture(false) 应清理 esc-capture.flag');
 

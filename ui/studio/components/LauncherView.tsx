@@ -15,8 +15,8 @@ interface Props {
   captureBackend: CaptureBackend;
   onSelectCaptureBackend: (backend: CaptureBackend) => void;
   interfaces: NicItem[];
-  selectedIfIndex: string;
-  onSelectIfIndex: (val: string) => void;
+  selectedIfName: string;
+  onSelectIfName: (val: string) => void;
   onRefreshLiveSources: () => void;
   listening: boolean;
   live: LiveStatus | null;
@@ -68,8 +68,8 @@ export function LauncherView(props: Props) {
     captureBackend,
     onSelectCaptureBackend,
     interfaces,
-    selectedIfIndex,
-    onSelectIfIndex,
+    selectedIfName,
+    onSelectIfName,
     onRefreshLiveSources,
     listening,
     live,
@@ -110,12 +110,16 @@ export function LauncherView(props: Props) {
   const windows = liveWinData?.windows ?? [];
   const npcapReady = liveWinData?.npcapReady ?? true;
   const etwReady = liveWinData?.etwReady ?? false;
+  const etwMissing = liveWinData != null && !etwReady;
+  const capturerReady = liveWinData?.capturerReady ?? true;
   const npcapMissing = liveWinData != null && liveWinData.npcapReady === false;
-  const usingNativeEtw = captureBackend === 'etw' || (captureBackend === 'auto' && npcapMissing && etwReady);
+  const etwListActive = interfaces.length > 0 && interfaces.every((n) => n.backend === 'etw');
+  const usingNativeEtw =
+    captureBackend === 'etw' || (captureBackend === 'auto' && ((npcapMissing && etwReady) || etwListActive));
   const captureBlocked =
     liveWinData != null &&
     (!liveWinData.canCapture ||
-      (captureBackend === 'npcap' && !npcapReady) ||
+      (captureBackend === 'npcap' && (!npcapReady || !capturerReady)) ||
       (captureBackend === 'etw' && !etwReady));
   const assetsIncomplete = Boolean(appInfo?.assetsHealth && !appInfo.assetsHealth.ok);
   const hasFfmpeg = liveWinData?.encoder !== 'mjpeg-avi';
@@ -189,27 +193,54 @@ export function LauncherView(props: Props) {
             >
               <option value="auto">自动抓包</option>
               <option value="npcap">{npcapReady ? 'Npcap 驱动' : 'Npcap (未装)'}</option>
-              <option value="etw" disabled={!etwReady}>
-                {etwReady ? '免驱原生' : '免驱 (不可用)'}
+              <option value="etw" disabled={etwMissing}>
+                {etwMissing ? '免驱 (不可用)' : '免驱原生'}
               </option>
             </select>
             <select
               class="st-select"
-              value={selectedIfIndex}
+              value={selectedIfName}
               disabled={listening}
-              onChange={(e) => onSelectIfIndex((e.target as HTMLSelectElement).value)}
+              onChange={(e) => onSelectIfName((e.target as HTMLSelectElement).value)}
               title={usingNativeEtw ? 'Windows 原生免驱动默认监听全部网卡，也可限定单张网卡' : '选择用于监听对局的网卡'}
             >
-              <option value="">{usingNativeEtw ? '全部网卡（推荐）' : '自动选择推荐网卡'}</option>
+              {!interfaces.some((n) => n.name === 'etw:all') && (
+                <option value="">{usingNativeEtw ? '全部网卡（推荐）' : '自动选择推荐网卡'}</option>
+              )}
               {interfaces.map((nic) => (
-                <option key={`${nic.backend ?? 'npcap'}-${nic.index}-${nic.name}`} value={String(nic.index)} title={nic.name}>
+                <option key={`${nic.backend ?? 'npcap'}-${nic.index}-${nic.name}`} value={nic.name} title={nic.name}>
                   {formatNicLabel(nic)}
                 </option>
               ))}
             </select>
           </div>
 
-          {npcapMissing && etwReady && captureBackend !== 'npcap' && (
+          {!capturerReady && (
+            <div class="st-npcap" role="alert">
+              <div>未检测到内置抓包组件（bin/ak-cap.exe），可能被安全软件误隔离或解压不完整。</div>
+              <div class="st-row-wrap">
+                <button class="st-btn sm" onClick={onOpenAppDir}>
+                  打开程序目录 ↗
+                </button>
+                <button class="st-btn sm" onClick={onOpenLogsDir}>
+                  打开日志 ↗
+                </button>
+              </div>
+            </div>
+          )}
+
+          {capturerReady && etwMissing && captureBackend === 'etw' && !npcapMissing && (
+            <div class="st-npcap">
+              <div>当前系统缺少原生免驱动抓包组件（ndiscap.sys），请切回自动或 Npcap 模式。</div>
+              <div class="st-row-wrap">
+                <button class="st-btn primary sm" onClick={() => onSelectCaptureBackend('auto')}>
+                  切回自动抓包
+                </button>
+              </div>
+            </div>
+          )}
+
+          {capturerReady && npcapMissing && etwReady && captureBackend !== 'npcap' && (
             <div class="st-npcap is-info">
               <div>未安装 Npcap，已自动启用 Windows 原生免驱动抓包，可直接开始使用。</div>
               <div class="st-row-wrap">
@@ -220,7 +251,7 @@ export function LauncherView(props: Props) {
             </div>
           )}
 
-          {npcapMissing && (!etwReady || captureBackend === 'npcap') && (
+          {capturerReady && npcapMissing && (!etwReady || captureBackend === 'npcap') && (
             <div class="st-npcap">
               <div>
                 {etwReady

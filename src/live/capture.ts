@@ -100,16 +100,16 @@ export function normalizeCaptureBackend(raw: unknown): CaptureBackend {
   return 'auto';
 }
 
-/** 起子进程收 stdout：**异步**，不阻塞主进程（同步版会把窗口停住几秒）。 */
+/** 起子进程收 stdout：**异步**，不阻塞主进程；监听 close 并用 Buffer[] 拼接避免多字节 UTF-8 截断与 exit 早于 stdout 竞态。 */
 function run(cmd: string, args: string[], timeoutMs = 8000): Promise<string> {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { windowsHide: true });
-    let out = '';
+    const chunks: Buffer[] = [];
     let done = false;
-    const finish = (v: string): void => {
+    const finish = (): void => {
       if (done) return;
       done = true;
-      resolve(v);
+      resolve(chunks.length ? Buffer.concat(chunks).toString('utf8') : '');
     };
     const timer = setTimeout(() => {
       try {
@@ -117,18 +117,18 @@ function run(cmd: string, args: string[], timeoutMs = 8000): Promise<string> {
       } catch {
         /* 已退出 */
       }
-      finish(out);
+      finish();
     }, timeoutMs);
     child.stdout?.on('data', (b: Buffer) => {
-      out += b.toString('utf8');
+      chunks.push(Buffer.isBuffer(b) ? b : Buffer.from(b));
     });
     child.on('error', () => {
       clearTimeout(timer);
-      finish('');
+      finish();
     });
-    child.on('exit', () => {
+    child.on('close', () => {
       clearTimeout(timer);
-      finish(out);
+      finish();
     });
   });
 }
@@ -273,8 +273,8 @@ async function readNetInfo(preferredBuiltinExe?: string): Promise<NetInfo> {
   }
 }
 
-const ifCache = new Map<'npcap' | 'etw', { at: number; list: IfInfo[] }>();
-const ifInflight = new Map<'npcap' | 'etw', Promise<IfInfo[]>>();
+const ifCache = new Map<CaptureBackend, { at: number; list: IfInfo[] }>();
+const ifInflight = new Map<CaptureBackend, Promise<IfInfo[]>>();
 
 function buildEtwInterfaces(net: NetInfo): IfInfo[] {
   const list: IfInfo[] = [
@@ -322,20 +322,21 @@ function buildEtwInterfaces(net: NetInfo): IfInfo[] {
   return [...list, ...extras];
 }
 
-/** 列出可抓包网卡（缓存 5 秒 + 并发去重）。整条路径不阻塞事件循环。 */
+/** 列出可抓包网卡（按 CaptureBackend 分槽缓存 5 秒 + 并发去重，杜绝 auto 回退污染 npcap 缓存）。 */
 export function listInterfaces(
   force = false,
   preferredBuiltinExe?: string,
   backend: CaptureBackend = 'auto',
 ): Promise<IfInfo[]> {
+  const cacheKey = normalizeCaptureBackend(backend);
   const cap = findCapturer(preferredBuiltinExe);
   const canEtw = etwAvailable() && cap?.kind === 'builtin';
   const reqMode: 'npcap' | 'etw' =
-    backend === 'etw' ? 'etw' : backend === 'npcap' ? 'npcap' : npcapPresent() ? 'npcap' : canEtw ? 'etw' : 'npcap';
+    cacheKey === 'etw' ? 'etw' : cacheKey === 'npcap' ? 'npcap' : npcapPresent() ? 'npcap' : canEtw ? 'etw' : 'npcap';
 
-  const cached = ifCache.get(reqMode);
+  const cached = ifCache.get(cacheKey);
   if (!force && cached && Date.now() - cached.at < 5000) return Promise.resolve(cached.list);
-  const inflight = ifInflight.get(reqMode);
+  const inflight = ifInflight.get(cacheKey);
   if (inflight) return inflight;
 
   const task = (async (): Promise<IfInfo[]> => {
@@ -344,7 +345,9 @@ export function listInterfaces(
       if (!canEtw) return [];
       const net = await readNetInfo(preferredBuiltinExe);
       const etwList = buildEtwInterfaces(net);
-      ifCache.set('etw', { at: Date.now(), list: etwList });
+      const now = Date.now();
+      ifCache.set(cacheKey, { at: now, list: etwList });
+      if (cacheKey !== 'etw') ifCache.set('etw', { at: now, list: etwList });
       return etwList;
     }
 
@@ -357,12 +360,15 @@ export function listInterfaces(
       raw.push({ index: Number(m[1]), name: m[2], desc: (m[3] ?? '').trim() });
     }
     if (!raw.length) {
-      if (backend === 'auto' && canEtw) {
+      if (cacheKey === 'auto' && canEtw) {
         const net = await readNetInfo(preferredBuiltinExe);
         const etwList = buildEtwInterfaces(net);
-        ifCache.set('npcap', { at: Date.now(), list: etwList });
+        const now = Date.now();
+        ifCache.set('auto', { at: now, list: etwList });
+        ifCache.set('etw', { at: now, list: etwList });
         return etwList;
       }
+      ifCache.set(cacheKey, { at: Date.now(), list: [] });
       return [];
     }
 
@@ -401,13 +407,15 @@ export function listInterfaces(
     };
     const sorted = list.slice().sort((a, b) => score(a) - score(b));
     if (sorted[0]) sorted[0].recommended = true;
-    ifCache.set('npcap', { at: Date.now(), list: sorted });
+    const now = Date.now();
+    ifCache.set(cacheKey, { at: now, list: sorted });
+    if (cacheKey === 'auto') ifCache.set('npcap', { at: now, list: sorted });
     return sorted;
   })();
 
-  ifInflight.set(reqMode, task);
+  ifInflight.set(cacheKey, task);
   return task.finally(() => {
-    if (ifInflight.get(reqMode) === task) ifInflight.delete(reqMode);
+    if (ifInflight.get(cacheKey) === task) ifInflight.delete(cacheKey);
   });
 }
 
@@ -525,14 +533,32 @@ export class LiveCapture {
     return path.join(this.opts.dir, 'live-capture.log');
   }
 
-  /** 提权热键桥事件流（由 live-capture.ps1 以管理员权限写入，绕开 UIPI 对提权游戏全屏热键的阻断）。 */
+  /** 提权热键桥事件流（由管理员态 ak-cap.exe 通过事件驱动 RegisterHotKey 写入，绕开 UIPI 对提权游戏全屏热键的阻断）。 */
   get hotkeyFile(): string {
     return path.join(this.opts.dir, 'hotkeys.jsonl');
   }
 
-  /** 仅在悬浮层有弹窗/下拉栏/布局解锁态时写此标记，通知提权脚本临时捕获 Escape。 */
+  /** 仅在游戏或悬浮层位于前台时写此标记，通知提权抓包器动态注册 F8/F9/F10/`（失焦切桌面立刻注销不吞键）。 */
+  get fgFlagFile(): string {
+    return path.join(this.opts.dir, 'fg-active.flag');
+  }
+
+  /** 仅在悬浮层有弹窗/下拉栏/布局解锁态时写此标记，通知提权抓包器临时捕获 Escape。 */
   get escFlagFile(): string {
     return path.join(this.opts.dir, 'esc-capture.flag');
+  }
+
+  setForegroundCapture(active: boolean): void {
+    try {
+      if (active) {
+        fs.mkdirSync(this.opts.dir, { recursive: true });
+        fs.writeFileSync(this.fgFlagFile, '1\n', 'utf8');
+      } else {
+        fs.rmSync(this.fgFlagFile, { force: true });
+      }
+    } catch {
+      /* 目录已清理或瞬时冲突时忽略 */
+    }
   }
 
   setEscapeCapture(active: boolean): void {
@@ -593,6 +619,8 @@ export class LiveCapture {
         this.opts.tag,
         '--hotkey-file',
         this.hotkeyFile,
+        '--fg-flag-file',
+        this.fgFlagFile,
         '--esc-flag-file',
         this.escFlagFile,
       ];
@@ -614,6 +642,9 @@ export class LiveCapture {
         });
       }
     } else {
+      if (!this.opts.scriptPath || !fs.existsSync(this.opts.scriptPath)) {
+        throw new Error('缺少内置抓包组件 bin/ak-cap.exe（可能被安全软件误隔离），请检查程序目录或将其加入信任区');
+      }
       const args = [
         '-NoProfile',
         '-ExecutionPolicy',

@@ -206,7 +206,12 @@ const launches = [];
 const { LiveCapture } = load('dist/live/capture.js', {
   'node:child_process': { spawn: (...args) => { launches.push(args); return new EventEmitter(); } },
 });
-new LiveCapture({ dir: tempDir, tag: 'mock', ifIndex: 4, scriptPath: 'unused.ps1' }).start();
+assert.throws(
+  () => new LiveCapture({ dir: tempDir, tag: 'mock-missing', ifIndex: 4, scriptPath: path.join(tempDir, 'nonexistent.ps1') }).start(),
+  /缺少内置抓包组件/,
+  '缺失 ak-cap.exe 且兜底脚本不存在时应立刻报错，而非白等提权超时',
+);
+new LiveCapture({ dir: tempDir, tag: 'mock', ifIndex: 4, scriptPath: path.join(root, 'scripts', 'live-capture.ps1') }).start();
 const cmd = launches.at(-1)[1].at(-1);
 assert(cmd.includes('\'"-Ports"\',\'"6100-6109"\''), `默认应传 6100-6109 且单引号包双引号，实际：${cmd}`);
 

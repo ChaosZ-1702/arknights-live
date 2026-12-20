@@ -219,8 +219,6 @@ jobs:
             'resources\app-manifest.json',
             'resources\bin\ak-cap.exe',
             'resources\bin\ak-win.exe',
-            'resources\scripts\live-capture.ps1',
-            'resources\scripts\watch-window.ps1',
             'resources\scripts\sim-worker-host.mjs',
             'resources\vendor\stronghold-sim\server\data.js',
             'resources\LICENSE',
@@ -237,6 +235,10 @@ jobs:
           }
           if (Test-Path (Join-Path $unpacked 'resources\app.asar.unpacked')) {
             throw "检测到残留的 resources\app.asar.unpacked"
+          }
+          $ps1Leftovers = @(Get-ChildItem -Path (Join-Path $unpacked 'resources') -Filter '*.ps1' -Recurse -ErrorAction SilentlyContinue)
+          if ($ps1Leftovers.Count -gt 0) {
+            throw ("发行包中不应包含任何 .ps1 脚本：" + (($ps1Leftovers | ForEach-Object { $_.FullName }) -join ', '))
           }
 
           node scripts/build-manifest.js "$unpacked\resources" --verify
@@ -351,8 +353,8 @@ jobs:
 
           ### 快速上手 / 升级方式
 
-          1. **首次使用（新玩家）**：下载 ``arknights-live-$ver-win-x64.zip``，解压到任意目录后运行 ``arknights-live.exe``。首次实时抓包需安装约 1 MB 的 [Npcap 驱动](https://npcap.com/#download)（无需 Wireshark）。
-          2. **已有旧版（同 Electron ``$electronVer`` 底座）**：只需下载体积仅几 MB 的 ``arknights-live-$ver-patch-win-x64.zip``，直接解压覆盖到旧版根目录即可完成升级（个人对局记录与配置保存在 ``%APPDATA%\arknights-live``，不会被覆盖）。
+          1. **首次使用（新玩家）**：下载 ``arknights-live-$ver-win-x64.zip``，解压到任意目录后运行 ``arknights-live.exe`` 即可开箱使用（Windows 10/11 已内置原生免驱动抓包，无需安装 Npcap 或 Wireshark；如需极高下载带宽下更低 CPU 占用，也可选装 [Npcap](https://npcap.com/#download)）。
+          2. **已有旧版（同 Electron ``$electronVer`` 底座）**：只需下载体积仅几 MB 的 ``arknights-live-$ver-patch-win-x64.zip``，直接解压覆盖到旧版根目录即可完成升级（个人对局记录与配置保存在 ``%APPDATA%\arknights-live``，不会被覆盖；老版本 ``resources\scripts`` 中遗留的旧 ``.ps1`` 文件可安全删除）。
 
           ### 本次主要变更
 

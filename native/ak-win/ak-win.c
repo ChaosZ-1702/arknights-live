@@ -45,7 +45,12 @@
  *          [20..]   输入图片字节（BMP/PNG/JPEG）
  *        stdout 每次回复标准 16 字节 "AKFM" 帧头 + 编码后字节（或 width=0 错误信息）。
  *
- *   6) ak-win --version
+ *   6) ak-win --watch <hwnd> [--sidebar <sidebarHwnd>]
+ *      原生常驻窗口位置与光标采样器（替代 watch-window.ps1，零 PowerShell、零 GetAsyncKeyState）：
+ *      每 25ms 采样一次，在位置/焦点/光标变化或每 150ms 保底向 stdout 输出单行 UTF-8 JSON（物理像素），
+ *      目标窗口销毁时输出 {"exists":false} 并退出。
+ *
+ *   7) ak-win --version
  */
 
 #define _CRT_SECURE_NO_WARNINGS
@@ -59,6 +64,7 @@
 #include <objbase.h>
 #include <fcntl.h>
 #include <io.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -77,7 +83,7 @@
 #define DWMWA_CLOAKED 14
 #endif
 
-#define AK_WIN_VERSION "0.3.2"
+#define AK_WIN_VERSION "0.4.0"
 
 /* 动态开启 Per-Monitor V2 DPI 感知，确保 125%/150%/200% 缩放下仍抓到真实原生分辨率 */
 static void enable_dpi_awareness(void) {
@@ -1643,12 +1649,183 @@ static int cmd_encode_stream(void) {
     return 0;
 }
 
+/* ---------- 模式 6：原生常驻窗口几何与光标采样 (--watch) ---------- */
+static int parse_hwnd_arg(const char *s, HWND *out) {
+    if (!s || !s[0]) return 0;
+    int base = 10;
+    const char *p = s;
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        base = 16;
+        p += 2;
+        if (!p[0]) return 0;
+        for (const char *q = p; *q; q++) {
+            int ok = (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'f') || (*q >= 'A' && *q <= 'F');
+            if (!ok) return 0;
+        }
+    } else {
+        for (const char *q = p; *q; q++) {
+            if (*q < '0' || *q > '9') return 0;
+        }
+    }
+    errno = 0;
+    char *endp = NULL;
+    unsigned long long raw = strtoull(p, &endp, base);
+    if (errno == ERANGE || !endp || *endp != '\0' || raw == 0) return 0;
+    *out = (HWND)(uintptr_t)raw;
+    return 1;
+}
+
+static int cmd_watch(const char *hwnd_str, const char *sidebar_str) {
+    HWND target = NULL;
+    if (!parse_hwnd_arg(hwnd_str, &target)) {
+        fprintf(stderr, "invalid hwnd: %s\n", hwnd_str ? hwnd_str : "");
+        return 2;
+    }
+    HWND sidebar = NULL;
+    if (sidebar_str && sidebar_str[0]) {
+        if (!parse_hwnd_arg(sidebar_str, &sidebar)) {
+            fprintf(stderr, "invalid sidebar hwnd: %s\n", sidebar_str);
+            return 2;
+        }
+    }
+
+    _setmode(_fileno(stdout), _O_BINARY);
+
+    int has_last_cur = 0;
+    LONG last_cur_x = 0;
+    LONG last_cur_y = 0;
+    int last_vis = -1;
+    int last_min = -1;
+    unsigned long long last_fg = 0;
+    RECT last_rect = {0, 0, 0, 0};
+    unsigned long long tick = 0;
+
+    for (;;) {
+        if (!IsWindow(target)) {
+            fputs("{\"exists\":false}\n", stdout);
+            fflush(stdout);
+            return 0;
+        }
+
+        int visible = IsWindowVisible(target) ? 1 : 0;
+        int minimized = IsIconic(target) ? 1 : 0;
+        unsigned long long fg = (unsigned long long)(uintptr_t)GetForegroundWindow();
+
+        RECT target_rect = {0, 0, 0, 0};
+        if (!GetWindowRect(target, &target_rect)) {
+            if (!IsWindow(target)) {
+                fputs("{\"exists\":false}\n", stdout);
+                fflush(stdout);
+                return 0;
+            }
+            fprintf(stderr, "GetWindowRect failed\n");
+            return 3;
+        }
+        RECT frame_rect = {0, 0, 0, 0};
+        if (DwmGetWindowAttribute(target, DWMWA_EXTENDED_FRAME_BOUNDS, &frame_rect, sizeof(frame_rect)) == S_OK) {
+            target_rect = frame_rect;
+        }
+
+        POINT cur_pt = {0, 0};
+        int has_cur = GetCursorPos(&cur_pt) ? 1 : 0;
+        int cur_moved = has_cur && (!has_last_cur || cur_pt.x != last_cur_x || cur_pt.y != last_cur_y);
+        int state_changed =
+            (visible != last_vis) ||
+            (minimized != last_min) ||
+            (fg != last_fg) ||
+            (target_rect.left != last_rect.left) ||
+            (target_rect.top != last_rect.top) ||
+            (target_rect.right != last_rect.right) ||
+            (target_rect.bottom != last_rect.bottom);
+
+        if (tick == 0 || cur_moved || state_changed || (tick % 6ULL == 0)) {
+            if (has_cur) {
+                has_last_cur = 1;
+                last_cur_x = cur_pt.x;
+                last_cur_y = cur_pt.y;
+            }
+            last_vis = visible;
+            last_min = minimized;
+            last_fg = fg;
+            last_rect = target_rect;
+
+            RECT client_rect = {0, 0, 0, 0};
+            POINT client_origin = {0, 0};
+            int has_client = 0;
+            int client_w = 0, client_h = 0;
+            if (GetClientRect(target, &client_rect)) {
+                client_w = (int)(client_rect.right - client_rect.left);
+                client_h = (int)(client_rect.bottom - client_rect.top);
+                if (client_w > 0 && client_h > 0) {
+                    client_origin.x = client_rect.left;
+                    client_origin.y = client_rect.top;
+                    if (ClientToScreen(target, &client_origin)) {
+                        has_client = 1;
+                    }
+                }
+            }
+
+            int has_sidebar = 0;
+            RECT sb_outer = {0, 0, 0, 0};
+            RECT sb_vis = {0, 0, 0, 0};
+            if (sidebar && IsWindow(sidebar) && !IsIconic(sidebar)) {
+                if (GetWindowRect(sidebar, &sb_outer) &&
+                    DwmGetWindowAttribute(sidebar, DWMWA_EXTENDED_FRAME_BOUNDS, &sb_vis, sizeof(sb_vis)) == S_OK) {
+                    has_sidebar = 1;
+                }
+            }
+
+            int n = fprintf(
+                stdout,
+                "{\"exists\":true,\"visible\":%s,\"minimized\":%s,\"foreground\":\"%llu\",\"x\":%ld,\"y\":%ld,\"width\":%ld,\"height\":%ld",
+                visible ? "true" : "false",
+                minimized ? "true" : "false",
+                fg,
+                (long)target_rect.left,
+                (long)target_rect.top,
+                (long)(target_rect.right - target_rect.left),
+                (long)(target_rect.bottom - target_rect.top));
+            if (n < 0) return 0;
+
+            if (has_client) {
+                if (fprintf(stdout,
+                            ",\"client\":{\"x\":%ld,\"y\":%ld,\"width\":%d,\"height\":%d}",
+                            (long)client_origin.x, (long)client_origin.y, client_w, client_h) < 0) {
+                    return 0;
+                }
+            }
+            if (has_cur) {
+                if (fprintf(stdout, ",\"cursor\":{\"x\":%ld,\"y\":%ld}", (long)cur_pt.x, (long)cur_pt.y) < 0) {
+                    return 0;
+                }
+            }
+            if (has_sidebar) {
+                if (fprintf(stdout,
+                            ",\"sidebarFrame\":{\"outer\":{\"x\":%ld,\"y\":%ld,\"width\":%ld,\"height\":%ld},"
+                            "\"visible\":{\"x\":%ld,\"y\":%ld,\"width\":%ld,\"height\":%ld}}",
+                            (long)sb_outer.left, (long)sb_outer.top,
+                            (long)(sb_outer.right - sb_outer.left), (long)(sb_outer.bottom - sb_outer.top),
+                            (long)sb_vis.left, (long)sb_vis.top,
+                            (long)(sb_vis.right - sb_vis.left), (long)(sb_vis.bottom - sb_vis.top)) < 0) {
+                    return 0;
+                }
+            }
+            if (fputs("}\n", stdout) == EOF || fflush(stdout) != 0) {
+                return 0;
+            }
+        }
+
+        tick++;
+        Sleep(25);
+    }
+}
+
 int main(int argc, char **argv) {
     enable_dpi_awareness();
 
     if (argc < 2) {
         fprintf(stderr,
-            "usage: ak-win --list | --capture <hwnd> [--method WGC|PrintWindow|PrintWindowFull|WGCCompat|ScreenDC|GDI] "
+            "usage: ak-win --list | --watch <hwnd> [--sidebar <hwnd>] | --capture <hwnd> [--method WGC|PrintWindow|PrintWindowFull|WGCCompat|ScreenDC|GDI] "
             "| --encode-png | --encode-jpeg <w> <h> <quality> | --encode-stream | --version\n");
         return 1;
     }
@@ -1658,6 +1835,19 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "--list") == 0) {
         return cmd_list();
+    }
+    if (strcmp(argv[1], "--watch") == 0) {
+        if (argc < 3) {
+            fprintf(stderr, "missing hwnd\n");
+            return 1;
+        }
+        const char *sidebar_arg = NULL;
+        for (int i = 3; i < argc; i++) {
+            if (strcmp(argv[i], "--sidebar") == 0 && i + 1 < argc) {
+                sidebar_arg = argv[++i];
+            }
+        }
+        return cmd_watch(argv[2], sidebar_arg);
     }
     if (strcmp(argv[1], "--capture") == 0) {
         if (argc < 3) {

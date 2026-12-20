@@ -239,6 +239,8 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   assert.equal(ctrl.handleElevatedHotkey('Escape', '12345'), false, '无覆盖层展开时提权 Esc 不应误消费');
 
   // 3.5) 悬停交互放行（直点按钮 / 方案 B 顶隙下拉栏）：仅放行点击而不触发 unlocked，且 ` 键切全波敌情
+  assert.equal(ctrl.isForegroundActive(), true, '游戏前台期间 isForegroundActive 应为 true');
+  assert.equal(ctrl.isPreviewMode(), false, '正常吸附模式 isPreviewMode 应为 false');
   ctrl.setHoverInteractive(true);
   assert.equal(ctrl.getStatus().unlocked, false, '悬停直点区域不应翻转 unlocked 解锁态');
   assert.deepEqual(overlayWin.ignoreLog.at(-1), { ignore: false, opts: null });
@@ -248,6 +250,22 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   const prevWaveToggles = overlayWin.sent.filter((m) => m.ch === 'overlay:wave-plan:toggle').length;
   assert.equal(ctrl.handleElevatedHotkey('`', '12345'), true, '游戏前台下提权 ` 热键应展开/收起敌情列表');
   assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:wave-plan:toggle').length, prevWaveToggles + 1, '提权 ` 热键应触发波次展开切换');
+  // 模拟超过 280ms 防抖窗口后校验提权 F8/F9/F10 分发（与非前台过滤）
+  ctrl.lastDrawerToggleAt = 0;
+  ctrl.lastHotkeyToggleAt = 0;
+  ctrl.lastF8At = 0;
+  const prevDrawerToggles = overlayWin.sent.filter((m) => m.ch === 'overlay:drawer:toggle').length;
+  assert.equal(ctrl.handleElevatedHotkey('F10', '999999'), false, '非游戏前台的提权 F10 应被忽略');
+  assert.equal(ctrl.handleElevatedHotkey('F10', '12345'), true, '游戏前台下提权 F10 热键应切换顶栏');
+  assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:drawer:toggle').length, prevDrawerToggles + 1);
+  ctrl.handleEscape('ui');
+  assert.equal(ctrl.handleElevatedHotkey('F9', '12345'), true, '游戏前台下提权 F9 热键应切换布局解锁');
+  assert.equal(ctrl.getStatus().unlocked, true);
+  ctrl.handleEscape('ui');
+  assert.equal(ctrl.getStatus().unlocked, false);
+  const prevMarks = f8MarkCount;
+  assert.equal(ctrl.handleElevatedHotkey('F8', '12345'), true, '游戏前台下提权 F8 热键应触发打点');
+  assert.equal(f8MarkCount, prevMarks + 1);
   watchCallback({
     exists: true, visible: true, minimized: false, foreground: '12345',
     x: 160, y: 70, width: 1600, height: 930,

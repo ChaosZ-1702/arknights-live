@@ -171,7 +171,7 @@ export interface StudioBridgeApi {
   skipBattle: (on: boolean) => Promise<void>;
   restart: () => Promise<void>;
   liveWindows: () => Promise<LiveWindowsResult>;
-  liveInterfaces: (backend?: CaptureBackend) => Promise<NicItem[]>;
+  liveInterfaces: (backend?: CaptureBackend, force?: boolean) => Promise<NicItem[]>;
   openNpcapDownload: () => Promise<void>;
   openVideoDir: () => Promise<void>;
   liveStart: (opts: {

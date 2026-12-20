@@ -425,8 +425,6 @@ try {
         'resources\app-manifest.json',
         'resources\bin\ak-cap.exe',
         'resources\bin\ak-win.exe',
-        'resources\scripts\live-capture.ps1',
-        'resources\scripts\watch-window.ps1',
         'resources\scripts\sim-worker-host.mjs',
         'resources\vendor\stronghold-sim\server\data.js',
         'resources\LICENSE',
@@ -448,6 +446,10 @@ try {
     }
     if (Test-Path (Join-Path $UnpackedDir 'resources\app.asar.unpacked')) {
         throw '检测到残留的 resources\app.asar.unpacked（应已实现零原生 npm 运行时依赖）'
+    }
+    $ps1Leftovers = @(Get-ChildItem -Path (Join-Path $UnpackedDir 'resources') -Filter '*.ps1' -Recurse -ErrorAction SilentlyContinue)
+    if ($ps1Leftovers.Count -gt 0) {
+        throw ("发行包中不应包含任何 .ps1 脚本（防安全软件误报）：" + (($ps1Leftovers | ForEach-Object { $_.FullName }) -join ', '))
     }
     Invoke-ElectronNode (Join-Path $Root 'scripts\build-manifest.js') @((Join-Path $UnpackedDir 'resources'), '--verify')
     Write-Host ("  [OK] release\win-unpacked\ 全部 {0} 项核心运行文件与清单哈希校验通过" -f $requiredFiles.Count) -ForegroundColor Green

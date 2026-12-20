@@ -139,6 +139,7 @@ export class LiveSession extends EventEmitter {
   private hotkeyTimer: NodeJS.Timeout | null = null;
   private hotkeyOffset = 0;
   private hotkeyPartial = '';
+  private captureHotkeysReady = false;
   private tail: PcapngTail | null = null;
   private flows = new FlowTracker(DEFAULT_BATTLE_PORTS);
   private roomFlows: FlowTracker | null = new FlowTracker(DEFAULT_ROOM_PORTS);
@@ -327,7 +328,14 @@ export class LiveSession extends EventEmitter {
       this.preferredCapturerExe && this.preferredCapturerExe.toLowerCase().endsWith('.exe')
         ? this.preferredCapturerExe
         : undefined;
-    const capturer = typeof findCapturer === 'function' ? findCapturer(builtinExe) : null;
+    const rawCapturer = typeof findCapturer === 'function' ? findCapturer(builtinExe) : null;
+    const capturer =
+      rawCapturer?.kind === 'dumpcap' && (!this.captureScript || !fs.existsSync(this.captureScript))
+        ? null
+        : rawCapturer;
+    if (typeof findCapturer === 'function' && !capturer) {
+      throw new Error('缺少内置抓包组件 bin/ak-cap.exe（可能被安全软件误隔离），请检查程序目录或将其加入信任区');
+    }
     const hasNpcap = npcapPresent();
     const hasEtw = typeof etwAvailable === 'function' && etwAvailable() && capturer?.kind === 'builtin';
     const reqBackend: CaptureBackend =
@@ -350,7 +358,10 @@ export class LiveSession extends EventEmitter {
     const effectiveBackend: CaptureBackend =
       reqBackend === 'etw' ? 'etw' : reqBackend === 'npcap' ? 'npcap' : hasNpcap ? 'auto' : 'etw';
     const ifaces = await listInterfaces(true, builtinExe, effectiveBackend);
-    const isEtwMode = effectiveBackend === 'etw';
+    const fellBackToEtw =
+      effectiveBackend === 'auto' && ifaces.length > 0 && ifaces.every((i) => i.backend === 'etw');
+    const resolvedBackend: CaptureBackend = fellBackToEtw ? 'etw' : effectiveBackend;
+    const isEtwMode = resolvedBackend === 'etw';
     const compatibleIfName =
       opts.ifName &&
       (isEtwMode ? /^etw:/i.test(opts.ifName) : !/^etw:/i.test(opts.ifName))
@@ -358,7 +369,7 @@ export class LiveSession extends EventEmitter {
         : undefined;
     let iface = compatibleIfName
       ? ifaces.find((i) => i.name.toLowerCase() === compatibleIfName.toLowerCase())
-      : (opts.ifIndex != null && opts.ifIndex > 0 && !opts.ifName
+      : (!isEtwMode && opts.ifIndex != null && opts.ifIndex > 0 && !opts.ifName
           ? ifaces.find((i) => i.index === opts.ifIndex)
           : null) ??
         ifaces.find((i) => i.recommended) ??
@@ -385,13 +396,14 @@ export class LiveSession extends EventEmitter {
     this.roomFlows = roomPorts ? new FlowTracker(roomPorts) : null;
     this.lifecycle = new BattleLifecycleDetector(opts.lifecycle);
     const elevated = typeof checkProcessElevated === 'function' ? await checkProcessElevated(builtinExe) : false;
+    this.captureHotkeysReady = false;
     this.capture = new LiveCapture({
       dir: this.captureDir,
       tag: this.tag,
       ifIndex: iface.index,
       ifName: iface.name,
       ports: portsSpec,
-      backend: effectiveBackend,
+      backend: resolvedBackend,
       scriptPath: this.captureScript,
       capturerPath: capturer?.exe,
       elevated,
@@ -400,8 +412,9 @@ export class LiveSession extends EventEmitter {
     const ifLabel = `${iface.desc || iface.index}${iface.ip ? ` / ${iface.ip}` : ''}`;
     this.log('info', 'capture starting', {
       tag: this.tag,
-      backend: effectiveBackend,
+      backend: resolvedBackend,
       requestedBackend: reqBackend,
+      fellBackToEtw,
       ifIndex: iface.index,
       ifDesc: iface.desc,
       ifIp: iface.ip,
@@ -456,37 +469,47 @@ export class LiveSession extends EventEmitter {
       clearTimeout(hint);
     }
     const usedEtw = /backend=etw\b/i.test(runningDetail) || isEtwMode;
-    const autoFallbackEtw = usedEtw && !isEtwMode;
+    const autoFallbackEtw = (usedEtw && !isEtwMode) || fellBackToEtw;
     this.lastCaptureHealthAt = Date.now();
     this.status.capture = { status: 'running', pcap: this.capture.pcapFile, detail: runningDetail };
-    const modeNote = this.continuous ? '等待对局开始（持续监听中）' : '等待对局开始';
-    const startLabel = autoFallbackEtw
-      ? '已自动切换 Windows 原生免驱动'
-      : usedEtw
-        ? `Windows 原生免驱动 · ${iface.desc || '全部网卡'}`
-        : ifLabel;
-    this.emitStatus(`抓包已启动（${startLabel}），${modeNote}`, 'waiting');
 
     // 3) 增量读 pcapng，纯战斗服 TCP 协议驱动实时状态与开局/结束
     this.tail = new PcapngTail(this.capture.pcapFile);
     this.timer = setInterval(() => this.pump(), 250);
     this.timer.unref?.();
 
-    // 3b) 增量消费提权抓包脚本写入的热键事件（兼容提权游戏全屏前台下的 F8/F9/F10/`/Esc）
+    // 3b) 增量消费提权抓包器写入的热键事件，在 emitStatus('waiting') 前就绪，确保热键交接零盲区
     if (typeof this.capture.hotkeyFile === 'string') {
       this.hotkeyOffset = 0;
       this.hotkeyPartial = '';
       this.hotkeyTimer = setInterval(() => this.drainHotkeys(), 35);
       this.hotkeyTimer.unref?.();
+      this.captureHotkeysReady = true;
     }
+
+    const modeNote = this.continuous ? '等待对局开始（持续监听中）' : '等待对局开始';
+    const startLabel = autoFallbackEtw
+      ? '已自动切换 Windows 原生免驱动'
+      : usedEtw
+        ? iface.name === 'etw:all'
+          ? 'Windows 原生免驱动 · 全部网卡'
+          : `Windows 原生免驱动 · ${iface.desc || '全部网卡'}`
+        : ifLabel;
+    this.emitStatus(`抓包已启动（${startLabel}），${modeNote}`, 'waiting');
 
     if (this.recordVideo && opts.recordLobby) await this.startVideo();
     return this.current;
   }
 
-  /** 当前会话是否存在运行中的提权热键桥（管理员态 live-capture.ps1）。 */
+  /** 当前会话是否存在运行中的提权热键桥（仅在 ak-cap.exe 已进入 running 且尚未完全退出前为 true）。 */
   hasElevatedHotkeys(): boolean {
-    return Boolean(this.capture && !this.stopping && typeof this.capture.setEscapeCapture === 'function');
+    return Boolean(this.capture && this.captureHotkeysReady && typeof this.capture.setEscapeCapture === 'function');
+  }
+
+  /** 通知提权热键桥动态注册/注销前台热键 F8/F9/F10/`（仅游戏或悬浮层在前台时开启，切回桌面立刻释放）。 */
+  setForegroundCapture(active: boolean): void {
+    if (!this.capture || typeof this.capture.setForegroundCapture !== 'function') return;
+    this.capture.setForegroundCapture(Boolean(active) && !this.stopping);
   }
 
   /** 通知提权热键桥动态注册/注销 Escape（仅在悬浮层展开下拉栏/弹窗/解锁态时开启）。 */
@@ -1252,6 +1275,7 @@ export class LiveSession extends EventEmitter {
         clearInterval(this.hotkeyTimer);
         this.hotkeyTimer = null;
       }
+      this.capture?.setForegroundCapture?.(false);
       this.capture?.setEscapeCapture?.(false);
       if (this.matchFinalizeTask) {
         await this.matchFinalizeTask;
@@ -1337,6 +1361,8 @@ export class LiveSession extends EventEmitter {
       this.status.error = e instanceof Error ? e.message : String(e);
       this.emitStatus(`收尾失败：${this.status.error}`, 'error');
       return this.current;
+    } finally {
+      this.captureHotkeysReady = false;
     }
   }
 

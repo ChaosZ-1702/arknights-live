@@ -55,10 +55,11 @@ function load(relative, mocks, globals = {}) {
   const { LiveCapture } = load('dist/live/capture.js', {
     'node:child_process': { spawn: (...args) => { launches.push(args); return new EventEmitter(); } },
   });
-  new LiveCapture({ dir: temp, tag: 'mock', ifIndex: 6, ifName: ethernet, scriptPath: 'unused.ps1' }).start();
+  const scriptPath = path.join(root, 'scripts', 'live-capture.ps1');
+  new LiveCapture({ dir: temp, tag: 'mock', ifIndex: 6, ifName: ethernet, scriptPath }).start();
   const command = launches.at(-1)[1].at(-1);
   assert(command.includes('-InterfaceName') && command.includes(ethernet), '提权脚本收到设备标识，避免 UAC 等待时序号变化');
-  new LiveCapture({ dir: temp, tag: 'mock', ifIndex: 6, scriptPath: 'unused.ps1' }).start();
+  new LiveCapture({ dir: temp, tag: 'mock', ifIndex: 6, scriptPath }).start();
   assert(!launches.at(-1)[1].at(-1).includes('-InterfaceName'), '兼容旧的序号参数');
   console.log('PASS stale interface numbers, stable device identity, explicit/manual selection, missing device, refreshed enumeration and elevated arguments; no live capture started');
 })().catch(error => { console.error(error); process.exitCode = 1; });

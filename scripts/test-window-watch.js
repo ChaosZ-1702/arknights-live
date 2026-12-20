@@ -53,7 +53,8 @@ try {
     assert(/^\d+$/.test(hwnd),hwnd);
     let current, problem;
     const checks=[];
-    stop=watchWindow(path.join(__dirname,'watch-window.ps1'),hwnd,s=>{current=s;},e=>{problem=e;},hwnd);
+    const winHelper = path.resolve(__dirname, '..', 'bin', 'ak-win.exe');
+    stop=watchWindow(winHelper,hwnd,s=>{current=s;},e=>{problem=e;},hwnd);
     const waitFor=async(label,predicate)=>{
       const started=Date.now();
       while(Date.now()-started<12000) {

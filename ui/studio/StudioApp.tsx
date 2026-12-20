@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type {
   LiveStatus,
   OverlayPreferences,
@@ -68,8 +68,10 @@ export function StudioApp() {
   const [liveWinData, setLiveWinData] = useState<LiveWindowsResult | null>(null);
   const [selectedHwnd, setSelectedHwnd] = useState<string>('');
   const [captureBackend, setCaptureBackend] = useState<CaptureBackend>(readCaptureBackend);
+  const captureBackendRef = useRef<CaptureBackend>(captureBackend);
+  const refreshReqIdRef = useRef<number>(0);
   const [interfaces, setInterfaces] = useState<NicItem[]>([]);
-  const [selectedIfIndex, setSelectedIfIndex] = useState<string>('');
+  const [selectedIfName, setSelectedIfName] = useState<string>('');
 
   const [state, setState] = useState<ViewState | null>(null);
   const [steps, setSteps] = useState<Step[]>([]);
@@ -96,36 +98,43 @@ export function StudioApp() {
   const [terrainBundle, setTerrainBundle] = useState<TerrainBundle | null>(null);
 
   const refreshLiveSources = useCallback(
-    async (backendOverride?: CaptureBackend) => {
+    async (opts?: { backend?: CaptureBackend; force?: boolean }) => {
       if (!api) return;
-      const targetBackend = backendOverride ?? captureBackend;
-      try {
-        const [wins, nics] = await Promise.all([api.liveWindows(), api.liveInterfaces(targetBackend)]);
-        setLiveWinData(wins ?? null);
-        const nicList = Array.isArray(nics) ? nics : [];
+      const targetBackend = opts?.backend ?? captureBackendRef.current;
+      const reqId = ++refreshReqIdRef.current;
+      const [winsRes, nicsRes] = await Promise.allSettled([
+        api.liveWindows(),
+        api.liveInterfaces(targetBackend, Boolean(opts?.force)),
+      ]);
+      if (reqId !== refreshReqIdRef.current) return;
+      if (winsRes.status === 'fulfilled') {
+        setLiveWinData(winsRes.value ?? null);
+      }
+      if (nicsRes.status === 'fulfilled') {
+        const nicList = Array.isArray(nicsRes.value) ? nicsRes.value : [];
         setInterfaces(nicList);
-        setSelectedIfIndex((prev) => {
-          if (prev && nicList.some((n) => String(n.index) === prev)) return prev;
+        setSelectedIfName((prev) => {
+          if (prev && nicList.some((n) => n.name === prev)) return prev;
           const rec = nicList.find((n) => n.recommended) ?? nicList.find((n) => !n.virtual) ?? nicList[0];
-          return rec ? String(rec.index) : '';
+          return rec ? rec.name : '';
         });
-      } catch {
-        // ignore transient enumeration error
       }
     },
-    [api, captureBackend],
+    [api],
   );
 
   const handleSelectCaptureBackend = useCallback(
     (next: CaptureBackend) => {
+      captureBackendRef.current = next;
       setCaptureBackend(next);
-      setSelectedIfIndex('');
+      setInterfaces([]);
+      setSelectedIfName('');
       try {
         window.localStorage.setItem(CAPTURE_BACKEND_KEY, next);
       } catch {
         // ignore
       }
-      void refreshLiveSources(next);
+      void refreshLiveSources({ backend: next, force: true });
     },
     [refreshLiveSources],
   );
@@ -280,7 +289,7 @@ export function StudioApp() {
   const handleLiveStart = async () => {
     if (!api) return;
     const winItem = (liveWinData?.windows ?? []).find((w) => w.hwnd === selectedHwnd);
-    const nic = interfaces.find((n) => String(n.index) === selectedIfIndex);
+    const nic = interfaces.find((n) => n.name === selectedIfName);
     await api.liveStart({
       hwnd: selectedHwnd || undefined,
       title: winItem?.title || undefined,
@@ -347,9 +356,9 @@ export function StudioApp() {
             captureBackend={captureBackend}
             onSelectCaptureBackend={handleSelectCaptureBackend}
             interfaces={interfaces}
-            selectedIfIndex={selectedIfIndex}
-            onSelectIfIndex={setSelectedIfIndex}
-            onRefreshLiveSources={() => void refreshLiveSources()}
+            selectedIfName={selectedIfName}
+            onSelectIfName={setSelectedIfName}
+            onRefreshLiveSources={() => void refreshLiveSources({ force: true })}
             listening={listening}
             live={live}
             onSwitchLive={() => void handleSwitchLive()}
