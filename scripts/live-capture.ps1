@@ -24,12 +24,6 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) {
-    Write-Host '[X] Administrator required.'
-    exit 1
-}
-
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $StopFile = Join-Path $Out 'live.stop'
 $StatusFile = Join-Path $Out 'live-status.json'
@@ -37,9 +31,47 @@ $LogFile = Join-Path $Out 'live-capture.log'
 $Pcap = Join-Path $Out 'battle.pcapng'
 $HotkeysFile = Join-Path $Out 'hotkeys.jsonl'
 $EscFlagFile = Join-Path $Out 'esc-capture.flag'
-Remove-Item $StopFile -Force -ErrorAction SilentlyContinue
+
+function Write-Log([string]$msg) {
+    $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg
+    Write-Host $line
+    Add-Content -Path $LogFile -Value $line -Encoding UTF8
+}
+
+function Write-Status([string]$status, [string]$detail = '') {
+    $payload = [pscustomobject]@{
+        schemaVersion = 1
+        tag           = $Tag
+        status        = $status
+        detail        = $detail
+        pcap          = $Pcap
+        updatedAt     = (Get-Date).ToString('o')
+        supervisorPid = $PID
+    }
+    $json = $payload | ConvertTo-Json -Compress
+    [System.IO.File]::WriteAllText($StatusFile, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Write-Status 'error' '抓包脚本未获得管理员权限'
+    Write-Log '[X] Administrator required.'
+    exit 1
+}
+
+# 若主进程已提前取消（如 UAC 超时后用户才点「是」），立即退出避免残留后台抓包进程
+if (Test-Path $StopFile) {
+    Write-Log 'stop already requested before start'
+    Remove-Item $StopFile -Force -ErrorAction SilentlyContinue
+    Write-Status 'stopped' 'cancelled before start'
+    exit 0
+}
+
 Remove-Item $HotkeysFile -Force -ErrorAction SilentlyContinue
 Remove-Item $EscFlagFile -Force -ErrorAction SilentlyContinue
+# 尽早落盘初始状态与日志，便于主进程区分「UAC 未通过/脚本未启动」与「Add-Type 初始化较慢」
+Write-Status 'starting' '提权脚本已启动，正在初始化'
+Write-Log ("live-capture started (pid={0}, out={1})" -f $PID, $Out)
 
 # 提权热键桥：复用本次合法 UAC 管理员会话监听 F8 / F9 / F10 / ` / Esc，
 # 解决提权游戏（如明日方舟 PC 端）全屏前台时 Windows UIPI 拦截普通进程 globalShortcut 与 GetAsyncKeyState 的问题。
@@ -158,12 +190,7 @@ public static class AkElevatedHotkeys {
     $script:hotkeyBridgeReady = $true
 } catch {
     # 热键桥编译异常不阻断主抓包流程
-}
-
-function Write-Log([string]$msg) {
-    $line = "[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $msg
-    Write-Host $line
-    Add-Content -Path $LogFile -Value $line -Encoding UTF8
+    Write-Log ("hotkey bridge init skipped: {0}" -f $_.Exception.Message)
 }
 
 function Invoke-Native([string]$exe, [string[]]$PArgs) {
@@ -179,20 +206,6 @@ function Invoke-Native([string]$exe, [string[]]$PArgs) {
         $ErrorActionPreference = $prev
     }
     return [pscustomobject]@{ code = $code; out = (($out | Out-String).Trim()) }
-}
-
-function Write-Status([string]$status, [string]$detail = '') {
-    $payload = [pscustomobject]@{
-        schemaVersion = 1
-        tag           = $Tag
-        status        = $status
-        detail        = $detail
-        pcap          = $Pcap
-        updatedAt     = (Get-Date).ToString('o')
-        supervisorPid = $PID
-    }
-    $json = $payload | ConvertTo-Json -Compress
-    [System.IO.File]::WriteAllText($StatusFile, $json, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 function Find-CapturerExe([string]$explicit, [string]$legacyDumpcap) {
@@ -212,7 +225,8 @@ function Find-CapturerExe([string]$explicit, [string]$legacyDumpcap) {
 }
 
 function Quote-Arg([string]$v) {
-    return '"' + ($v -replace '"', '\"') + '"'
+    $escaped = ($v -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1'
+    return '"' + $escaped + '"'
 }
 
 $capturerExe = Find-CapturerExe $Capturer $Dumpcap

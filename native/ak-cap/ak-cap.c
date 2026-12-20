@@ -433,11 +433,27 @@ static int run_capture(
     }
 
     char pcap_err[PCAP_ERRBUF_SIZE] = {0};
+    int used_promisc = 1;
     pcap_t *handle = api->open_live(dev_name, AK_SNAPLEN, 1, 100, pcap_err);
     if (!handle) {
-        fprintf(stderr, "ak-cap: failed to open '%s': %s\n", dev_name, pcap_err);
-        free(dev_name);
-        return 1;
+        /* 部分 Windows 无线网卡/虚拟网卡驱动拒绝混杂模式；监听本机游戏流量无需混杂模式，自动回退非混杂打开 */
+        char fallback_err[PCAP_ERRBUF_SIZE] = {0};
+        handle = api->open_live(dev_name, AK_SNAPLEN, 0, 100, fallback_err);
+        if (handle) {
+            used_promisc = 0;
+            if (!quiet) {
+                fprintf(stderr, "ak-cap: promiscuous open failed (%s); falling back to non-promiscuous mode\n", pcap_err);
+            }
+        } else {
+            if (strcmp(pcap_err, fallback_err) == 0) {
+                fprintf(stderr, "ak-cap: failed to open '%s': %s\n", dev_name, pcap_err);
+            } else {
+                fprintf(stderr, "ak-cap: failed to open '%s': %s (non-promisc fallback: %s)\n",
+                        dev_name, pcap_err, fallback_err);
+            }
+            free(dev_name);
+            return 1;
+        }
     }
     if (api->setmintocopy) {
         api->setmintocopy(handle, 1);
@@ -493,7 +509,7 @@ static int run_capture(
     }
 
     if (!quiet) {
-        fprintf(stderr, "Capturing on '%s' (linktype=%u)\n", dev_name, (unsigned)linktype);
+        fprintf(stderr, "Capturing on '%s' (linktype=%u, promisc=%d)\n", dev_name, (unsigned)linktype, used_promisc);
         fflush(stderr);
     }
 

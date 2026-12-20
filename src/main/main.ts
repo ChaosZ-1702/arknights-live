@@ -16,7 +16,7 @@ import { WindowGrabber } from '../live/windows';
 import { VideoRecorder } from '../live/video';
 import { watchWindow } from '../live/window-watch';
 import { OverlayController } from './overlay-window';
-import { isAutoGameWindow } from './overlay-geometry';
+import { pickAutoGameWindow } from './overlay-geometry';
 import type { ReviewWindow } from './review-window';
 import type { SklandClient } from './skland';
 import { buildMatchReview, suggestRecordName, summarizeLocalHistory, type MatchReview } from '../engine/review';
@@ -202,7 +202,9 @@ function refreshTrayMenu(): void {
       : 'Arknights Live · 监听等待开局'
     : overlayController?.isActive()
       ? 'Arknights Live · 悬浮跟随中'
-      : 'Arknights Live · 待机';
+      : liveStatus?.phase === 'error'
+        ? 'Arknights Live · 启动失败'
+        : 'Arknights Live · 待机';
   tray.setToolTip(`${statusText}（点击打开主面板）`);
   const menu = Menu.buildFromTemplate([
     {
@@ -768,7 +770,7 @@ app.whenReady().then(() => {
     displays: screen,
     watch: (hwnd, sample, error, sidebarHwnd) =>
       watchWindow(appPaths.watchWindowScript, hwnd, sample, error, sidebarHwnd),
-    findWindows: listWindows,
+    findWindows: () => listWindows(appPaths.winHelperExe),
     overlayHtml: path.join(appPaths.uiDir, 'overlay', 'index.html'),
     overlayPreload: path.join(__dirname, 'overlay-preload.js'),
     railHtml: path.join(appPaths.uiDir, 'rail', 'index.html'),
@@ -1200,7 +1202,7 @@ app.whenReady().then(() => {
     const cap = findCapturer(appPaths.capturerExe);
     const capturerReady = Boolean(cap);
     return {
-      windows: await listWindows(),
+      windows: await listWindows(appPaths.winHelperExe),
       canCapture: npcapReady && capturerReady,
       npcapReady,
       capturerReady,
@@ -1356,8 +1358,8 @@ app.whenReady().then(() => {
         resolveWindow: async () => {
           const attached = overlayController?.getTargetWindow();
           if (attached) return attached;
-          const wins = await listWindows();
-          const hit = wins.find((w) => isAutoGameWindow(w));
+          const wins = await listWindows(appPaths.winHelperExe);
+          const hit = pickAutoGameWindow(wins);
           return hit ? { hwnd: hit.hwnd, title: hit.title } : null;
         },
         recordVideo: effVideo.enabled,
@@ -1407,8 +1409,13 @@ app.whenReady().then(() => {
         await session.stop();
         if (generation !== liveGeneration) return;
         liveStatus = { ...session.current, phase: 'error', message: `启动失败：${msg}`, error: msg };
-        if (live === session) finishLive();
-        else sendLiveStatus(true);
+        if (live === session) {
+          finishLive();
+        } else {
+          if (studioSource === 'live') broadcastLive(true);
+          sendLiveStatus(true);
+        }
+        if (!isAutomatedShot) showMainWindow();
         refreshTrayMenu();
       });
     refreshTrayMenu();

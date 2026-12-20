@@ -145,7 +145,7 @@ const { LiveCapture } = load('dist/live/capture.js', {
 });
 new LiveCapture({ dir: tempDir, tag: 'mock', ifIndex: 4, scriptPath: 'unused.ps1' }).start();
 const cmd = launches.at(-1)[1].at(-1);
-assert(cmd.includes('"-Ports","6100-6109"'), `默认应传 6100-6109，实际：${cmd}`);
+assert(cmd.includes('\'"-Ports"\',\'"6100-6109"\''), `默认应传 6100-6109 且单引号包双引号，实际：${cmd}`);
 
 // 5) PowerShell 脚本语法检查（不实际运行抓包）
 const psCheck = spawnSync(

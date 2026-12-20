@@ -16,13 +16,13 @@
 import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { LiveCapture, findCapturer, npcapPresent, listInterfaces } from './capture';
+import { LiveCapture, checkProcessElevated, findCapturer, npcapPresent, listInterfaces } from './capture';
 import { PcapngTail } from './pcapng-tail';
 import { FlowEvent, FlowTracker } from './flows';
 import { BattleLifecycleDetector, LifecycleOptions } from './lifecycle';
 import { VideoRecorder, findFfmpeg, VideoStats } from './video';
 import { listWindows, WindowGrabber } from './windows';
-import { isAutoGameWindow } from '../main/overlay-geometry';
+import { pickAutoGameWindow } from '../main/overlay-geometry';
 import { extractPrematchBanFrames, framesFromPackets, framesFromPcapng } from '../engine/convert';
 import { readPcapng, type PcapPacket } from '../engine/pcapng';
 import { writeRecord } from '../engine/record';
@@ -298,6 +298,7 @@ export class LiveSession extends EventEmitter {
     this.roomFlows = roomPorts ? new FlowTracker(roomPorts) : null;
     this.lifecycle = new BattleLifecycleDetector(opts.lifecycle);
     const capturer = typeof findCapturer === 'function' ? findCapturer(builtinExe) : null;
+    const elevated = typeof checkProcessElevated === 'function' ? await checkProcessElevated() : false;
     this.capture = new LiveCapture({
       dir: this.captureDir,
       tag: this.tag,
@@ -306,14 +307,23 @@ export class LiveSession extends EventEmitter {
       ports: portsSpec,
       scriptPath: this.captureScript,
       capturerPath: capturer?.exe,
+      elevated,
     });
     const ifLabel = `${iface.desc || iface.index}${iface.ip ? ` / ${iface.ip}` : ''}`;
-    this.emitStatus(`正在请求管理员权限抓包（网卡：${ifLabel}）…`);
+    this.emitStatus(
+      elevated
+        ? `正在启动抓包（已管理员权限 · 网卡：${ifLabel}）…`
+        : `正在请求管理员权限抓包（网卡：${ifLabel}）…`,
+    );
     this.capture.start();
-    // UAC 可能一直挂在桌面上没人点：12 秒后换一句更明确的提示，别让界面看着像卡死
+    // UAC 可能缩在任务栏闪盾牌或被游戏窗口遮挡：12 秒后换一句明确提示，别让界面看着像卡死
     const hint = setTimeout(() => {
       if (this.status.phase === 'starting') {
-        this.emitStatus('等待抓包就绪：如果屏幕上还有「用户账户控制」窗口，请点「是」');
+        this.emitStatus(
+          elevated
+            ? '抓包脚本启动较慢，正在等待就绪（如持续超时请检查安全软件是否拦截）…'
+            : '等待管理员授权：请查看屏幕或底部任务栏闪烁的「盾牌」图标并点「是」（或以管理员身份运行本程序）',
+        );
       }
     }, 12000);
     try {
@@ -646,7 +656,7 @@ export class LiveSession extends EventEmitter {
         }
       } else if (typeof listWindows === 'function') {
         const wins = await listWindows();
-        const hit = wins.find((w) => isAutoGameWindow(w));
+        const hit = pickAutoGameWindow(wins);
         if (hit?.hwnd) {
           return { hwnd: hit.hwnd.trim(), title: hit.title.trim() || '明日方舟' };
         }

@@ -9,15 +9,68 @@ export interface Rect {
 
 const NON_GAME_CLASS_RE =
   /^(?:Chrome_WidgetWin_|MozillaWindowClass|CabinetWClass|ExploreWClass|CASCADIA_HOSTING_WINDOW_CLASS|ConsoleWindowClass|ApplicationFrameWindow|Notepad|SunAwtFrame|mintty|VirtualConsoleClass|WeChatMainWndForPC|TXGuiFoundation)/i;
-const NON_GAME_TITLE_RE = /(?:[a-z]:\\|\/|arknights[-_]|arknightsgamedata|对局实时记录|复盘与攻略)/i;
+const NON_GAME_TITLE_RE =
+  /(?:[a-z]:\\|\/|arknights[-_]|arknightsgamedata|对局实时记录|复盘与攻略|启动器|\blauncher\b|安装程序|\binstaller\b|更新程序|\bupdater\b)/i;
 const GAME_TITLE_RE = /(?:明日方舟|\bArknights\b)/i;
+const UNITY_GAME_CLASS_RE = /^UnityWndClass$/i;
+const EXACT_GAME_TITLE_RE = /^(?:明日方舟|Arknights)$/i;
 
-/** 自动查找游戏窗口时，排除浏览器、资源管理器、终端、IDE 及含项目路径的窗口，防止误吸附。 */
+export function normalizeHwndString(hwnd: string | null | undefined): string {
+  if (!hwnd) return '';
+  const s = hwnd.trim();
+  if (/^(?:\d+|0x[0-9a-f]+)$/i.test(s)) {
+    try {
+      return BigInt(s).toString();
+    } catch {
+      return s;
+    }
+  }
+  return s;
+}
+
+/** 自动查找游戏窗口时，排除浏览器、资源管理器、终端、IDE、启动器及含项目路径的窗口，防止误吸附。 */
 export function isAutoGameWindow(w: Pick<WinInfo, 'title' | 'className'>): boolean {
   if (!w?.title) return false;
   if (NON_GAME_CLASS_RE.test(w.className || '')) return false;
   if (NON_GAME_TITLE_RE.test(w.title)) return false;
   return GAME_TITLE_RE.test(w.title);
+}
+
+/**
+ * 给候选游戏窗口打分（-1 表示非游戏窗口）：
+ * - 优先 PC 官服真实渲染窗 `UnityWndClass` (+100)，高于任何非 Unity 过渡窗/辅助窗；
+ * - 其次优先精确标题 `明日方舟` / `Arknights` (+20)；
+ * - 同级别存在多个窗口时（如多开或模拟器），优先当前前台窗口 (+40)。
+ */
+export function scoreAutoGameWindow(
+  w: Pick<WinInfo, 'hwnd' | 'title' | 'className'>,
+  preferredHwnd?: string | null,
+): number {
+  if (!isAutoGameWindow(w)) return -1;
+  let score = 0;
+  if (UNITY_GAME_CLASS_RE.test((w.className || '').trim())) score += 100;
+  if (EXACT_GAME_TITLE_RE.test((w.title || '').trim())) score += 20;
+  const pref = normalizeHwndString(preferredHwnd);
+  if (pref && normalizeHwndString(w.hwnd) === pref) score += 40;
+  return score;
+}
+
+/** 从可见窗口列表中选出最可信的游戏主窗口（优先 UnityWndClass，同级优先前台窗）。 */
+export function pickAutoGameWindow<T extends Pick<WinInfo, 'hwnd' | 'title' | 'className'>>(
+  windows: readonly T[],
+  preferredHwnd?: string | null,
+): T | null {
+  const pref = normalizeHwndString(preferredHwnd);
+  let best: T | null = null;
+  let bestScore = -1;
+  for (const w of windows) {
+    const score = scoreAutoGameWindow(w, pref);
+    if (score > bestScore) {
+      bestScore = score;
+      best = w;
+    }
+  }
+  return best;
 }
 
 export const RAIL_MIN_WIDTH = 112;

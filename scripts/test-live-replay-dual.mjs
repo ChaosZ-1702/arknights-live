@@ -28,17 +28,21 @@ const invoke = (channel, ...args) => ipc.get(channel)({}, ...args);
 const last = name => messages.findLast(m => m.name === name)?.payload;
 const frame = () => last('frame');
 const display = { workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
-let session, overlay, menu, trashed;
+let session, overlay, menu, trashed, shownCount = 0;
 class Window extends EventEmitter {
   webContents = { send: (name, payload) => messages.push({ name, payload: structuredClone(payload) }) };
   isDestroyed() { return false; }
   isMaximized() { return false; }
+  isMinimized() { return false; }
   getBounds() { return display.workArea; }
   setMaximizable() {}
   setMinimumSize() {}
   setBounds() {}
   setMenu() {}
   loadFile() {}
+  show() { shownCount++; }
+  focus() {}
+  restore() {}
   hide() {}
 }
 class Tray extends EventEmitter {
@@ -65,10 +69,20 @@ const electron = {
 };
 require.cache[require.resolve('electron')] = { exports: electron };
 
+let nextStartError = null;
 class Session extends EventEmitter {
   current = { phase: 'waiting', dir: captureDir, capture: { pcap }, frames: 0 };
   constructor() { super(); session = this; }
-  async start() { this.emit('status', this.current); }
+  async start() {
+    if (nextStartError) {
+      const err = nextStartError;
+      nextStartError = null;
+      this.current = { ...this.current, phase: 'starting', message: '正在请求管理员权限抓包…' };
+      this.emit('status', this.current);
+      throw err;
+    }
+    this.emit('status', this.current);
+  }
   async stop() {
     this.current = { ...this.current, phase: 'saved' };
     this.emit('saved', { continuing: false, file: path.join(records, 'final.jsonl') });
@@ -328,6 +342,23 @@ try {
   assert.deepEqual(frame().progress, savedPosition);
   await invoke('live:stop');
   console.log('[PASS 8] fresh start / open during battle / mirrored preferences / auto resumes in waiting');
+
+  // 启动失败回滚：关闭悬浮层、向 frame 与 live:status 同时广播 error 阶段与完整报错，并唤回主窗口展示
+  invoke('studio:mode:set', 'compact');
+  invoke('studio:source:set', 'live');
+  const shownBefore = shownCount;
+  nextStartError = new Error('等待管理员授权超时');
+  invoke('live:start', {});
+  await sleep(20);
+  assert.equal(overlay.active, false, '启动失败必须停止悬浮层');
+  assert.equal(last('live:status').listening, false);
+  assert.equal(last('live:status').live.phase, 'error');
+  assert.match(last('live:status').live.message, /启动失败：等待管理员授权超时/);
+  assert.equal(frame().listening, false);
+  assert.equal(frame().live.phase, 'error');
+  assert.match(frame().live.message, /启动失败：等待管理员授权超时/);
+  assert.ok(shownCount > shownBefore, '启动失败应唤回主窗口以展示报错');
+  console.log('[PASS 9] startup failure rolls back overlay, broadcasts phase=error to Studio, and reveals main window');
 } finally {
   app.emit('will-quit');
   fs.rmSync(tmp, { recursive: true, force: true });

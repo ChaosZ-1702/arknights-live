@@ -106,17 +106,25 @@ export function LauncherView(props: Props) {
   const overlayAttached = Boolean(overlayStatus?.attached);
   const activeCompanion = listening || overlayRunning;
 
+  const isLiveError = live?.phase === 'error';
+  const isLiveWaitingAuth =
+    listening &&
+    live?.phase === 'starting' &&
+    Boolean(live?.message && /(?:管理员授权|用户账户控制|盾牌|启动较慢)/.test(live.message));
+
   const statusBadge = listening
     ? live?.phase === 'playing'
       ? { text: `对局中 · ${live.frames} 帧`, cls: 'is-live' }
-      : live?.phase === 'error'
+      : isLiveError
         ? { text: '启动异常', cls: 'is-err' }
         : overlayAttached
           ? { text: '跟随中 · 等待开局', cls: 'is-live' }
           : { text: '等待游戏与开局', cls: 'is-warn' }
     : overlayAttached
       ? { text: overlayStatus?.targetTitle?.includes('预览') ? '预览中' : '悬浮跟随中', cls: 'is-cyan' }
-      : { text: '未启动', cls: '' };
+      : isLiveError
+        ? { text: '启动失败', cls: 'is-err' }
+        : { text: '未启动', cls: '' };
 
   return (
     <div class="st-launcher">
@@ -245,7 +253,10 @@ export function LauncherView(props: Props) {
           </div>
 
           {live?.message && (
-            <div class="st-live-msg">
+            <div
+              class={`st-live-msg ${isLiveError ? 'is-err' : isLiveWaitingAuth ? 'is-warn' : ''}`}
+              role={isLiveError ? 'alert' : undefined}
+            >
               {live.message}
               {live.video?.file ? ' · 录像中' : ''}
             </div>

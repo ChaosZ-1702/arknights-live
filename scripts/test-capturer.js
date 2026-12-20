@@ -6,15 +6,24 @@
  *     FlowTracker 切帧 + SYN/FIN 事件、BattleLifecycleDetector 自动开局/结算、--stop-file 优雅退出）。
  */
 const assert = require('node:assert/strict');
-const { execFileSync, spawn } = require('node:child_process');
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
+const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
+const { createRequire } = require('node:module');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const exe = path.join(root, 'bin', 'ak-cap.exe');
-const { findCapturer, listInterfaces, npcapPresent } = require('../dist/live/capture');
+const {
+  findCapturer,
+  listInterfaces,
+  npcapPresent,
+  quoteWinArg,
+  quoteForStartProcess,
+} = require('../dist/live/capture');
 const { readPcapng } = require('../dist/engine/pcapng');
 const { l3Of, tcpOf } = require('../dist/engine/net');
 const { FlowTracker } = require('../dist/live/flows');
@@ -30,7 +39,131 @@ function makeFrame(msg, body) {
   return out;
 }
 
+function loadCaptureWithMockSpawn(spawnFn) {
+  const file = path.join(root, 'dist', 'live', 'capture.js');
+  const local = createRequire(file);
+  const mod = { exports: {} };
+  const wrapper = vm.runInNewContext(
+    '(function(require,module,exports,__dirname){' + fs.readFileSync(file, 'utf8') + '\n})',
+    { console, Buffer, process, setTimeout, clearTimeout, setInterval, clearInterval },
+  );
+  wrapper(
+    (name) => (name === 'node:child_process' ? { spawn: spawnFn, spawnSync } : local(name)),
+    mod,
+    mod.exports,
+    path.dirname(file),
+  );
+  return mod.exports;
+}
+
+async function testCaptureLaunchAndFastStop() {
+  // A) 引号转义单测 + 真实 PowerShell Start-Process 端到端校验（空格 / $ / 单引号 / 括号 / 中文）
+  assert.equal(quoteWinArg('C:\\a b\\'), '"C:\\a b\\\\"');
+  assert.equal(quoteForStartProcess("D:\\A's $Game (1)\\test.ps1"), '\'"D:\\A\'\'s $Game (1)\\test.ps1"\'');
+
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-ps-quote '));
+  try {
+    const trickyDir = path.join(tmpBase, "测试 空间 (1) $var O'Brien");
+    fs.mkdirSync(trickyDir, { recursive: true });
+    const echoPs = path.join(trickyDir, 'echo-args.ps1');
+    fs.writeFileSync(
+      echoPs,
+      'param([string]$Out,[string]$Ports,[string]$Capturer)\n' +
+        '@{ Out=$Out; Ports=$Ports; Capturer=$Capturer } | ConvertTo-Json -Compress | ' +
+        "Set-Content -Path (Join-Path $Out 'args.json') -Encoding UTF8\n",
+      'utf8',
+    );
+    const fakeCap = path.join(trickyDir, 'ak cap.exe');
+    const rawArgs = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', echoPs, '-Out', trickyDir, '-Ports', '6000-6009,6100-6109', '-Capturer', fakeCap];
+    const cmd = `Start-Process -FilePath powershell.exe -NoNewWindow -Wait -ArgumentList @(${rawArgs.map(quoteForStartProcess).join(',')})`;
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', cmd], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, `Start-Process 传参失败：${r.stderr}`);
+    const parsed = JSON.parse(fs.readFileSync(path.join(trickyDir, 'args.json'), 'utf8').replace(/^\uFEFF/, ''));
+    assert.equal(parsed.Out, trickyDir);
+    assert.equal(parsed.Ports, '6000-6009,6100-6109');
+    assert.equal(parsed.Capturer, fakeCap);
+
+    // B) 管理员直启分支（不走 Start-Process -Verb RunAs）+ 子进程未写文件提前退出立即报错
+    const spawned = [];
+    const { LiveCapture: MockCapture } = loadCaptureWithMockSpawn((bin, args) => {
+      const proc = new EventEmitter();
+      proc.stderr = new EventEmitter();
+      proc.killed = false;
+      proc.kill = () => { proc.killed = true; };
+      spawned.push({ bin, args, proc });
+      return proc;
+    });
+
+    const dirDirect = path.join(tmpBase, 'direct mode');
+    const capDirect = new MockCapture({ dir: dirDirect, tag: 't1', ifIndex: 1, scriptPath: echoPs, elevated: true });
+    capDirect.start();
+    const sDirect = spawned.at(-1);
+    assert.equal(sDirect.bin, 'powershell.exe');
+    assert(sDirect.args.includes('-File') && sDirect.args.includes(echoPs), '管理员直启应直接传 -File 给 powershell.exe');
+    assert(!sDirect.args.some((a) => /Start-Process/i.test(a)), '管理员直启不应再套 Start-Process -Verb RunAs');
+    sDirect.proc.stderr.emit('data', Buffer.from('mock ps boom\n'));
+    sDirect.proc.emit('exit', 1);
+    await assert.rejects(capDirect.waitRunning(5000), /mock ps boom/);
+    const t0 = Date.now();
+    await capDirect.stop(60000);
+    assert(Date.now() - t0 < 1000, '直启失败后 stop() 不应空等 60 秒');
+
+    // C) 普通态 UAC 被取消（含中文 Windows GBK 编码 stderr）-> 识别为取消授权且无乱码，stop() 立即返回
+    const dirCancel = path.join(tmpBase, 'uac cancel');
+    const capCancel = new MockCapture({ dir: dirCancel, tag: 't2', ifIndex: 1, scriptPath: echoPs, elevated: false });
+    capCancel.start();
+    const sCancel = spawned.at(-1);
+    assert(sCancel.args.at(-1).includes('-Verb RunAs'), '普通态应通过 Start-Process -Verb RunAs 提权');
+    // GBK 编码的 "操作已被用户取消"（验证非 UTF-8 字节流不会乱码漏判）
+    const gbkCancel = Buffer.from([0xb2, 0xd9, 0xd7, 0xf7, 0xd2, 0xd1, 0xb1, 0xbb, 0xd3, 0xc3, 0xbb, 0xa7, 0xc8, 0xa1, 0xcf, 0xfb]);
+    sCancel.proc.stderr.emit('data', gbkCancel);
+    sCancel.proc.emit('exit', 1);
+    await assert.rejects(capCancel.waitRunning(5000), /管理员授权被取消/);
+    const t1 = Date.now();
+    await capCancel.stop(60000);
+    assert(Date.now() - t1 < 1000, 'UAC 取消后 stop() 不应空等 60 秒');
+
+    // C2) 非取消的 GBK 中文报错应正常解码为可读中文，绝不出现 U+FFFD 乱码
+    const dirGbkErr = path.join(tmpBase, 'gbk err');
+    const capGbkErr = new MockCapture({ dir: dirGbkErr, tag: 't2b', ifIndex: 1, scriptPath: echoPs, elevated: false });
+    capGbkErr.start();
+    const sGbkErr = spawned.at(-1);
+    // GBK 编码的 "拒绝访问"
+    const gbkDenied = Buffer.from([0xbe, 0xdc, 0xbe, 0xf8, 0xb7, 0xc3, 0xce, 0xca]);
+    sGbkErr.proc.stderr.emit('data', gbkDenied);
+    sGbkErr.proc.emit('exit', 1);
+    await assert.rejects(capGbkErr.waitRunning(5000), /管理员提权失败：拒绝访问/);
+    await capGbkErr.stop(60000);
+
+    // D) 普通态 UAC 阻塞挂起（launch 未退出且无文件）-> stop() 立即 kill 拉起进程并返回
+    const dirHang = path.join(tmpBase, 'uac hang');
+    const capHang = new MockCapture({ dir: dirHang, tag: 't3', ifIndex: 1, scriptPath: echoPs, elevated: false });
+    capHang.start();
+    const sHang = spawned.at(-1);
+    const t2 = Date.now();
+    await capHang.stop(60000);
+    assert(sHang.proc.killed, 'UAC 挂起时 stop() 应清理仍在等待的拉起进程');
+    assert(Date.now() - t2 < 1000, 'UAC 挂起超时后 stop() 不应再空等 60 秒');
+
+    // E) live-capture.ps1 语法校验
+    const psCheck = spawnSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        `$err=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('${path.join(root, 'scripts', 'live-capture.ps1').replace(/'/g, "''")}',[ref]$null,[ref]$err); if($err.Count){$err | ForEach-Object{$_.Message}; exit 1}`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    assert.equal(psCheck.status, 0, `live-capture.ps1 语法错误：${psCheck.stdout} ${psCheck.stderr}`);
+    console.log('PASS Start-Process tricky path quoting, elevated direct spawn, fast stop on startup failure, and live-capture.ps1 syntax');
+  } finally {
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  }
+}
+
 (async () => {
+  await testCaptureLaunchAndFastStop();
   assert(fs.existsSync(exe), `缺少 ${exe}，请先执行 npm run build:cap`);
   const capInfo = findCapturer(exe);
   assert(capInfo && capInfo.kind === 'builtin' && path.resolve(capInfo.exe) === path.resolve(exe));

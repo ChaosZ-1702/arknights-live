@@ -1,5 +1,12 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions, Screen } from 'electron';
-import { computeRailPlacement, isAutoGameWindow, isFullscreenClient, type Rect } from './overlay-geometry';
+import {
+  computeRailPlacement,
+  isFullscreenClient,
+  normalizeHwndString,
+  pickAutoGameWindow,
+  scoreAutoGameWindow,
+  type Rect,
+} from './overlay-geometry';
 import {
   DEFAULT_OVERLAY_PREFERENCES,
   loadOverlayPreferences,
@@ -74,11 +81,15 @@ export class OverlayController {
 
   private active = false;
   private previewMode = false;
+  private autoDiscover = false;
   private targetHwnd: string | null = null;
   private targetTitle = '';
   private stopWatch: (() => void) | null = null;
   private retryTimer: NodeJS.Timeout | null = null;
   private generation = 0;
+  private reprobeInflight = false;
+  private lastReprobeAt = 0;
+  private lastReprobeFg = '';
 
   private hotkeyUnlocked = false;
   private hoverInteractive = false;
@@ -219,8 +230,10 @@ export class OverlayController {
     this.widgetsHidden = false;
     this.ensureWindows();
     if (hwnd && /^(?:\d+|0x[0-9a-f]+)$/i.test(hwnd)) {
+      this.autoDiscover = false;
       this.attachHwnd(BigInt(hwnd).toString(), '目标游戏窗口');
     } else {
+      this.autoDiscover = true;
       void this.discoverTarget();
     }
     this.emitStatus();
@@ -285,9 +298,13 @@ export class OverlayController {
     this.generation++;
     this.active = false;
     this.previewMode = false;
+    this.autoDiscover = false;
     this.targetHwnd = null;
     this.targetTitle = '';
     this.lastMode = 'idle';
+    this.reprobeInflight = false;
+    this.lastReprobeAt = 0;
+    this.lastReprobeFg = '';
     this.hotkeyUnlocked = false;
     this.hoverInteractive = false;
     this.drawerOpen = false;
@@ -539,6 +556,7 @@ export class OverlayController {
 
     if (sample.minimized || !sample.visible) {
       this.hideBoth();
+      this.maybeReprobeTarget(sample.foreground, sample.visible ? 'foreground' : 'hidden');
       return;
     }
 
@@ -551,8 +569,18 @@ export class OverlayController {
 
     if (!fgIsActive) {
       this.hideBoth();
+      this.maybeReprobeTarget(sample.foreground, 'foreground');
       return;
     }
+
+    const rawClient = sample.client && sample.client.width > 0 && sample.client.height > 0 ? sample.client : sample;
+    if (rawClient.width < 160 || rawClient.height < 90) {
+      this.hideBoth();
+      this.maybeReprobeTarget(sample.foreground, 'hidden');
+      return;
+    }
+
+    this.lastReprobeFg = '';
     this.setFgActive(true);
 
     if (sample.f8Pressed) this.triggerF8Mark('probe');
@@ -561,7 +589,6 @@ export class OverlayController {
     if (sample.waveTogglePressed) this.toggleWavePlanExpand('probe');
     if (sample.escPressed) this.handleEscape('probe');
 
-    const rawClient = sample.client && sample.client.width > 0 && sample.client.height > 0 ? sample.client : sample;
     const clientDip = this.opts.displays.screenToDipRect(null, rawClient);
     const outerDip = this.opts.displays.screenToDipRect(null, sample);
     const display = this.opts.displays.getDisplayMatching(clientDip);
@@ -570,10 +597,10 @@ export class OverlayController {
 
     this.ensureWindows();
     this.applyOverlayBounds(clientDip);
-    this.overlayWin?.setAlwaysOnTop(true, 'screen-saver');
     if (this.overlayWin && !this.overlayWin.isDestroyed() && !this.overlayWin.isVisible()) {
       this.overlayWin.showInactive();
     }
+    this.overlayWin?.setAlwaysOnTop(true, 'screen-saver');
     this.syncClickThrough();
 
     const railPlacement = this.prefs.railEnabled
@@ -776,6 +803,64 @@ export class OverlayController {
     }, 1500);
   }
 
+  /**
+   * 自动识别模式下，当已吸附窗口被隐藏到托盘（如启动器拉起游戏后藏进托盘）、尺寸异常，
+   * 或用户切到另一个真实游戏窗口前台时，自动重新扫描并无缝换绑到真正的主游戏窗口。
+   */
+  private maybeReprobeTarget(foreground: string, mode: 'hidden' | 'foreground'): void {
+    if (!this.autoDiscover || !this.active || this.previewMode || !this.opts.findWindows) return;
+    if (this.reprobeInflight) return;
+    const fg = normalizeHwndString(foreground);
+    const now = Date.now();
+    if (mode === 'foreground') {
+      if (!fg || fg === '0' || fg === this.targetHwnd) return;
+      if (fg === this.lastReprobeFg) return;
+      if (now - this.lastReprobeAt < 500) return;
+    } else if (now - this.lastReprobeAt < 1500) {
+      return;
+    }
+    this.lastReprobeAt = now;
+    if (mode === 'foreground') this.lastReprobeFg = fg;
+    void this.reprobeTarget(fg, mode);
+  }
+
+  private async reprobeTarget(fg: string, mode: 'hidden' | 'foreground'): Promise<void> {
+    if (!this.opts.findWindows) return;
+    const gen = this.generation;
+    const prevHwnd = this.targetHwnd;
+    this.reprobeInflight = true;
+    try {
+      const windows = await this.opts.findWindows();
+      if (
+        !this.active ||
+        this.previewMode ||
+        !this.autoDiscover ||
+        gen !== this.generation ||
+        this.targetHwnd !== prevHwnd
+      ) {
+        return;
+      }
+      const best = pickAutoGameWindow(windows, fg);
+      if (!best) return;
+      const bestHwnd = normalizeHwndString(best.hwnd);
+      if (!bestHwnd || bestHwnd === this.targetHwnd) return;
+
+      const currentInList = prevHwnd ? windows.find((w) => normalizeHwndString(w.hwnd) === prevHwnd) : null;
+      const shouldSwitch =
+        mode === 'hidden' ||
+        !currentInList ||
+        scoreAutoGameWindow(best, fg) > scoreAutoGameWindow(currentInList, fg);
+
+      if (shouldSwitch) {
+        this.attachHwnd(bestHwnd, best.title || '明日方舟');
+      }
+    } catch {
+      /* 窗口枚举偶发异常时保持当前绑定，不中断跟随 */
+    } finally {
+      this.reprobeInflight = false;
+    }
+  }
+
   private async discoverTarget(): Promise<void> {
     const gen = this.generation;
     if (!this.opts.findWindows) return;
@@ -787,19 +872,22 @@ export class OverlayController {
       return;
     }
     if (!this.active || this.previewMode || gen !== this.generation) return;
-    const found = windows.find((w) => isAutoGameWindow(w));
+    const found = pickAutoGameWindow(windows);
     if (!found) {
       this.scheduleDiscover();
       return;
     }
-    this.attachHwnd(BigInt(found.hwnd).toString(), found.title || '明日方舟');
+    this.attachHwnd(normalizeHwndString(found.hwnd), found.title || '明日方舟');
   }
 
   private attachHwnd(hwnd: string, title: string): void {
+    this.generation++;
     this.clearRetry();
     this.stopWatch?.();
     this.targetHwnd = hwnd;
     this.targetTitle = title;
+    this.lastReprobeAt = 0;
+    this.lastReprobeFg = '';
     const gen = this.generation;
     try {
       this.stopWatch = this.opts.watch(

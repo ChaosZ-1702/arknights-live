@@ -36,6 +36,11 @@ function test(name, fn) {
   passed++;
   console.log(`  [PASS] ${name}`);
 }
+async function testAsync(name, fn) {
+  await fn();
+  passed++;
+  console.log(`  [PASS] ${name}`);
+}
 
 console.log('=== Stage 1 Overlay & SideRail Infrastructure Tests ===');
 
@@ -304,6 +309,127 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   assert.ok(overlayWin._bounds.y + overlayWin._bounds.height <= 1040, '预览窗口底边不得超出 workArea 被任务栏遮挡');
   assert.ok(overlayWin.sent.filter((m) => m.ch === 'overlay:frame').length > prevFrameCount, '预览模式应同步最新帧数据');
   assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:status').at(-1)?.payload?.targetTitle, previewSt.targetTitle);
+
+  ctrl.dispose();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+await testAsync('OverlayController: 先开软件后进游戏——启动器/过渡窗隐藏或真游戏前台时自动无缝换绑', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-ov-reprobe-'));
+  const prefsFile = path.join(tmpDir, 'overlay-prefs.json');
+  const created = [];
+  const displays = {
+    screenToDipRect: (_w, r) => ({ ...r }),
+    getDisplayMatching: () => ({
+      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    }),
+    getPrimaryDisplay: () => ({
+      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    }),
+  };
+
+  let visibleWindows = [{ hwnd: '100', title: '明日方舟', className: 'SplashHelperWnd' }];
+  let findCalls = 0;
+  const watchers = new Map();
+
+  const ctrl = new OverlayController({
+    createWindow: (opts) => {
+      const w = createMockWindow(created.length === 0 ? 6001 : 6002);
+      w._opts = opts;
+      created.push(w);
+      return w;
+    },
+    displays,
+    findWindows: async () => {
+      findCalls++;
+      return visibleWindows.slice();
+    },
+    watch: (hwnd, onSample) => {
+      const entry = { hwnd, onSample, stopped: false };
+      watchers.set(hwnd, entry);
+      return () => {
+        entry.stopped = true;
+      };
+    },
+    overlayHtml: 'overlay.html',
+    overlayPreload: 'overlay-preload.js',
+    railHtml: 'rail.html',
+    railPreload: 'rail-preload.js',
+    preferencesFile: prefsFile,
+  });
+
+  const flush = () => new Promise((r) => setTimeout(r, 10));
+
+  // A) 自动模式先吸附到过渡/辅助窗 100；随后 100 藏进托盘（visible=false），真游戏 Unity 窗 200 启动
+  ctrl.start();
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '100', '初始应先吸附到当前唯一候选窗 100');
+  const [overlayWin] = created;
+
+  visibleWindows = [{ hwnd: '200', title: '明日方舟', className: 'UnityWndClass' }];
+  watchers.get('100').onSample({
+    exists: true, visible: false, minimized: false, foreground: '200',
+    x: 0, y: 0, width: 1280, height: 720,
+  });
+  await flush();
+  assert.equal(watchers.get('100').stopped, true, '换绑后应停掉旧窗口探针');
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '200', '旧窗隐藏后必须自动换绑到真游戏窗 200');
+  watchers.get('200').onSample({
+    exists: true, visible: true, minimized: false, foreground: '200',
+    x: 0, y: 0, width: 1920, height: 1080,
+    client: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  assert.equal(overlayWin.isVisible(), true, '换绑真游戏窗后悬浮窗应立即显示');
+
+  // B) 切到普通应用（Chrome fg=999）只探测一次，不反复轮询，且保持在 200 上不丢绑
+  const callsBeforeChrome = findCalls;
+  watchers.get('200').onSample({
+    exists: true, visible: true, minimized: false, foreground: '999',
+    x: 0, y: 0, width: 1920, height: 1080,
+    client: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  await flush();
+  watchers.get('200').onSample({
+    exists: true, visible: true, minimized: false, foreground: '999',
+    x: 0, y: 0, width: 1920, height: 1080,
+    client: { x: 0, y: 0, width: 1920, height: 1080 },
+  });
+  await flush();
+  assert.equal(findCalls, callsBeforeChrome + 1, '停留在同一非游戏前台窗口时最多只探测一次');
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '200');
+
+  // C) 旧窗 100 仍可见留在后台，真游戏 300 抢占前台时自动换绑
+  ctrl.stop();
+  watchers.clear();
+  visibleWindows = [{ hwnd: '100', title: '明日方舟', className: 'SplashHelperWnd' }];
+  ctrl.start();
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '100');
+  visibleWindows = [
+    { hwnd: '100', title: '明日方舟', className: 'SplashHelperWnd' },
+    { hwnd: '300', title: '明日方舟', className: 'UnityWndClass' },
+  ];
+  watchers.get('100').onSample({
+    exists: true, visible: true, minimized: false, foreground: '300',
+    x: 100, y: 100, width: 1280, height: 720,
+  });
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '300', '真游戏窗取得前台时必须无缝换绑');
+
+  // D) 手动指定句柄时，不越权自动改绑到其他窗口
+  ctrl.stop();
+  watchers.clear();
+  ctrl.start('100');
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '100');
+  watchers.get('100').onSample({
+    exists: true, visible: true, minimized: false, foreground: '300',
+    x: 100, y: 100, width: 1280, height: 720,
+  });
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '100', '用户显式手选窗口时不得被自动换绑');
 
   ctrl.dispose();
   fs.rmSync(tmpDir, { recursive: true, force: true });
