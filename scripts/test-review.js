@@ -25,6 +25,8 @@ assert.ok(files.length > 0, 'records/ 下应至少有一条录包');
 let bossRecords = 0;
 let damageRecords = 0;
 let clearedRecords = 0;
+let checkedRecords = 0;
+let skippedEmpty = 0;
 
 for (const name of files) {
   const full = path.join(recordsDir, name);
@@ -35,8 +37,24 @@ for (const name of files) {
   assert.equal(review.meta.name, name.replace(/\.jsonl$/i, ''), `${name}: meta.name`);
   assert.ok(review.meta.t0 > 0, `${name}: meta.t0`);
   assert.ok(review.meta.durationMs >= 0, `${name}: meta.durationMs`);
-  assert.ok(review.rounds.length > 0, `${name}: 至少提取出 1 个回合`);
   assert.equal(review.rounds.length, review.curve.length, `${name}: curve 与 rounds 对齐`);
+
+  const hasRoundFrame = rec.frames.some(
+    (fr) =>
+      fr.dir === 's2c' &&
+      ((fr.msg === 302 && fr.data.length >= 3 && fr.data[2] >= 1 && fr.data[2] <= 30) ||
+        (fr.msg === 306 && fr.data.length >= 14 && fr.data[3] >= 1 && fr.data[3] <= 30)),
+  );
+  if (!hasRoundFrame && review.rounds.length === 0) {
+    skippedEmpty++;
+    const suggested = suggestRecordName(review);
+    assert.ok(suggested.length > 0 && !/[<>:"/\\|?*]/.test(suggested), `${name}: 建议命名合法 (${suggested})`);
+    console.log(`[SKIP] ${name.padEnd(46)} (未开局空录包，frames=${rec.frames.length}) -> ${suggested}`);
+    continue;
+  }
+
+  checkedRecords++;
+  assert.ok(review.rounds.length > 0, `${name}: 至少提取出 1 个回合`);
 
   let prevRound = 0;
   let prevStart = -1;
@@ -179,7 +197,7 @@ assert.equal(skSum.bestBondLayer, 502);
       console.log(`PASS 实机抽帧校验: ${meta.width}x${meta.height}@${meta.fps}fps, R7 帧 #${frame.frameIndex} (误差 ${frame.errorMs}ms)`);
     }
   }
-  console.log(`\nPASS: ${files.length} 条录包全部通过 buildMatchReview + 智能命名 + 录像配置与抽帧校验（含 Boss ${bossRecords} 场，伤害统计 ${damageRecords} 场，通关 ${clearedRecords} 场）。`);
+  console.log(`\nPASS: ${checkedRecords} 条有效录包（跳过未开局空录包 ${skippedEmpty} 条）全部通过 buildMatchReview + 智能命名 + 录像配置与抽帧校验（含 Boss ${bossRecords} 场，伤害统计 ${damageRecords} 场，通关 ${clearedRecords} 场）。`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

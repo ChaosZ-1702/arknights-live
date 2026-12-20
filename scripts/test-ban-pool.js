@@ -237,14 +237,16 @@ if (spPcap && fs.existsSync(spPcap)) {
     assertAscendingTiers(pool.bonds, meta.name);
 
     // 若为 V3_1_1 且含 loadouts，抽核：每个声称剩余的常规干员都在实际 s2c:300 编队池内出现，且被禁编号不在剩余列表
+    // 注意：某座位未持有原干员时，s2c:300 中 charId 为替补干员（charType=1），但 chessId 仍为原棋子键，故按 chessId 校验
     if (eng.current.gameVersion === 'V3_1_1') {
       const loadouts = parseChessLoadouts(f300.data);
       if (loadouts.length > 0) {
-        const poolCharIds = new Set(loadouts[0].entries.map((e) => e.charId));
-        const alive = data.regularChars.filter(c => poolCharIds.has(c.av));
+        const poolChessKeys = new Set(loadouts[0].entries.map((e) => e.chessId));
+        const alive = data.regularChars.filter((c) => poolChessKeys.has(c.chessKey));
+        const aliveAvs = new Set(alive.map((c) => c.av));
         assertPhoneOrder(pool.phoneCombos, meta.name);
         for (const combo of pool.phoneCombos) {
-          assert(poolCharIds.has(combo.carrierAv) && poolCharIds.has(combo.targetAv));
+          assert(aliveAvs.has(combo.carrierAv) && aliveAvs.has(combo.targetAv));
           const minReachable = Math.max(2, combo.isSelf ? combo.carrierTier : combo.carrierTier - 1);
           const shops = [2, 3, 4, 5, 6].filter(level => {
             if (level < minReachable) return false;
@@ -260,7 +262,7 @@ if (spPcap && fs.existsSync(spPcap)) {
         }
         assertPagerOrder(pool.pagerCombos, meta.name);
         for (const combo of pool.pagerCombos) {
-          assert(poolCharIds.has(combo.carrierAv) && poolCharIds.has(combo.targetAv));
+          assert(aliveAvs.has(combo.carrierAv) && aliveAvs.has(combo.targetAv));
           const shops = [3, 4, 5, 6].filter(level => {
             if (level < combo.carrierTier) return false;
             const fullCount = data.regularChars.filter(c => c.tier <= level && c.bonds.includes(combo.firstBondId)).length;
@@ -276,9 +278,9 @@ if (spPcap && fs.existsSync(spPcap)) {
         for (const b of pool.bonds) {
           const bannedIdents = new Set(parsed300.bannedMap.get(b.id) ?? []);
           for (const s of b.survivors) {
-            assert(s.av && poolCharIds.has(s.av), `${meta.name} ${b.id}: 剩余干员 ${s.name}(${s.av}) 未出现在 300 牌库中`);
-            const reg = byAv.get(s.av);
-            assert(reg && !bannedIdents.has(reg.identifier), `${meta.name} ${b.id}: 剩余干员 ${s.name}(${reg?.identifier}) 与 bannedMap 冲突`);
+            const reg = s.av ? byAv.get(s.av) : undefined;
+            assert(reg && poolChessKeys.has(reg.chessKey), `${meta.name} ${b.id}: 剩余干员 ${s.name}(${s.av}) 未出现在 300 牌库中`);
+            assert(!bannedIdents.has(reg.identifier), `${meta.name} ${b.id}: 剩余干员 ${s.name}(${reg?.identifier}) 与 bannedMap 冲突`);
           }
         }
         verifiedLoadoutPool++;

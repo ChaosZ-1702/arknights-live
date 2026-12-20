@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadChessData } = require('../dist/engine/chess');
 const { LiveEngine } = require('../dist/engine/engine');
-const { parseChessLoadouts, parseChessPlayers } = require('../dist/engine/parsers');
+const { parseChessHeader, parseChessLoadouts, parseChessPlayers } = require('../dist/engine/parsers');
 const { readRecord } = require('../dist/engine/record');
 
 const root = path.resolve(__dirname, '..');
@@ -22,10 +22,16 @@ for (const f of files) {
   if (!f300) continue;
   checkedRecords++;
 
+  const header = parseChessHeader(f300.data);
+  const expectedPlayers = header?.modeId?.startsWith('mode_single_') ? 1 : 4;
   const players = parseChessPlayers(f300.data);
   const loadouts = parseChessLoadouts(f300.data);
   assert.equal(loadouts.length, players.length, `${f}: 玩家数应与 parseChessPlayers 一致`);
-  assert.equal(loadouts.length, 4, `${f}: 协同模式应解析出 4 名玩家`);
+  assert.equal(
+    loadouts.length,
+    expectedPlayers,
+    `${f}: ${expectedPlayers === 1 ? '单人' : '协同'}模式应解析出 ${expectedPlayers} 名玩家`,
+  );
 
   const eng = new LiveEngine(data, rec.header.seat, true);
   eng.push(f300);
@@ -33,7 +39,7 @@ for (const f of files) {
 
   for (const g of loadouts) {
     totalPlayers++;
-    assert.ok(g.seat >= 1 && g.seat <= 4, `${f}: 座位号合法`);
+    assert.ok(g.seat >= 1 && g.seat <= expectedPlayers, `${f}: 座位号合法`);
     assert.ok(g.entries.length >= 70 && g.entries.length <= 150, `${f}: S${g.seat} 干员池数量异常 (${g.entries.length})`);
     assert.equal(eng.getPlayerLoadouts(g.seat).length, g.entries.length, `${f}: 引擎缓存数量应一致`);
     assert.equal(all[g.seat].length, g.entries.length, `${f}: 全队副本数量应一致`);
@@ -55,7 +61,7 @@ for (const f of files) {
   // 截断包应安全拒绝该玩家，不抛错也不返回错位数据
   const truncated = f300.data.subarray(0, Math.floor(f300.data.length / 2));
   const partial = parseChessLoadouts(truncated);
-  assert.ok(partial.length < 4, `${f}: 截断包不应伪造完整 4 人`);
+  assert.ok(partial.length < expectedPlayers, `${f}: 截断包不应伪造完整 ${expectedPlayers} 人`);
 }
 
 // 损坏与空负载不抛错

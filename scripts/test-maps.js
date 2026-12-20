@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseChessHeader, parseChessMapId } = require('../dist/engine/parsers');
+const { parseChessHeader, parseChessMapId, parseRoomBanPool } = require('../dist/engine/parsers');
 const { LiveEngine, detectSeat, computeRoundMarks } = require('../dist/engine/engine');
 const { loadChessData } = require('../dist/engine/chess');
 const { readRecord } = require('../dist/engine/record');
@@ -19,13 +19,18 @@ for (const file of fs.readdirSync(path.join(root, 'records')).filter(file => fil
   let expectedId = null;
   let expectedMode = null;
   for (const frame of frames) {
+    if (frame.dir === 's2c' && frame.msg === 802 && engine.current.round === 0 && !expectedMode) {
+      const room = parseRoomBanPool(frame.data);
+      if (room && room.sets.length && room.modeId) expectedMode = room.modeId;
+    }
     if (frame.dir === 's2c' && frame.msg === 300) {
       const header = parseChessHeader(frame.data);
       expectedId = parseChessMapId(frame.data);
       expectedMode = header?.modeId ?? null;
       assert(expectedId && expectedMode, file);
       matches++;
-      for (let length = 0; length < 37; length++) assert.equal(parseChessMapId(frame.data.subarray(0, length)), null);
+      const minMapLen = 2 + Buffer.byteLength(expectedMode) + 2 + Buffer.byteLength(expectedId);
+      for (let length = 0; length < minMapLen; length++) assert.equal(parseChessMapId(frame.data.subarray(0, length)), null);
     }
     engine.push(frame);
     assert.equal(engine.current.mapId, expectedId, file);

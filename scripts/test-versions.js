@@ -62,11 +62,16 @@ for (const meta of records) {
   assert.equal(detectedVer, expectedVer, `${meta.name} 应自动识别为 ${expectedVer}`);
   assert.equal(resolveChessData(latest, rec).version, expectedVer);
 
-  // 流式引擎从相反版本起步，喂帧后均应自动切回正确版本
-  const startVer = expectedVer === 'V3_1' ? undefined : 'V3_1';
-  const eng = new LiveEngine(loadChessData(root, startVer), detectSeat(rec.frames) ?? 4, true);
-  for (const f of rec.frames) eng.push(f);
-  assert.equal(eng.current.gameVersion, expectedVer, `${meta.name} 流式引擎应自动切换至 ${expectedVer}`);
+  // 流式引擎从相反版本起步，喂帧后均应自动切回正确版本（跳过无版本线索帧的未开局空录包）
+  const hasVerFrame = rec.frames.some(
+    (f) => f.dir === 's2c' && [300, 302, 306, 354, 379, 802].includes(f.msg),
+  );
+  if (hasVerFrame) {
+    const startVer = expectedVer === 'V3_1' ? undefined : 'V3_1';
+    const eng = new LiveEngine(loadChessData(root, startVer), detectSeat(rec.frames) ?? 4, true);
+    for (const f of rec.frames) eng.push(f);
+    assert.equal(eng.current.gameVersion, expectedVer, `${meta.name} 流式引擎应自动切换至 ${expectedVer}`);
+  }
 
   const rev = buildMatchReview(rec, latest);
   assert.equal(rev.meta.gameVersion, expectedVer, `${meta.name} MatchReview 应标记 ${expectedVer}`);
