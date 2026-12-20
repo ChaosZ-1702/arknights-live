@@ -1724,51 +1724,119 @@ export class CovenantAttributor {
     this.consumePendingAllyBuffs(remaining);
 
     // 重要：玩家在休整期拖干员上场（c2s:327）不会触发服务端重发盟约表，
-    // 因此最终哪些盟约激活必须看本包 rowsAfter，而「最高层数」比较看结算前 rowsBefore！
+    // 因此最终哪些盟约激活必须看本包 rowsAfter。
+    // 同时 SERVER_PREP_FIN 期间各休整结束特质在服务端按序依次结算：
+    // 夏栎/星源（SERVER_ADD_BOND_ACTIVATED_MOST_LAYER）在触发瞬间动态比较「当前已激活且层数最多」的盟约，
+    // 若先前结算的特质（如迷迭香 +10 助力）已将某盟约推高至最高，便会叠到该盟约而非结算前最高层盟约。
     const { fixed, mostLayerCandidates } = this.predictPrepFin(roster, rowsAfter);
 
-    // 1. 先处理「当前已激活且层数最多」类（夏栎/星源）：找结算前最高层数且在结算后激活的盟约
+    // 1. 先处理「当前已激活且层数最多」类（夏栎/星源，含塞雷娅复制与强制休整额外触发）：
+    //    任一已激活可叠层盟约只要满足「扣除本类增量后的结算层数 >= 结算前最高层数」，均可能成为触发瞬间的最高层目标。
     if (mostLayerCandidates.length && this.hasRemaining(remaining)) {
-      let maxStack = -1;
+      const stats: Array<{
+        bid: number;
+        bondId: string;
+        before: number;
+        after: number;
+        rem: number;
+        surplus: number;
+        room: number;
+      }> = [];
+      let maxBefore = -1;
       for (const [bid, afterRow] of rowsAfter) {
         const info = this.bondByIdentifier.get(bid);
         if (!afterRow.active || !info?.stack) continue;
-        const beforeStack = rowsBefore.get(bid)?.stackCount ?? 0;
-        if (beforeStack > maxStack) maxStack = beforeStack;
-      }
-      const tiedTopIds: number[] = [];
-      for (const [bid, afterRow] of rowsAfter) {
-        const info = this.bondByIdentifier.get(bid);
-        if (!afterRow.active || !info?.stack) continue;
-        const beforeStack = rowsBefore.get(bid)?.stackCount ?? 0;
-        if (beforeStack === maxStack) tiedTopIds.push(bid);
-      }
-      // 优先选择在 remaining 中（扣除其他固定预测后）确实有盈余的最高层盟约
-      let chosenBid: number | null = null;
-      for (const bid of tiedTopIds) {
+        const before = rowsBefore.get(bid)?.stackCount ?? 0;
+        if (before > maxBefore) maxBefore = before;
         const rem = remaining.get(bid) ?? 0;
-        const fixedSum = (fixed.get(bid) ?? []).reduce((s, h) => s + h.amount, 0);
-        if (rem > fixedSum) {
-          chosenBid = bid;
-          break;
-        }
+        const hits = fixed.get(bid) ?? [];
+        const predSum = hits.reduce((s, h) => s + h.amount, 0);
+        const minSum = hits.reduce((s, h) => s + (h.minAmount ?? h.amount), 0);
+        stats.push({
+          bid,
+          bondId: info.bondId,
+          before,
+          after: afterRow.stackCount,
+          rem,
+          surplus: rem - predSum,
+          room: rem - minSum,
+        });
       }
-      if (chosenBid == null) chosenBid = tiedTopIds.find((bid) => (remaining.get(bid) ?? 0) > 0) ?? null;
-      if (chosenBid != null) {
-        const info = this.bondByIdentifier.get(chosenBid);
-        if (info) {
-          for (const { unit, count, srcOverride } of mostLayerCandidates) {
-            this.pushPred(fixed, info.bondId, srcOverride
-              ? { ...srcOverride, amount: count }
-              : {
-                  key: this.charSourceKey(unit),
-                  kind: 'char',
-                  name: unit.name,
-                  av: unit.av || undefined,
-                  note: this.charSourceNote(unit),
-                  channel: 'prep_fin',
-                  amount: count,
-                });
+
+      const toMostHit = (c: (typeof mostLayerCandidates)[number]): PredictedHit =>
+        c.srcOverride
+          ? { ...c.srcOverride, amount: c.count }
+          : {
+              key: this.charSourceKey(c.unit),
+              kind: 'char',
+              name: c.unit.name,
+              av: c.unit.av || undefined,
+              note: this.charSourceNote(c.unit),
+              channel: 'prep_fin',
+              amount: c.count,
+            };
+
+      const totalMost = mostLayerCandidates.reduce((s, c) => s + c.count, 0);
+      const feasibleAll = stats.filter((s) => s.rem >= totalMost && s.after - totalMost >= maxBefore);
+      const byPref = (a: (typeof stats)[number], b: (typeof stats)[number]): number =>
+        Number(b.before === maxBefore) - Number(a.before === maxBefore)
+        || b.before - a.before
+        || (a.surplus - totalMost) - (b.surplus - totalMost);
+
+      // 优先单盟约精确闭合（surplus === totalMost），其次 surplus >= totalMost（兼顾重点监护或弹性项欠估）
+      const coverSingle =
+        feasibleAll.filter((s) => s.surplus === totalMost).sort(byPref)[0]
+        ?? feasibleAll.filter((s) => s.surplus >= totalMost).sort(byPref)[0]
+        ?? null;
+
+      if (coverSingle) {
+        for (const c of mostLayerCandidates) this.pushPred(fixed, coverSingle.bondId, toMostHit(c));
+      } else {
+        // 多名夏栎/星源在结算中途跨越最高层阈值时，可能分别落到不同合法盟约
+        let splitAssigned = false;
+        if (mostLayerCandidates.length > 1 && mostLayerCandidates.length <= 8) {
+          const splitPool = stats.filter((s) => s.surplus > 0 && s.rem > 0);
+          const assignedSum = new Array<number>(splitPool.length).fill(0);
+          const choice = new Array<number>(mostLayerCandidates.length).fill(-1);
+          const solve = (idx: number, requireExact: boolean): boolean => {
+            if (idx === mostLayerCandidates.length) {
+              return splitPool.every((s, j) => {
+                const used = assignedSum[j];
+                if (used === 0) return true;
+                if (requireExact && used !== s.surplus) return false;
+                return s.rem >= used && s.after - used >= maxBefore;
+              });
+            }
+            const cnt = mostLayerCandidates[idx].count;
+            for (let j = 0; j < splitPool.length; j++) {
+              const s = splitPool[j];
+              if (assignedSum[j] + cnt > s.surplus) continue;
+              if (s.after - (assignedSum[j] + cnt) < maxBefore) continue;
+              assignedSum[j] += cnt;
+              choice[idx] = j;
+              if (solve(idx + 1, requireExact)) return true;
+              assignedSum[j] -= cnt;
+              choice[idx] = -1;
+            }
+            return false;
+          };
+          if (splitPool.length >= 2 && (solve(0, true) || solve(0, false))) {
+            for (let i = 0; i < mostLayerCandidates.length; i++) {
+              this.pushPred(fixed, splitPool[choice[i]].bondId, toMostHit(mostLayerCandidates[i]));
+            }
+            splitAssigned = true;
+          }
+        }
+        if (!splitAssigned) {
+          // 兜底：存在弹性项高估（room >= totalMost）或部分命中（rem > 0）时，按结算前最高层优先落账
+          const fallback =
+            feasibleAll.filter((s) => s.room >= totalMost).sort((a, b) =>
+              Number(b.before === maxBefore) - Number(a.before === maxBefore) || b.surplus - a.surplus || b.before - a.before
+            )[0]
+            ?? stats.filter((s) => s.before === maxBefore && s.rem > 0)[0]
+            ?? null;
+          if (fallback) {
+            for (const c of mostLayerCandidates) this.pushPred(fixed, fallback.bondId, toMostHit(c));
           }
         }
       }

@@ -320,4 +320,70 @@ assert(totalBoss > 900, `Boss 战层数应被明标，实际 ${totalBoss}`);
   }
 }
 
+// 重点断言 7：休整期结束 SERVER_ADD_BOND_ACTIVATED_MOST_LAYER（星源/夏栎）结算中途反超最高层
+{
+  // 7a) 真实录包 2026-12-19 三船光平：R6 休整结束迷迭香(+10)先将助力推至 10 超过灵巧(6)，星源★(+4)叠入助力
+  const attrMifune = [...byName.entries()].find(([n]) => n.includes('2026-12-19_12-57-47'))?.[1];
+  assert(attrMifune, '应找到 2026-12-19_12-57-47 录包');
+  const deput = attrMifune.bonds.find((b) => b.bondId === 'deputShip');
+  assert(deput && deput.total === 83, `三船光平助力应为 83 层，实际 ${deput?.total}`);
+  assert.equal(deput.residualStacks, 0, '三船光平助力残差应为 0');
+  assert.equal(deput.sources.find((s) => s.name === '星源')?.stacks, 16, '三船光平助力中星源应归因 16 层（R6–R9 各 +4）');
+
+  // 7b) 合成校验：单星源★反超、多干员(夏栎+星源★)中途反超拆分、以及低层盟约不可冒领防护
+  const deputId = latest.bonds.get('deputShip').identifier;
+  const skillId = latest.bonds.get('skillfulShip').identifier;
+  const mkTable = (skillStack, deputStack) => ({
+    rows: [
+      { identifier: skillId, active: true, count: 2, charCount: 2, tier: 1, stackCount: skillStack, maxCount: 2 },
+      { identifier: deputId, active: true, count: 2, charCount: 2, tier: 1, stackCount: deputStack, maxCount: 2 },
+    ],
+  });
+  const uClick = { id: 144, chess: 162, name: '卡达', av: 'char_328_cammou', golden: false, lv: 1, x: 3, y: 3, dn: 1, equipChesses: [] };
+  const uRosm = { id: 379, chess: 140, name: '迷迭香', av: 'char_391_rosmon', golden: false, lv: 5, x: 4, y: 4, dn: 1, equipChesses: [] };
+  const uMirror = { id: 142, chess: 286, name: '镜匠', av: 'char_4169_caledo', golden: false, lv: 1, x: 3, y: 5, dn: 1, equipChesses: [] };
+  const uAstgG = { id: 378, chess: 269, name: '星源', av: 'char_135_halo', golden: true, lv: 2, x: 4, y: 5, dn: 1, equipChesses: [] };
+  const uQuercus = { id: 196, chess: 196, name: '夏栎', av: 'char_492_quercu', golden: false, lv: 1, equipChesses: [] };
+
+  const runPrepFin = (roster, beforeStacks, afterStacks) => {
+    const attr = new CovenantAttributor(latest);
+    attr.onBondSync({
+      source: '306',
+      table: mkTable(beforeStacks[0], beforeStacks[1]),
+      round: 6,
+      prevPhase: 'prep',
+      nextPhase: 'prep',
+      prevRoster: null,
+      nextRoster: roster,
+    });
+    attr.onBondSync({
+      source: '302',
+      table: mkTable(afterStacks[0], afterStacks[1]),
+      round: 6,
+      prevPhase: 'prep',
+      nextPhase: 'battle',
+      prevRoster: roster,
+      nextRoster: roster,
+    });
+    return attr.snapshot();
+  };
+
+  // 单星源★反超：灵巧 6->10(+4=卡达1+镜匠1+助力2)，助力 0->17(+17=迷迭香10+镜匠1+助力2+星源★4)
+  const snapCross = runPrepFin({ board: [uClick, uRosm, uMirror, uAstgG], bench: [], itemChesses: new Map() }, [6, 0], [10, 17]);
+  assert.equal(snapCross.totalResidual, 0, '单星源★中途反超应 0 残差');
+  assert.equal(snapCross.bonds.find((b) => b.bondId === 'deputShip')?.sources.find((s) => s.name === '星源')?.stacks, 4);
+  assert.equal(snapCross.bonds.find((b) => b.bondId === 'skillfulShip')?.sources.find((s) => s.name === '星源'), undefined);
+
+  // 多干员拆分：整备区夏栎(+1)先叠灵巧(6->7)，迷迭香(+10)推高助力后星源★(+4)叠助力
+  const snapSplit = runPrepFin({ board: [uClick, uRosm, uMirror, uAstgG], bench: [uQuercus], itemChesses: new Map() }, [6, 0], [11, 17]);
+  assert.equal(snapSplit.totalResidual, 0, '夏栎+星源★跨盟约拆分应 0 残差');
+  assert.equal(snapSplit.bonds.find((b) => b.bondId === 'skillfulShip')?.sources.find((s) => s.name === '夏栎')?.stacks, 1);
+  assert.equal(snapSplit.bonds.find((b) => b.bondId === 'deputShip')?.sources.find((s) => s.name === '星源')?.stacks, 4);
+
+  // 不可行低层防护：灵巧=20，助力无迷迭香仅到 6（6-4=2 < 20），绝不能把星源★错误归因给助力
+  const snapGuard = runPrepFin({ board: [uAstgG], bench: [], itemChesses: new Map() }, [20, 0], [22, 6]);
+  assert.equal(snapGuard.bonds.find((b) => b.bondId === 'deputShip')?.sources.find((s) => s.name === '星源'), undefined);
+  assert.equal(snapGuard.bonds.find((b) => b.bondId === 'deputShip')?.residualStacks, 4, '不满足最高层可达边界的差额必须保留为残差');
+}
+
 console.log(`PASS test-attribution: ${records.length} 局全部守恒，累计 ${totalTracked} 层（验证精确 ${totalVerified} 层 + Boss 战 ${totalBoss} 层，残差 ${totalResidual} 层）`);
