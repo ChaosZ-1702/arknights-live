@@ -478,6 +478,75 @@ export function chessName(data: ChessData, chess: number): string {
   return `#${chess}`;
 }
 
+export interface ChessLoadoutIdentity {
+  charId: string;
+  charType: number;
+}
+
+export interface ResolvedUnitIdentity {
+  /** 实际展示名（替补为预备干员名，DIY 为实际干员名，普通为棋子名） */
+  name: string;
+  /** 实际头像 charId；装备为空串 */
+  av: string;
+  /** 基础棋子键（如 `chess_char_6_19_a`，用于盟约去重、合成继承、特质反查等） */
+  baseKey: string;
+  /** 若为替补（charType === 1），记录被替换的原干员名（如 `缪尔赛思`） */
+  standInFor?: string;
+}
+
+export type SeatChessResolver = (seat: number | null, chess: number) => ResolvedUnitIdentity;
+
+/** 棋子号 → 基础棋子键（精锐 `_b` 归一化到 `_a`）。 */
+export function baseChessKey(data: ChessData, chess: number): string {
+  const key = data.charIds.get(chess) ?? data.itemIds.get(chess) ?? '';
+  return (key && data.upgradeOf.get(key)) || key;
+}
+
+/** 结合单座位 300 编队池配置解析棋子的实际展示名、头像与替补元信息。 */
+export function resolveChessIdentity(
+  data: ChessData,
+  chess: number,
+  loadout?: ChessLoadoutIdentity | null,
+): ResolvedUnitIdentity {
+  const key = data.charIds.get(chess);
+  if (!key) {
+    return {
+      name: chessName(data, chess),
+      av: '',
+      baseKey: data.itemIds.get(chess) ?? '',
+    };
+  }
+  const baseKey = data.upgradeOf.get(key) ?? key;
+  if (loadout?.charType === 1 && loadout.charId) {
+    const name = data.charNames.get(loadout.charId) ?? chessName(data, chess);
+    const origName = data.names.get(baseKey) ?? data.names.get(key) ?? chessName(data, chess);
+    return {
+      name,
+      av: loadout.charId,
+      baseKey,
+      ...(origName && origName !== name ? { standInFor: origName } : {}),
+    };
+  }
+  if (loadout?.charType === 3 && loadout.charId) {
+    return {
+      name: data.charNames.get(loadout.charId) ?? chessName(data, chess),
+      av: loadout.charId,
+      baseKey,
+    };
+  }
+  const directAv = data.avatars.get(chess);
+  let av = directAv ?? '';
+  if (!av) {
+    const diy = /chess_char_(\d+)_diy(\d+)/.exec(key);
+    if (diy) av = data.diySlotChar.get(`${diy[1]}:${diy[2]}`) ?? '';
+  }
+  return {
+    name: chessName(data, chess),
+    av,
+    baseKey,
+  };
+}
+
 export function isGolden(data: ChessData, chess: number): boolean {
   const key = data.charIds.get(chess) ?? data.itemIds.get(chess);
   return !!key && data.upgraded.has(key);

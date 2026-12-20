@@ -485,7 +485,7 @@ function snapshotSig(s: SimSnapshot, seeds: number): string {
     rs: s.roundStats,
     wave: s.waveActions,
     board: s.board.map((u) => [u.uid, u.chessId, u.x, u.y, u.dir, u.items, u.loadout?.skillIndex, u.loadout?.currentEquip, u.loadout?.potentialRank, u.loadout?.cultivateEffectId, u.loadout?.charId, u.loadout?.charType]),
-    bench: s.bench.map((u) => [u.uid, u.chessId, u.slot, u.items]),
+    bench: s.bench.map((u) => [u.uid, u.chessId, u.slot, u.items, u.loadout?.charId, u.loadout?.charType]),
     summons: s.summons,
     bonds: s.bonds,
   });

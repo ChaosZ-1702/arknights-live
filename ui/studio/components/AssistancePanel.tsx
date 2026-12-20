@@ -416,7 +416,7 @@ export function AssistancePanel({ assetsBase, state, onSeekAt }: Props) {
                                   <span
                                     key={`${op.entityId ?? op.name}-${i}`}
                                     class={`st-ico-chip ${op.elite ? 'elite' : ''}`}
-                                    title={`${op.name}${op.elite ? '★' : ''} 击杀 ${op.count} 只`}
+                                    title={`${op.name}${op.elite ? '★' : ''}${op.standInFor ? `（替补·${op.standInFor}）` : ''} 击杀 ${op.count} 只`}
                                   >
                                     {op.av ? (
                                       <img src={`${assetsBase}/operator-avatars/${op.av}.png`} alt={op.name} />

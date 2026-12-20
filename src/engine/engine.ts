@@ -8,7 +8,18 @@
  *  - 每产生一个「操作步」就带一份完整状态快照，供侧栏逐步播放。
  */
 
-import { ChessData, chessLevel, chessName, chessTier, classifyWaveEnemyType, isGolden, shortName } from './chess';
+import {
+  ChessData,
+  ResolvedUnitIdentity,
+  baseChessKey,
+  chessLevel,
+  chessName,
+  chessTier,
+  classifyWaveEnemyType,
+  isGolden,
+  resolveChessIdentity,
+  shortName,
+} from './chess';
 import {
   Offer,
   Roster,
@@ -103,6 +114,8 @@ export interface ShopCell {
   av?: string;
   /** 阶数 1–6（干员 1–6、装备 1–5），0 = 未知 */
   tier?: number;
+  /** 若为预备/补位干员，记录被替换的原干员名 */
+  standInFor?: string;
 }
 
 /** 干员/装备视图共用的图标字段 */
@@ -115,6 +128,8 @@ export interface IconFields {
   lv: number;
   /** 装备全名（和 eq 一一对应，用来查图标） */
   eqn: string[];
+  /** 若为预备/补位干员，记录被替换的原干员名 */
+  standInFor?: string;
 }
 
 /** 场上/备战席共用的字段（棋盘格多 x/y，备战席多 slot） */
@@ -450,6 +465,7 @@ export interface SimUnitSnapshot {
   baseChessId: string;
   charId: string;
   name: string;
+  standInFor?: string;
   x: number;
   y: number;
   dir: number;
@@ -714,8 +730,10 @@ export class LiveEngine {
   private roster: Roster | null = null;
   /** 每件装备最后一次挂在谁身上（退回备战席时的排队顺序） */
   private lastOwner = new Map<number, { unit: number; idx: number }>();
-  /** 实体号 → 名字（含已经消失的实体，合成继承位置时要查） */
+  /** 实体号 → 名字（含已经消失的实体，日志查名用） */
   private nameOf = new Map<number, string>();
+  /** 实体号 → 基础棋子键（合成继承空位时按基础棋子匹配，避免同款替补串位） */
+  private baseKeyOf = new Map<number, string>();
   private layout: UnitPos[] = [];
   private layoutSig = '';
   private state: ViewState = emptyState();
@@ -767,6 +785,7 @@ export class LiveEngine {
   private teammates = new Map<number, PlayerBoardView>();
   private playerProfiles = new Map<number, PlayerProfileView>();
   private playerLoadouts = new Map<number, ChessOperatorLoadout[]>();
+  private playerLoadoutByKey = new Map<number, Map<string, ChessOperatorLoadout>>();
   private teammateBonds = new Map<number, { at: number; rows: Map<number, BondState> }>();
   private teammateUnits = new Map<number, UnitPos[]>();
   private teammateRosters = new Map<number, { chars: RosterChar[]; items: RosterItem[] }>();
@@ -791,11 +810,12 @@ export class LiveEngine {
      */
     seatConfirmed = false,
   ) {
-    this.damageTracker = new DamageTracker(data);
+    const seatResolver = (seat: number | null, chess: number): ResolvedUnitIdentity => this.resolveUnit(seat, chess);
+    this.damageTracker = new DamageTracker(data, seatResolver);
     this.state.damage = this.damageTracker.rounds;
-    this.assistTracker = new AssistTracker(data);
+    this.assistTracker = new AssistTracker(data, seatResolver);
     this.state.assistances = this.assistTracker.rounds;
-    this.attributor = new CovenantAttributor(data);
+    this.attributor = new CovenantAttributor(data, (chess) => this.resolveUnit(this.seatUsed, chess));
     this.state.gameVersion = data.version ?? null;
     this.bondIdentifiers = new Set([...data.bonds.values()].map((bond) => bond.identifier));
     if (seatConfirmed) {
@@ -943,9 +963,11 @@ export class LiveEngine {
       if (!chessId) continue;
       const baseChessId = this.data.upgradeOf.get(chessId) ?? chessId;
       const charId = this.data.avatars.get(ch.chess) ?? '';
-      const loadout = seatLoadouts.find((e) => e.chessId === baseChessId)
+      const loadout = this.playerLoadoutByKey.get(seat)?.get(baseChessId)
+        ?? seatLoadouts.find((e) => e.chessId === baseChessId)
         ?? (charId ? seatLoadouts.find((e) => e.charId === charId) : undefined)
         ?? null;
+      const resolved = resolveChessIdentity(this.data, ch.chess, loadout);
       const items = ch.equips
         .map((eid) => {
           const it = itemByEnt.get(eid);
@@ -961,8 +983,9 @@ export class LiveEngine {
           uid: ch.entityId,
           chessId,
           baseChessId,
-          charId: loadout?.charId || charId,
-          name: chessName(this.data, ch.chess),
+          charId: loadout?.charId || resolved.av || charId,
+          name: resolved.name,
+          ...(resolved.standInFor ? { standInFor: resolved.standInFor } : {}),
           x: pos.x,
           y: pos.y,
           dir: pos.d,
@@ -975,8 +998,9 @@ export class LiveEngine {
           uid: ch.entityId,
           chessId,
           baseChessId,
-          charId: loadout?.charId || charId,
-          name: chessName(this.data, ch.chess),
+          charId: loadout?.charId || resolved.av || charId,
+          name: resolved.name,
+          ...(resolved.standInFor ? { standInFor: resolved.standInFor } : {}),
           x: pos?.x ?? 0,
           y: pos?.y ?? -slot,
           dir: 1,
@@ -1332,6 +1356,8 @@ export class LiveEngine {
     this.teammates.clear();
     this.playerProfiles.clear();
     this.playerLoadouts.clear();
+    this.playerLoadoutByKey.clear();
+    this.baseKeyOf.clear();
     this.teammateBonds.clear();
     this.teammateUnits.clear();
     this.teammateRosters.clear();
@@ -1366,6 +1392,7 @@ export class LiveEngine {
     }
     for (const group of parseChessLoadouts(frame.data)) {
       this.playerLoadouts.set(group.seat, group.entries);
+      this.playerLoadoutByKey.set(group.seat, new Map(group.entries.map((e) => [e.chessId, e])));
     }
     this.refreshCovenants();
     const validTypes = new Set(Object.keys(this.data.enemyPool?.types ?? {}));
@@ -1375,10 +1402,23 @@ export class LiveEngine {
     this.roundEnemyTypes.clear();
     this.refreshEnemyPool();
     const map = parseDiyMap(frame.data);
-    if (!map.size) return;
     // 300 是这一局的棋子表：先清空，避免上一局的自选映射残留（槽位编号是每局重新分配的）
     this.data.diySlotChar.clear();
     for (const [slot, charId] of map) this.data.diySlotChar.set(slot, charId);
+    this.syncMyDiyFallback();
+  }
+
+  /** 将本机 300 编队池中的 DIY 槽位补充写入 diySlotChar，避免多人同槽选不同干员时无 seat 兜底丢失。 */
+  private syncMyDiyFallback(): void {
+    const seat = this.mySeat;
+    if (seat == null) return;
+    const entries = this.playerLoadouts.get(seat);
+    if (!entries?.length) return;
+    for (const e of entries) {
+      if (e.charType !== 3 || !e.charId) continue;
+      const m = /chess_char_(\d+)_diy(\d+)/.exec(e.chessId);
+      if (m) this.data.diySlotChar.set(`${m[1]}:${m[2]}`, e.charId);
+    }
   }
 
   private enemyPoolModeInfo(): { single: boolean; normalMax: number } {
@@ -1508,7 +1548,7 @@ export class LiveEngine {
     if (this.decisionKind === 'equip') {
       const hit = [...this.data.charIds.entries()].find(([, k]) => k === id) ??
         [...this.data.itemIds.entries()].find(([, k]) => k === id);
-      return hit ? chessName(this.data, hit[0]) : (info?.n ?? id);
+      return hit ? this.resolveUnit(this.seatUsed, hit[0]).name : (info?.n ?? id);
     }
     return info?.n ?? id;
   }
@@ -1864,6 +1904,7 @@ export class LiveEngine {
     if (signal && frame.data[0] >= 1) {
       this.mySeat = frame.data[0];
       this.state.mySeat = this.mySeat;
+      this.syncMyDiyFallback();
     }
     // 在生成本包的任何事件之前更新盟约，确保决策/回合事件快照也带着本次同步值。
     if (this.mySeat == null) {
@@ -1871,6 +1912,7 @@ export class LiveEngine {
       if (byLayout != null) {
         this.mySeat = byLayout;
         this.state.mySeat = byLayout;
+        this.syncMyDiyFallback();
       }
     }
     const seatKnown = this.mySeat != null;
@@ -2072,6 +2114,7 @@ export class LiveEngine {
     if (this.mySeat == null && (this.viewSeat == null || this.viewSeat === seat)) {
       this.mySeat = seat;
       this.state.mySeat = seat;
+      this.syncMyDiyFallback();
     }
     if (seat !== this.seatUsed) {
       // 看队友时服务器下发的 306 是**队友的**状态：记下队友的实时棋盘、盟约与策略并只提示正在看谁，绝不覆盖自己的棋盘/货架
@@ -2576,7 +2619,7 @@ export class LiveEngine {
       const pickPos = ordered.findIndex((o) => o.index === slot);
       const pickedChess = ordered[pickPos]?.chess;
       this.attributor.onClientAction(317, frame.t, { buyChess: pickedChess });
-      const name = chessName(this.data, pickedChess ?? 0);
+      const name = this.resolveUnit(this.seatUsed, pickedChess ?? 0).name;
       this.state.picked = pickPos >= 0 ? pickPos : null;
       this.emit(out, frame.t, 'pick', `三选一 → ${name}`,
         `候选 ` + this.state.options?.join(' / '));
@@ -2732,8 +2775,12 @@ export class LiveEngine {
       c.equips.forEach((e, idx) => this.lastOwner.set(e, { unit: c.entityId, idx }));
     }
     // 全局实体名表：合成/卖出之后实体已经不在当前拥有表里了，但布局（327）里还留着它的旧位置，
-    // 要靠这个名字才知道「这个空格原来是哪只干员的」——★b 就继承那一格。只查当前拥有表会拿到 #116。
-    for (const c of roster.chars) this.nameOf.set(c.entityId, chessName(this.data, c.chess));
+    // 要靠 baseKeyOf 才知道「这个空格原来是哪张棋子的」——★b 就继承那一格。只查当前拥有表会拿到 #116。
+    for (const c of roster.chars) {
+      const info = this.resolveUnit(this.seatUsed, c.chess);
+      this.nameOf.set(c.entityId, info.name);
+      if (info.baseKey) this.baseKeyOf.set(c.entityId, info.baseKey);
+    }
     for (const i of roster.items) this.nameOf.set(i.entityId, chessName(this.data, i.chess));
     this.roster = roster;
     if (prev) {
@@ -2746,7 +2793,7 @@ export class LiveEngine {
         const baseChess = Number([...this.data.charIds.entries()].find(([, k]) => k === baseKey)?.[0]);
         const eaten = prev.chars.filter((p) => p.chess === baseChess && !roster.chars.some((x) => x.entityId === p.entityId));
         if (!eaten.length) continue;
-        this.emit(out, at, 'merge', `三连合成 ${chessName(this.data, c.chess)}★2`,
+        this.emit(out, at, 'merge', `三连合成 ${this.resolveUnit(this.seatUsed, c.chess).name}★2`,
           `吃掉 ${eaten.length} 只同名副本`);
       }
     }
@@ -2762,22 +2809,24 @@ export class LiveEngine {
       }
       this.candidatesKey = key;
       const ordered = [...offers].sort((a, b) => b.index - a.index);
-      const names = ordered.map((o) => chessName(this.data, o.chess));
+      const resolved = ordered.map((o) => this.resolveUnit(this.seatUsed, o.chess));
+      const names = resolved.map((r) => r.name);
       const kind = names.every((n, i) => chessLevel(this.data, ordered[i].chess) != null) ? 'char' : 'item';
       this.candidates = { offers, at, key };
       this.state.options = names;
       this.state.picked = null;
       this.state.note = kind === 'char' ? '三选一 · 3 名干员（0 金）' : '三选一 · 3 件装备（0 金）';
-      this.state.shop = ordered.map((o) => ({
+      this.state.shop = ordered.map((o, idx) => ({
         i: o.index,
-        n: chessName(this.data, o.chess),
+        n: resolved[idx].name,
         p: 0,
         lv: chessLevel(this.data, o.chess),
         lock: false,
         chess: o.chess,
         kind: this.data.charIds.has(o.chess) ? ('char' as const) : ('item' as const),
-        av: this.avatarOf(o.chess),
+        av: resolved[idx].av,
         tier: chessTier(this.data, o.chess),
+        ...(resolved[idx].standInFor ? { standInFor: resolved[idx].standInFor } : {}),
       }));
       this.state.shopSlots = slotsFor(this.state.term);
       this.emit(out, at, 'choices', '三选一（候选）', names.join(' / '));
@@ -2786,7 +2835,7 @@ export class LiveEngine {
     if (this.awaitingRestore) {
       this.awaitingRestore = false;
       this.applyShopCells(offers);
-      this.emit(out, at, 'restore', '三选一结束 · 商店复原', findShopDiff(this.state.shop, offers, this.data));
+      this.emit(out, at, 'restore', '三选一结束 · 商店复原', findShopDiff(this.state.shop, offers, (c) => this.resolveUnit(this.seatUsed, c).name));
       return;
     }
     this.applyShopCells(offers);
@@ -2797,17 +2846,21 @@ export class LiveEngine {
     this.state.options = null;
     this.state.picked = null;
     this.state.shop = offers
-      .map((o) => ({
-        i: o.index,
-        n: chessName(this.data, o.chess),
-        p: o.price,
-        lv: chessLevel(this.data, o.chess),
-        lock: o.flag !== 0,
-        chess: o.chess,
-        kind: this.data.charIds.has(o.chess) ? ('char' as const) : ('item' as const),
-        av: this.avatarOf(o.chess),
-        tier: chessTier(this.data, o.chess),
-      }))
+      .map((o) => {
+        const info = this.resolveUnit(this.seatUsed, o.chess);
+        return {
+          i: o.index,
+          n: info.name,
+          p: o.price,
+          lv: chessLevel(this.data, o.chess),
+          lock: o.flag !== 0,
+          chess: o.chess,
+          kind: this.data.charIds.has(o.chess) ? ('char' as const) : ('item' as const),
+          av: info.av,
+          tier: chessTier(this.data, o.chess),
+          ...(info.standInFor ? { standInFor: info.standInFor } : {}),
+        };
+      })
       .sort((a, b) => a.i - b.i);
     this.state.shopSlots = slotsFor(this.state.term);
   }
@@ -2874,9 +2927,10 @@ export class LiveEngine {
       }
       const c = charMap.get(e);
       if (!c) continue;
+      const info = this.resolveUnit(this.seatUsed, c.chess);
       const row = {
         id: e,
-        n: chessName(this.data, c.chess),
+        n: info.name,
         star: isGolden(this.data, c.chess) ? 'b' : '',
         eq: equipsOf(c, itemMap, this.data),
         eqn: equipNamesOf(c, itemMap, this.data),
@@ -2892,29 +2946,29 @@ export class LiveEngine {
       }
     }
 
-    // 空出来的位置（合成/卖出后 327 还没重发）
+    // 空出来的位置（合成/卖出后 327 还没重发）：优先按基础棋子键匹配，防止同款替补串位
     const vacated = new Map<string, UnitPos>();
     for (const u of this.layout) {
       if (u.f !== 0) continue;
       if (owned.has(u.e)) continue;
-      const name = this.entityName(u.e);
-      if (!name) continue;
-      const cur = vacated.get(name);
+      const matchKey = this.entityBaseKey(u.e) || this.entityName(u.e);
+      if (!matchKey) continue;
+      const cur = vacated.get(matchKey);
       const onField = u.x >= 1 && u.y >= 1;
       const curField = cur ? cur.x >= 1 && cur.y >= 1 : false;
-      if (!cur || (onField && !curField) || (onField === curField && u.e < cur.e)) vacated.set(name, u);
+      if (!cur || (onField && !curField) || (onField === curField && u.e < cur.e)) vacated.set(matchKey, u);
     }
 
     // 拥有表有、布局还没有的干员
     const unplacedChars = chars.filter((c) => !placed.has(c.entityId));
     unplacedChars.sort((a, b) => a.entityId - b.entityId);
     for (const c of unplacedChars) {
-      const name = chessName(this.data, c.chess);
+      const info = this.resolveUnit(this.seatUsed, c.chess);
       const isB = isGolden(this.data, c.chess);
-      const cand = isB ? takeVacated(vacated, name) : null;
+      const cand = isB ? takeVacated(vacated, info.baseKey || info.name) : null;
       const row = {
         id: c.entityId,
-        n: name,
+        n: info.name,
         star: isB ? 'b' : '',
         eq: equipsOf(c, itemMap, this.data),
         eqn: equipNamesOf(c, itemMap, this.data),
@@ -2979,6 +3033,7 @@ export class LiveEngine {
 
   /** 将任意座位的拥有表与布局转换成展示结构（不碰本机 sticky / roster / state）。 */
   private buildPlayerLayout(
+    seat: number,
     chars: RosterChar[],
     items: RosterItem[],
     units: UnitPos[],
@@ -3015,21 +3070,22 @@ export class LiveEngine {
           n: shortName(chessName(this.data, chess)),
           gold: isGolden(this.data, chess),
           full: chessName(this.data, chess),
-          ...this.iconOf(chess),
+          ...this.iconOf(chess, seat),
         });
         continue;
       }
       const c = charMap.get(e);
       if (!c) continue;
+      const info = this.resolveUnit(seat, c.chess);
       const row = {
         id: e,
-        n: chessName(this.data, c.chess),
+        n: info.name,
         star: isGolden(this.data, c.chess) ? 'b' : '',
         eq: equipsOf(c, itemMap, this.data),
         eqn: equipNamesOf(c, itemMap, this.data),
         d: ARROWS[u.d] ?? '',
         dn: u.d,
-        ...this.iconOf(c.chess),
+        ...this.iconOf(c.chess, seat),
       };
       if (u.x >= 1 && u.y >= 1) board.push({ x: u.x, y: u.y, ...row });
       else {
@@ -3043,16 +3099,17 @@ export class LiveEngine {
       const slot = firstFree(usedChar);
       if (slot == null) break;
       usedChar.add(slot);
+      const info = this.resolveUnit(seat, c.chess);
       bench.push({
         slot,
         id: c.entityId,
-        n: chessName(this.data, c.chess),
+        n: info.name,
         star: isGolden(this.data, c.chess) ? 'b' : '',
         eq: equipsOf(c, itemMap, this.data),
         eqn: equipNamesOf(c, itemMap, this.data),
         d: '',
         dn: -1,
-        ...this.iconOf(c.chess),
+        ...this.iconOf(c.chess, seat),
       });
     }
     for (const it of items) {
@@ -3066,7 +3123,7 @@ export class LiveEngine {
         n: shortName(chessName(this.data, it.chess)),
         gold: isGolden(this.data, it.chess),
         full: chessName(this.data, it.chess),
-        ...this.iconOf(it.chess),
+        ...this.iconOf(it.chess, seat),
       });
     }
     board.sort((a, b) => (a.y - b.y) || (a.x - b.x));
@@ -3077,6 +3134,7 @@ export class LiveEngine {
 
   /** 379 仅携带上阵干员与装备列表（无棋盘坐标），转换为看板用 UnitCore[]，保留已知朝向。 */
   private buildLineupFromChars(
+    seat: number,
     chars: RosterChar[],
     items: RosterItem[],
     units: UnitPos[],
@@ -3085,15 +3143,16 @@ export class LiveEngine {
     const unitMap = new Map(units.filter((u) => u.f === 0).map((u) => [u.e, u]));
     return chars.map((c) => {
       const u = unitMap.get(c.entityId);
+      const info = this.resolveUnit(seat, c.chess);
       return {
         id: c.entityId,
-        n: chessName(this.data, c.chess),
+        n: info.name,
         star: isGolden(this.data, c.chess) ? 'b' : '',
         eq: equipsOf(c, itemMap, this.data),
         eqn: equipNamesOf(c, itemMap, this.data),
         d: u ? (ARROWS[u.d] ?? '') : '',
         dn: u ? u.d : -1,
-        ...this.iconOf(c.chess),
+        ...this.iconOf(c.chess, seat),
       };
     });
   }
@@ -3107,7 +3166,7 @@ export class LiveEngine {
     if (seat < 1 || seat > 4) return;
     const prev = this.teammates.get(seat);
     const live = this.playerLiveMeta.get(seat);
-    const lineup = this.buildLineupFromChars(chars, items, this.teammateUnits.get(seat) ?? []);
+    const lineup = this.buildLineupFromChars(seat, chars, items, this.teammateUnits.get(seat) ?? []);
     this.teammates.set(seat, {
       seat,
       profile: this.playerProfiles.get(seat) ?? prev?.profile ?? null,
@@ -3151,7 +3210,7 @@ export class LiveEngine {
     this.teammateUnits.set(seat, units.map((u) => ({ ...u })));
     const prev = this.teammates.get(seat);
     const live = this.playerLiveMeta.get(seat);
-    const layout = this.buildPlayerLayout(chars, items, units);
+    const layout = this.buildPlayerLayout(seat, chars, items, units);
     const boardById = new Map(layout.board.map((u) => [u.id, u]));
     const lineup: UnitCore[] = [];
     for (const c of chars) {
@@ -3321,25 +3380,28 @@ export class LiveEngine {
     bench: ReadonlyArray<{ c: number; n: string }>,
     snapshot: { at: number; rows: Map<number, BondState> } | null,
   ): CovenantView[] {
-    const counts = new Map<string, Set<string>>();
-    const golden = new Set<string>();
-    const push = (id: string, name: string) => {
-      const set = counts.get(id) ?? counts.set(id, new Set()).get(id)!;
-      set.add(name);
+    // 按基础棋子键去重（而非显示名），避免两张不同棋子替补成同一预备干员时被误合并成 1 人
+    const counts = new Map<string, Map<string, string>>();
+    const golden = new Map<string, string>();
+    const push = (id: string, key: string, name: string) => {
+      const map = counts.get(id) ?? counts.set(id, new Map()).get(id)!;
+      if (!map.has(key)) map.set(key, name);
     };
     for (const u of board) {
-      for (const id of this.data.chessBonds.get(u.c) ?? []) push(id, u.n);
-      if (u.star) golden.add(u.n);
+      const k = baseChessKey(this.data, u.c) || u.n;
+      for (const id of this.data.chessBonds.get(u.c) ?? []) push(id, k, u.n);
+      if (u.star && !golden.has(k)) golden.set(k, u.n);
     }
     for (const u of bench) {
+      const k = baseChessKey(this.data, u.c) || u.n;
       for (const id of this.data.chessBonds.get(u.c) ?? []) {
-        if (this.data.bonds.get(id)?.bench) push(id, u.n);
+        if (this.data.bonds.get(id)?.bench) push(id, k, u.n);
       }
     }
     // 绝技（suntShip）：所有干员的精锐形态都算，棋子表里没有它的成员
     const out: CovenantView[] = [];
     for (const [id, bond] of this.data.bonds) {
-      const names = bond.mode === 'golden' ? [...golden] : [...(counts.get(id) ?? [])];
+      const names = bond.mode === 'golden' ? [...golden.values()] : [...(counts.get(id)?.values() ?? [])];
       const wire = snapshot?.rows.get(bond.identifier);
       const count = wire?.charCount ?? names.length;
       const t1 = bond.tiers[0] ?? 1;
@@ -3382,14 +3444,17 @@ export class LiveEngine {
         if (ch != null) equipChesses.push(ch);
       }
       const pos = posById.get(c.entityId);
+      const info = this.resolveUnit(this.seatUsed, c.chess);
       const unit: AttrUnitSnap = {
         id: c.entityId,
         chess: c.chess,
-        name: chessName(this.data, c.chess),
-        av: this.avatarOf(c.chess),
+        name: info.name,
+        av: info.av,
         lv: chessTier(this.data, c.chess),
         golden: isGolden(this.data, c.chess),
         equipChesses,
+        ...(info.baseKey ? { baseKey: info.baseKey } : {}),
+        ...(info.standInFor ? { standInFor: info.standInFor } : {}),
         ...(pos ? { x: pos.x, y: pos.y, dn: pos.d } : {}),
       };
       if (pos) board.push(unit);
@@ -3420,17 +3485,19 @@ export class LiveEngine {
     const rows = new Map<number, BondState>();
     const counts = new Map<string, Set<string>>();
     const golden = new Set<string>();
-    const push = (id: string, name: string) => {
+    const push = (id: string, key: string) => {
       const set = counts.get(id) ?? counts.set(id, new Set()).get(id)!;
-      set.add(name);
+      set.add(key);
     };
     for (const u of this.state.board) {
-      for (const id of this.data.chessBonds.get(u.c) ?? []) push(id, u.n);
-      if (u.star) golden.add(u.n);
+      const k = baseChessKey(this.data, u.c) || u.n;
+      for (const id of this.data.chessBonds.get(u.c) ?? []) push(id, k);
+      if (u.star) golden.add(k);
     }
     for (const u of this.state.bench) {
+      const k = baseChessKey(this.data, u.c) || u.n;
       for (const id of this.data.chessBonds.get(u.c) ?? []) {
-        if (this.data.bonds.get(id)?.bench) push(id, u.n);
+        if (this.data.bonds.get(id)?.bench) push(id, k);
       }
     }
     const useLineup = !this.state.layoutPending && (this.state.board.length > 0 || this.state.bench.length > 0);
@@ -3466,31 +3533,49 @@ export class LiveEngine {
   }
 
   /**
-   * 棋子 → 头像文件名。
-   *
-   * 自选编队（`chess_char_5_diy1_a`）的 charId 静态表里没有，只在这局的 300 号包里，
-   * 由 `diySlotChar` 按「费用:槽位」记着，所以要在这里再补一次。
+   * 按座位解析棋子的实际展示名、头像与替补元信息：
+   *  - charType=1（预备/补位干员）替换为对应原型/预备干员名与头像，并保留 standInFor（原干员名）；
+   *  - charType=3（自选 DIY）按该座位 300 编队池精确解析，不受其他玩家同槽位选不同干员影响；
+   *  - 缺 300 包时退回静态表与 diySlotChar 兜底。
    */
-  private avatarOf(chess: number): string {
-    const direct = this.data.avatars.get(chess);
-    if (direct) return direct;
-    const key = this.data.charIds.get(chess) ?? '';
-    const m = /chess_char_(\d+)_diy(\d+)/.exec(key);
-    return (m && this.data.diySlotChar.get(`${m[1]}:${m[2]}`)) || '';
+  private resolveUnit(seat: number | null, chess: number): ResolvedUnitIdentity {
+    const key = this.data.charIds.get(chess);
+    const baseKey = key ? (this.data.upgradeOf.get(key) ?? key) : '';
+    const loadout = seat != null && baseKey
+      ? this.playerLoadoutByKey.get(seat)?.get(baseKey) ?? null
+      : null;
+    return resolveChessIdentity(this.data, chess, loadout);
   }
 
-  /** 棋子 → 图标/阶数字段（干员有 av，装备没有） */
-  private iconOf(chess: number): { c: number; av: string; lv: number } {
-    return { c: chess, av: this.avatarOf(chess), lv: chessTier(this.data, chess) };
+  /** 棋子 → 头像文件名（支持按座位读取预备干员与自选 DIY）。 */
+  private avatarOf(chess: number, seat: number | null = this.seatUsed): string {
+    return this.resolveUnit(seat, chess).av;
+  }
+
+  /** 棋子 → 图标/阶数字段（干员有 av，替补带 standInFor，装备无 av）。 */
+  private iconOf(chess: number, seat: number | null = this.seatUsed): { c: number; av: string; lv: number; standInFor?: string } {
+    const info = this.resolveUnit(seat, chess);
+    return {
+      c: chess,
+      av: info.av,
+      lv: chessTier(this.data, chess),
+      ...(info.standInFor ? { standInFor: info.standInFor } : {}),
+    };
   }
 
   private entityName(e: number): string {
     const c = this.roster?.chars.find((x) => x.entityId === e);
-    if (c) return chessName(this.data, c.chess);
+    if (c) return this.resolveUnit(this.seatUsed, c.chess).name;
     const i = this.roster?.items.find((x) => x.entityId === e);
     if (i) return chessName(this.data, i.chess);
     // 已经消失的实体（被合成吃掉/卖掉）也要能查到名字
     return this.nameOf.get(e) ?? `#${e}`;
+  }
+
+  private entityBaseKey(e: number): string {
+    const c = this.roster?.chars.find((x) => x.entityId === e);
+    if (c) return baseChessKey(this.data, c.chess);
+    return this.baseKeyOf.get(e) ?? '';
   }
 
   private emit(
@@ -3804,12 +3889,12 @@ function summarizeLayout(units: UnitPos[]): string {
   return `场上 ${onBoard} · 备战席 ${bench} · 装备行 ${eq}`;
 }
 
-function findShopDiff(prevCells: ShopCell[], offers: Offer[], data: ChessData): string {
+function findShopDiff(prevCells: ShopCell[], offers: Offer[], resolveName: (chess: number) => string): string {
   const prev = new Map(prevCells.map((c) => [c.i, c]));
   const parts: string[] = [];
   for (const o of offers) {
     const p = prev.get(o.index);
-    const name = chessName(data, o.chess);
+    const name = resolveName(o.chess);
     if (!p) parts.push(`货架@${o.index} +${name}(${o.price}金)`);
     else if (p.n !== name || p.p !== o.price) parts.push(`货架@${o.index} ${p.n}→${name}`);
   }

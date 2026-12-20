@@ -208,7 +208,8 @@ export function BoardView(props: Props) {
     if (!entry) return null;
     const { unit, teammate, seat } = entry;
     const dirCls = unit.dn >= 0 ? DIR_CLASS[unit.dn] : undefined;
-    const title = `${teammate && seat ? `队友 ${seat}P · ` : ''}${unit.n}${unit.star ? '★' : ''} (${unit.d || '朝向未知'})${unit.eq.length ? ` · 装备：${unit.eq.join('、')}` : ''}`;
+    const standInHint = unit.standInFor ? `（替补·${unit.standInFor}）` : '';
+    const title = `${teammate && seat ? `队友 ${seat}P · ` : ''}${unit.n}${unit.star ? '★' : ''}${standInHint} (${unit.d || '朝向未知'})${unit.eq.length ? ` · 装备：${unit.eq.join('、')}` : ''}`;
     return (
       <>
         <div
@@ -406,7 +407,7 @@ export function BoardView(props: Props) {
                       <div
                         key={u.id}
                         class={`st-mini-unit ${u.star ? 'is-gold' : ''}`}
-                        title={`${u.n}${u.star ? '★' : ''}${u.eq.length ? ` [${u.eq.join('、')}]` : ''}`}
+                        title={`${u.n}${u.star ? '★' : ''}${u.standInFor ? `（替补·${u.standInFor}）` : ''}${u.eq.length ? ` [${u.eq.join('、')}]` : ''}`}
                       >
                         {u.av ? (
                           <img src={`${assetsBase}/operator-avatars/${u.av}.png`} alt={u.n} />

@@ -309,11 +309,16 @@ export function createSpecBuilder(mods) {
         ...built.fields,
       });
       ownerDefs.set(u.uid, { chessId: u.chessId, def: built.def, fields: built.fields });
+      const resolvedName = (built.fields.standIn || built.fields.diy)
+        ? (built.def.name || u.name || u.chessId)
+        : (u.name || built.def.name || u.chessId);
+      const standInFor = u.standInFor || (built.fields.standIn ? own(raw.chess, u.chessId)?.name : undefined);
       unitMetaByUid.set(u.uid, {
         uid: u.uid,
         chessId: u.chessId,
         charId: built.def.charId || u.charId || '',
-        name: u.name || built.def.name || u.chessId,
+        name: resolvedName,
+        ...(standInFor && standInFor !== resolvedName ? { standInFor } : {}),
         elite: u.chessId.endsWith('_b'),
       });
     }

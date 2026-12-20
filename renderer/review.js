@@ -1362,7 +1362,7 @@
           `<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:125px">` +
             `<input type="checkbox" class="js-chk" ${cfg.checked ? 'checked' : ''} />` +
             `<span class="ed-op-av" style="--c:${c}">${op.av ? `<img src="${R.avatarUrl(op.av)}" alt="" onerror="this.remove()">` : R.esc(op.name.slice(0, 1))}${cfg.elite ? '<i>★</i>' : ''}</span>` +
-            `<div class="ed-op-info"><b>${R.esc(op.name)}${op.isDiy ? '（自选）' : ''}</b><small>${statusTxt}${R.esc(dmgTxt)}</small></div>` +
+            `<div class="ed-op-info" title="${R.esc(op.standInFor ? `${op.name}（替补·${op.standInFor}）` : op.name)}"><b>${R.esc(op.name)}${op.isDiy ? '（自选）' : ''}${op.standInFor ? `（替补·${R.esc(op.standInFor)}）` : ''}</b><small>${statusTxt}${R.esc(dmgTxt)}</small></div>` +
           `</label>` +
           `<div class="ed-op-controls">` +
             `<select class="js-grp" title="归属小标分组">${grpOptions}</select>` +

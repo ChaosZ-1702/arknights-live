@@ -31,7 +31,7 @@ import {
 const require = createRequire(import.meta.url);
 const LIVE_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const { readRecord } = require(path.join(LIVE_ROOT, 'dist/engine/record.js'));
-const { loadChessData, chessName } = require(path.join(LIVE_ROOT, 'dist/engine/chess.js'));
+const { loadChessData, resolveChessIdentity } = require(path.join(LIVE_ROOT, 'dist/engine/chess.js'));
 const { resolveChessData } = require(path.join(LIVE_ROOT, 'dist/engine/version.js'));
 const { LiveEngine } = require(path.join(LIVE_ROOT, 'dist/engine/engine.js'));
 
@@ -94,6 +94,7 @@ function extractSeatBossSnapshot(eng, seat, round) {
     const loadout = seatLoadouts.find((e) => e.chessId === baseChessId)
       ?? (charId ? seatLoadouts.find((e) => e.charId === charId) : undefined)
       ?? null;
+    const resolved = resolveChessIdentity(data, ch.chess, loadout);
     const items = ch.equips
       .map((eid) => {
         const it = itemByEnt.get(eid);
@@ -109,8 +110,9 @@ function extractSeatBossSnapshot(eng, seat, round) {
         uid: ch.entityId,
         chessId,
         baseChessId,
-        charId: loadout?.charId || charId,
-        name: chessName(data, ch.chess),
+        charId: loadout?.charId || resolved.av || charId,
+        name: resolved.name,
+        ...(resolved.standInFor ? { standInFor: resolved.standInFor } : {}),
         x: pos.x,
         y: pos.y,
         dir: pos.d,
@@ -123,8 +125,9 @@ function extractSeatBossSnapshot(eng, seat, round) {
         uid: ch.entityId,
         chessId,
         baseChessId,
-        charId: loadout?.charId || charId,
-        name: chessName(data, ch.chess),
+        charId: loadout?.charId || resolved.av || charId,
+        name: resolved.name,
+        ...(resolved.standInFor ? { standInFor: resolved.standInFor } : {}),
         x: pos?.x ?? 0,
         y: pos?.y ?? -slot,
         dir: 1,
@@ -272,12 +275,15 @@ function buildBossPlayerInput(snapshot, ctx, mods, builder, { side, colOffset, k
       ...built.fields,
     });
     ownerDefs.set(u.uid, { chessId: u.chessId, def: built.def, fields: built.fields });
+    const resolvedName = (built.fields.standIn || built.fields.diy)
+      ? (built.def.name || u.name || u.chessId)
+      : (u.name || built.def.name || u.chessId);
     unitMetaByUid.set(u.uid, {
       uid: u.uid,
       seat: snapshot.seat,
       chessId: u.chessId,
       charId: built.def.charId || u.charId || '',
-      name: u.name || built.def.name || u.chessId,
+      name: resolvedName,
       elite: u.chessId.endsWith('_b'),
     });
   }

@@ -754,7 +754,7 @@ export function ReplayView(props: Props) {
                     class={`st-slot bench ${unit ? 'filled' : ''} ${unit?.star ? 'gold' : ''}`}
                     title={
                       unit
-                        ? `${unit.n}${unit.star ? '★' : ''}${unit.eq.length ? ` · 装备：${unit.eq.join('、')}` : ''} · 备战槽 ${slot}`
+                        ? `${unit.n}${unit.star ? '★' : ''}${unit.standInFor ? `（替补·${unit.standInFor}）` : ''}${unit.eq.length ? ` · 装备：${unit.eq.join('、')}` : ''} · 备战槽 ${slot}`
                         : `空备战槽 ${slot}`
                     }
                   >
@@ -817,7 +817,7 @@ export function ReplayView(props: Props) {
                     <div
                       key={`shop-${idx}`}
                       class={cls}
-                      title={cell ? `${cell.n} · ${cell.p} 资金${cell.lock ? '（已冻结）' : ''}` : '空货位'}
+                      title={cell ? `${cell.n}${cell.standInFor ? `（替补·${cell.standInFor}）` : ''} · ${cell.p} 资金${cell.lock ? '（已冻结）' : ''}` : '空货位'}
                     >
                       {cell && (
                         <>

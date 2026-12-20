@@ -217,7 +217,7 @@ function TeamTab({ state, assetsBase }: { state: ViewState; assetsBase: string }
 
             <div class="ov-avatar-grid">
               {units.slice(0, 10).map((u) => (
-                <div key={u.id} class={`ov-avatar-cell ${u.star ? 'is-elite' : ''}`} title={`${u.n}${u.eq.length ? ' · ' + u.eq.join('/') : ''}`}>
+                <div key={u.id} class={`ov-avatar-cell ${u.star ? 'is-elite' : ''}`} title={`${u.n}${u.standInFor ? `（替补·${u.standInFor}）` : ''}${u.eq.length ? ' · ' + u.eq.join('/') : ''}`}>
                   {u.av ? (
                     <img
                       src={avatarUrl(assetsBase, u.av)}

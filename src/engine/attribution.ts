@@ -10,7 +10,7 @@
  */
 
 import type { BondState, BondTable } from './bonds';
-import { AttributionRulesData, ChessData, GarrisonRule, chessName, chessTier, goldenChessId, isGolden } from './chess';
+import { AttributionRulesData, ChessData, GarrisonRule, ResolvedUnitIdentity, chessName, chessTier, goldenChessId, isGolden } from './chess';
 
 export type AttributionSourceKind =
   | 'char'
@@ -122,6 +122,10 @@ export interface AttrUnitSnap {
   lv: number;
   golden: boolean;
   equipChesses: number[];
+  /** 基础棋子键（精锐归一化到 `_a`），供替补干员隔离来源与递增计数器 */
+  baseKey?: string;
+  /** 若为预备/补位干员，记录被替换的原干员名 */
+  standInFor?: string;
   x?: number;
   y?: number;
   dn?: number;
@@ -304,8 +308,8 @@ export class CovenantAttributor {
   private battleCommandId: string | null = null;
   /** 本场战斗是否已经在 waiting -> assist 的 302 里结过账（避免 assist -> next prep 重复归因战斗层数） */
   private battleSettledInAssist = false;
-  /** 本场战斗收到的本机 c2s:339 固定叠层：bondIdentifier -> sourceKey -> { name, av, delta } */
-  private battle339Fixed = new Map<number, Map<string, { name: string; av?: string; delta: number }>>();
+  /** 本场战斗收到的本机 c2s:339 固定叠层：bondIdentifier -> sourceKey -> { name, av, note, delta } */
+  private battle339Fixed = new Map<number, Map<string, { name: string; av?: string; note?: string; delta: number }>>();
   /** 本场战斗收到的本机 c2s:339 临时叠层总额：bondIdentifier -> totalTempDelta */
   private battle339Temp = new Map<number, number>();
   /** 本场战斗内 c2s:339 是否收到过任何包（额外核验用） */
@@ -315,14 +319,29 @@ export class CovenantAttributor {
   /** 战中授予特质拆分路由：受授干员 entityId -> 该干员身上的有序特质槽（自身槽在前，华法琳/荒芜拉普兰德★授予槽在后） */
   private battleGrantRouting = new Map<number, { carrier: AttrUnitSnap; slots: BattleGrantSlot[] }>();
 
-  constructor(data: ChessData) {
+  private unitResolver?: (chess: number) => ResolvedUnitIdentity;
+
+  constructor(data: ChessData, unitResolver?: (chess: number) => ResolvedUnitIdentity) {
     this.data = data;
+    this.unitResolver = unitResolver;
     this.rebuildBondIndex();
   }
 
   setData(data: ChessData): void {
     this.data = data;
     this.rebuildBondIndex();
+  }
+
+  setUnitResolver(unitResolver?: (chess: number) => ResolvedUnitIdentity): void {
+    this.unitResolver = unitResolver;
+  }
+
+  private charSourceKey(unit: Pick<AttrUnitSnap, 'chess' | 'name' | 'baseKey' | 'standInFor'>): string {
+    return unit.standInFor ? `char:${unit.baseKey || unit.chess}` : `char:${unit.name}`;
+  }
+
+  private charSourceNote(unit: Pick<AttrUnitSnap, 'standInFor'>): string | undefined {
+    return unit.standInFor ? `替补·${unit.standInFor}` : undefined;
   }
 
   reset(): void {
@@ -501,7 +520,8 @@ export class CovenantAttributor {
 
     if (permEntries.length) {
       const permOwner = this.resolveBattle339Owner(unit, permEntries, pkt.seq, at);
-      const srcKey = `char:${permOwner.name}`;
+      const srcKey = this.charSourceKey(permOwner);
+      const srcNote = this.charSourceNote(permOwner);
       for (const e of permEntries) {
         addLive(permOwner, e);
         let bySrc = this.battle339Fixed.get(e.bondId);
@@ -511,7 +531,7 @@ export class CovenantAttributor {
         }
         const cur = bySrc.get(srcKey);
         if (cur) cur.delta += e.delta;
-        else bySrc.set(srcKey, { name: permOwner.name, av: permOwner.av || undefined, delta: e.delta });
+        else bySrc.set(srcKey, { name: permOwner.name, av: permOwner.av || undefined, note: srcNote, delta: e.delta });
       }
     }
 
@@ -1065,11 +1085,12 @@ export class CovenantAttributor {
     unit: AttrUnitSnap,
     activeBonds: Set<string>,
     out: Map<number, PredictedHit[]>,
-    sourceOverride?: { key: string; name: string; av?: string; channel: AttributionChannel },
+    sourceOverride?: { key: string; name: string; av?: string; note?: string; channel: AttributionChannel },
   ): void {
-    const srcKey = sourceOverride?.key ?? `char:${unit.name}`;
+    const srcKey = sourceOverride?.key ?? this.charSourceKey(unit);
     const srcName = sourceOverride?.name ?? unit.name;
     const srcAv = sourceOverride ? sourceOverride.av : (unit.av || undefined);
+    const srcNote = sourceOverride ? sourceOverride.note : this.charSourceNote(unit);
     const channel = sourceOverride?.channel ?? 'gain';
 
     for (const g of this.getGarrisons(unit.chess)) {
@@ -1079,24 +1100,24 @@ export class CovenantAttributor {
         const count = Number(bb.count ?? 0);
         for (const bid of splitBonds(bb.bond)) {
           // 获得时 SERVER_ADD_BOND 多数不要求激活（如霜叶/灰喉/拉普兰德/摆渡人），直接输出并由 diff 校验
-          this.pushPred(out, bid, { key: srcKey, kind: 'char', name: srcName, av: srcAv, channel, amount: count });
+          this.pushPred(out, bid, { key: srcKey, kind: 'char', name: srcName, av: srcAv, note: srcNote, channel, amount: count });
         }
       } else if (g.effectType === 'SERVER_ADD_BOND_CHESS_ALL') {
         const count = Number(bb.count ?? 0);
         for (const bid of this.getUnitBonds(unit)) {
-          this.pushPred(out, bid, { key: srcKey, kind: 'char', name: srcName, av: srcAv, channel, amount: count });
+          this.pushPred(out, bid, { key: srcKey, kind: 'char', name: srcName, av: srcAv, note: srcNote, channel, amount: count });
         }
       } else if (g.effectType === 'SERVER_ADD_BOND_METHOD') {
         const multi = Number(bb.multi ?? 1);
         const val = bb.add_method === 'shoplv' ? this.currentTerm * multi : multi;
         for (const bid of splitBonds(bb.bond)) {
-          this.pushPred(out, bid, { key: srcKey, kind: 'char', name: srcName, av: srcAv, channel, amount: val });
+          this.pushPred(out, bid, { key: srcKey, kind: 'char', name: srcName, av: srcAv, note: srcNote, channel, amount: val });
         }
       } else if (g.effectType === 'SERVER_ADD_BOND_UPGRADE_LAYER') {
         const base = Number(bb.count ?? 1);
         const delta = Number(bb.delta_count ?? 1);
         const maxExtra = Number(bb.max_count ?? 7);
-        const trigKey = unit.name;
+        const trigKey = unit.baseKey || unit.name;
         const n = this.upgradeLayerTriggers.get(trigKey) ?? 0;
         const val = Math.min(base + maxExtra, base + n * delta);
         for (const bid of splitBonds(bb.bond)) {
@@ -1105,6 +1126,7 @@ export class CovenantAttributor {
             kind: 'char',
             name: srcName,
             av: srcAv,
+            note: srcNote,
             channel,
             amount: val,
             minAmount: base,
@@ -1146,10 +1168,11 @@ export class CovenantAttributor {
       if (bb.conditionkey === 'character_target_inboard' && !isOnBoard) return;
 
       const src = srcOverride ?? {
-        key: `char:${owner.name}`,
+        key: this.charSourceKey(owner),
         kind: 'char' as const,
         name: owner.name,
         av: owner.av || undefined,
+        note: this.charSourceNote(owner),
         channel: 'prep_fin' as const,
       };
 
@@ -1380,10 +1403,11 @@ export class CovenantAttributor {
         if (g.eventType !== 'SERVER_PREP_START') continue;
         const bb = g.bb;
         const src = {
-          key: `char:${u.name}`,
+          key: this.charSourceKey(u),
           kind: 'char' as const,
           name: u.name,
           av: u.av || undefined,
+          note: this.charSourceNote(u),
           channel: 'prep_start' as const,
         };
         if (g.effectType === 'SERVER_ADD_BOND') {
@@ -1409,9 +1433,10 @@ export class CovenantAttributor {
             const nb = this.findNeighbor(board, u, 'front', d);
             if (!nb) continue;
             this.predictUnitGain(nb, activeBonds, out, {
-              key: `char:${u.name}`,
+              key: this.charSourceKey(u),
               name: u.name,
               av: u.av || undefined,
+              note: this.charSourceNote(u),
               channel: 'prep_start',
             });
           }
@@ -1434,10 +1459,11 @@ export class CovenantAttributor {
         if (g.eventType !== 'SERVER_BATTLE_FIN') continue;
         const bb = g.bb;
         const src = {
-          key: `char:${u.name}`,
+          key: this.charSourceKey(u),
           kind: 'char' as const,
           name: u.name,
           av: u.av || undefined,
+          note: this.charSourceNote(u),
           channel: 'battle_fin' as const,
         };
         if (g.effectType === 'SERVER_ADD_ACTIVATED_BOND_BY_ALIVE_CHAR') {
@@ -1576,22 +1602,24 @@ export class CovenantAttributor {
       const applied = this.reconcilePredictions(remaining, pred, 'exact', false);
       for (const u of addedUnits) {
         if (this.getGarrisons(u.chess).some((g) => g.effectType === 'SERVER_ADD_BOND_UPGRADE_LAYER') && applied > 0) {
-          this.upgradeLayerTriggers.set(u.name, (this.upgradeLayerTriggers.get(u.name) ?? 0) + 1);
+          const trigKey = u.baseKey || u.name;
+          this.upgradeLayerTriggers.set(trigKey, (this.upgradeLayerTriggers.get(trigKey) ?? 0) + 1);
         }
       }
       // 兜底：若买第 3 张合精锐（或单张直接获得但 chess 恰好无匹配规则，如老版本/特例），且仅新增 1 个同名干员
       if (this.hasRemaining(remaining)) {
         const gainUnits = addedUnits.filter((u) => this.getGarrisons(u.chess).some((g) => g.eventType === 'SERVER_GAIN'));
-        const uniqNames = new Set(gainUnits.map((u) => u.name));
-        if (uniqNames.size === 1) {
+        const uniqKeys = new Set(gainUnits.map((u) => u.baseKey || u.name));
+        if (uniqKeys.size === 1) {
           const u = gainUnits[0];
           for (const [bid, d] of [...remaining]) {
             if (d <= 0) continue;
             this.record(bid, {
-              key: `char:${u.name}`,
+              key: this.charSourceKey(u),
               kind: 'char',
               name: u.name,
               av: u.av || undefined,
+              note: this.charSourceNote(u),
               channel: 'gain',
               confidence: 'exact',
               stacks: d,
@@ -1605,11 +1633,22 @@ export class CovenantAttributor {
     // 5. 若仍有未认领（例如三合一时买的那张普通卡已被吞并，只看得到 pendingAction.buyChess）
     if (this.hasRemaining(remaining) && this.pendingAction?.buyChess != null) {
       const ch = this.pendingAction.buyChess;
-      const name = chessName(this.data, ch);
-      const av = this.data.avatars.get(ch) || undefined;
+      const info = this.unitResolver?.(ch);
+      const name = info?.name ?? chessName(this.data, ch);
+      const av = info ? (info.av || undefined) : (this.data.avatars.get(ch) || undefined);
       const pred = new Map<number, PredictedHit[]>();
       this.predictUnitGain(
-        { id: -1, chess: ch, name, av: av ?? '', lv: chessTier(this.data, ch), golden: isGolden(this.data, ch), equipChesses: [] },
+        {
+          id: -1,
+          chess: ch,
+          name,
+          av: av ?? '',
+          lv: chessTier(this.data, ch),
+          golden: isGolden(this.data, ch),
+          equipChesses: [],
+          ...(info?.baseKey ? { baseKey: info.baseKey } : {}),
+          ...(info?.standInFor ? { standInFor: info.standInFor } : {}),
+        },
         activeBonds,
         pred,
       );
@@ -1646,10 +1685,11 @@ export class CovenantAttributor {
           for (const bid of splitBonds(g.bb.bond)) {
             if (activeBonds.has(bid)) {
               this.pushPred(pred, bid, {
-                key: `char:${u.name}`,
+                key: this.charSourceKey(u),
                 kind: 'char',
                 name: u.name,
                 av: u.av || undefined,
+                note: this.charSourceNote(u),
                 channel: 'refresh',
                 amount: layer,
               });
@@ -1721,10 +1761,11 @@ export class CovenantAttributor {
             this.pushPred(fixed, info.bondId, srcOverride
               ? { ...srcOverride, amount: count }
               : {
-                  key: `char:${unit.name}`,
+                  key: this.charSourceKey(unit),
                   kind: 'char',
                   name: unit.name,
                   av: unit.av || undefined,
+                  note: this.charSourceNote(unit),
                   channel: 'prep_fin',
                   amount: count,
                 });
@@ -1817,6 +1858,7 @@ export class CovenantAttributor {
             kind: 'char',
             name: s.name,
             av: s.av,
+            note: s.note,
             channel: 'battle',
             confidence: 'exact',
             stacks: s.delta,
@@ -1832,6 +1874,7 @@ export class CovenantAttributor {
             kind: 'char',
             name: s.name,
             av: s.av,
+            note: s.note,
             channel: 'battle',
             confidence: 'exact',
             stacks: use,

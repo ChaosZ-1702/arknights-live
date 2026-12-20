@@ -1,5 +1,5 @@
 import { countedRosterEnd } from './bonds';
-import { ChessData, chessName, isGolden } from './chess';
+import { ChessData, SeatChessResolver, chessName, isGolden } from './chess';
 import { parseGamePhase } from './parsers';
 
 /**
@@ -111,6 +111,7 @@ export interface AssistOperatorKill {
   name: string;
   av: string;
   elite: boolean;
+  standInFor?: string;
   count: number;
 }
 
@@ -171,6 +172,7 @@ interface DefenderCharInfo {
   name: string;
   av: string;
   elite: boolean;
+  standInFor?: string;
 }
 
 interface ActiveSession {
@@ -196,7 +198,24 @@ function resolveAvatar(chessId: number, data?: ChessData): string {
   return (m && data.diySlotChar.get(`${m[1]}:${m[2]}`)) || '';
 }
 
-function resolveDefenderChar(entityId: number, chessId: number, data?: ChessData): DefenderCharInfo {
+function resolveDefenderChar(
+  seat: number,
+  entityId: number,
+  chessId: number,
+  data?: ChessData,
+  resolver?: SeatChessResolver,
+): DefenderCharInfo {
+  if (resolver) {
+    const info = resolver(seat, chessId);
+    return {
+      entityId,
+      chessId,
+      name: info.name,
+      av: info.av,
+      elite: data ? isGolden(data, chessId) : false,
+      ...(info.standInFor ? { standInFor: info.standInFor } : {}),
+    };
+  }
   return {
     entityId,
     chessId,
@@ -532,6 +551,7 @@ function recomputeView(session: ActiveSession): void {
             name: e.killerOperator ?? info?.name ?? (e.killerEntityId != null ? `#${e.killerEntityId}` : unattributedKillLabel(e.killSourceType)),
             av: e.killerAv ?? info?.av ?? '',
             elite: info?.elite ?? false,
+            ...(info?.standInFor ? { standInFor: info.standInFor } : {}),
             count: 0,
           };
           om.set(opKey, opRow);
@@ -591,14 +611,19 @@ function recomputeView(session: ActiveSession): void {
   }
 }
 
-function buildSessionFromHelp(pkt: HelpBattlePacket, data?: ChessData, startedAt: number | null = null): ActiveSession {
+function buildSessionFromHelp(
+  pkt: HelpBattlePacket,
+  data?: ChessData,
+  startedAt: number | null = null,
+  resolver?: SeatChessResolver,
+): ActiveSession {
   const defRoleBySeat = new Map<number, AssistArenaRole>();
   const defCharsBySeat = new Map<number, Map<number, DefenderCharInfo>>();
   const defenders: AssistDefender[] = pkt.defenders.map((d) => {
     defRoleBySeat.set(d.seat, d.role);
     const charMap = new Map<number, DefenderCharInfo>();
     for (const c of d.chars) {
-      charMap.set(c.entityId, resolveDefenderChar(c.entityId, c.chessId, data));
+      charMap.set(c.entityId, resolveDefenderChar(d.seat, c.entityId, c.chessId, data, resolver));
     }
     defCharsBySeat.set(d.seat, charMap);
     return {
@@ -685,8 +710,9 @@ export class AssistTracker {
   private orphanKills = new Map<number, { pkt: AssistKillPacket; at: number }>();
   private orphanLeaks = new Map<number, { pkt: AssistLeakPacket; at: number }>();
 
-  constructor(private data?: ChessData) {}
+  constructor(private data?: ChessData, private resolver?: SeatChessResolver) {}
   setData(data: ChessData): void { this.data = data; }
+  setResolver(resolver?: SeatChessResolver): void { this.resolver = resolver; }
 
   get current(): AssistanceView | null {
     return this.active?.view ?? null;
@@ -699,7 +725,7 @@ export class AssistTracker {
     if (this.active && this.active.view.round === pkt.round) return null;
     if (this.rounds.some((r) => r.round === pkt.round)) return null;
 
-    const session = buildSessionFromHelp(pkt, this.data, at);
+    const session = buildSessionFromHelp(pkt, this.data, at, this.resolver);
     this.active = session;
     this.insertRound(session.view);
     this.orphanKills.clear();

@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { AssistanceView } from './assistance';
 import type { AttributionSummaryView } from './attribution';
-import { cleanChessText, type ChessData } from './chess';
+import { baseChessKey, chessName, cleanChessText, type ChessData } from './chess';
 import type { DamageRound } from './combat';
 import {
   BoardView,
@@ -94,6 +94,8 @@ export interface ReviewOperator {
   tier: number;
   elite: boolean;
   isDiy: boolean;
+  /** 若为预备/补位干员，记录被替换的原干员名 */
+  standInFor?: string;
   equips: string[];
   firstRound: number;
   inFinalBoard: boolean;
@@ -766,37 +768,48 @@ export function buildMatchReview(record: MatchRecord, rawChess: ChessData, asset
 
   // 汇总整局出战干员 + Boss 伤害归因
   const mySeat = finalSnapshot.mySeat;
+  const bossDamageByKey = new Map<string, number>();
   const bossDamageByName = new Map<string, number>();
   for (const dr of finalDamage) {
     for (const op of dr.operators) {
       if (mySeat != null && op.seat !== mySeat) continue;
       if (!op.name || !(op.damage > 0)) continue;
+      const bk = op.chess != null ? baseChessKey(chess, op.chess) : '';
+      if (bk) bossDamageByKey.set(bk, (bossDamageByKey.get(bk) ?? 0) + op.damage);
       bossDamageByName.set(op.name, (bossDamageByName.get(op.name) ?? 0) + op.damage);
     }
   }
 
   const finalRound = rounds.at(-1);
   const finalBoardState = finalRound?.preBattleState ?? finalSnapshot;
-  const finalBoardNames = new Set(finalBoardState.board.map((u) => u.n));
+  const origNameOf = (u: BoardView): string => u.standInFor || (u.c ? chessName(chess, u.c) : u.n);
+  const opKeyOf = (u: BoardView): string => (u.c ? baseChessKey(chess, u.c) : '') || u.n;
+  const finalBoardKeys = new Set(finalBoardState.board.map(opKeyOf));
+  const finalOrigNames = new Set(finalBoardState.board.map(origNameOf));
+  const playedOrigNames = new Set<string>();
   const opMap = new Map<string, ReviewOperator>();
   const absorbBoard = (board: BoardView[], round: number, isFinal: boolean): void => {
     for (const u of board) {
       const equips = (u.eqn || []).filter((e) => e && !e.startsWith('#'));
-      const traitInfo = chess.charTraits.get(u.n);
+      const origName = origNameOf(u);
+      playedOrigNames.add(origName);
+      const traitInfo = chess.charTraits.get(origName) ?? chess.charTraits.get(u.n);
       const rawKey = chess.charIds.get(u.c) || '';
       const isDiy = rawKey.includes('_diy');
-      const cur = opMap.get(u.n);
+      const opKey = opKeyOf(u);
+      const cur = opMap.get(opKey);
       if (!cur) {
-        opMap.set(u.n, {
+        opMap.set(opKey, {
           name: u.n,
           av: u.av || traitInfo?.av || '',
           tier: u.lv || traitInfo?.tier || 0,
           elite: Boolean(u.star),
           isDiy,
+          ...(u.standInFor ? { standInFor: u.standInFor } : {}),
           equips,
           firstRound: round,
-          inFinalBoard: isFinal || finalBoardNames.has(u.n),
-          bossDamage: bossDamageByName.get(u.n) ?? 0,
+          inFinalBoard: isFinal || finalBoardKeys.has(opKey),
+          bossDamage: bossDamageByKey.get(opKey) ?? bossDamageByName.get(u.n) ?? 0,
           suggestedRole: '',
           bonds: traitInfo?.bonds ? [...traitInfo.bonds] : [],
           traitNormal: traitInfo?.normalDesc || '',
@@ -807,6 +820,7 @@ export function buildMatchReview(record: MatchRecord, rawChess: ChessData, asset
         if (u.lv > cur.tier) cur.tier = u.lv;
         if (u.star) cur.elite = true;
         if (isDiy) cur.isDiy = true;
+        if (!cur.standInFor && u.standInFor) cur.standInFor = u.standInFor;
         if (round < cur.firstRound) cur.firstRound = round;
         if (!cur.bonds.length && traitInfo?.bonds?.length) cur.bonds = [...traitInfo.bonds];
         if (!cur.traitNormal && traitInfo?.normalDesc) cur.traitNormal = traitInfo.normalDesc;
@@ -829,11 +843,10 @@ export function buildMatchReview(record: MatchRecord, rawChess: ChessData, asset
       b.tier - a.tier ||
       a.firstRound - b.firstRound,
   );
-  const topDamageCut = operators.filter((o) => o.inFinalBoard && o.bossDamage > 0).slice(0, 2);
-  const topDamageNames = new Set(topDamageCut.map((o) => o.name));
+  const topDamageCut = new Set(operators.filter((o) => o.inFinalBoard && o.bossDamage > 0).slice(0, 2));
   for (const op of operators) {
     if (!op.inFinalBoard) op.suggestedRole = '前期过渡';
-    else if (topDamageNames.has(op.name)) op.suggestedRole = '核心输出';
+    else if (topDamageCut.has(op)) op.suggestedRole = '核心输出';
     else if (op.elite && op.tier >= 5) op.suggestedRole = '精锐核心';
     else if (op.tier >= 5) op.suggestedRole = '高费主力';
     else op.suggestedRole = '成型组件';
@@ -943,8 +956,8 @@ export function buildMatchReview(record: MatchRecord, rawChess: ChessData, asset
         name: m.name,
         av: m.av,
         tier: m.tier,
-        played: opMap.has(m.name),
-        inFinal: finalBoardNames.has(m.name),
+        played: playedOrigNames.has(m.name),
+        inFinal: finalOrigNames.has(m.name),
       }))
       .sort(
         (a, b) =>

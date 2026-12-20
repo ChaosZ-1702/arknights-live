@@ -198,7 +198,7 @@ function stepAmountOf(battle, inst) {
   return base * (inst.grantStack || 1);
 }
 
-function pickSwitchBenchOp(battle, ps, unit, switchBondIds, chessMap) {
+function pickSwitchBenchOp(battle, ps, unit, switchBondIds, chessMap, ds) {
   const bench = ps?.input?.bench;
   if (!Array.isArray(bench) || !bench.length) return null;
   const r = unit.homeR;
@@ -211,7 +211,11 @@ function pickSwitchBenchOp(battle, ps, unit, switchBondIds, chessMap) {
       && !onBoardUids.has(e.uid))
     .sort((a, b) => (b.idx | 0) - (a.idx | 0));
   for (const e of picks) {
-    const ranged = chessMap[e.chessId]?.position === 'RANGED';
+    const resolvedDef = ds && (e.standIn || e.diy)
+      ? ds.getChess(e.chessId, e.standIn ? { standIn: true } : { diy: e.diy })
+      : null;
+    const pos = resolvedDef?.position ?? chessMap[e.chessId]?.position;
+    const ranged = pos === 'RANGED';
     if (battle.grid.inRect(r, c) && battle.grid.canStand(r, c, { ranged })) return e;
   }
   return null;
@@ -540,7 +544,7 @@ function computeUnstableOperatorCaps(spec, playerId, ctx, unitMetaByUid) {
     // 特例：耀骑士临光（被击倒换人：整备区有合规干员时退场不返场，至多触发 1 次，同时给自身与召唤干员各加一次）
     if (isSwitchHand) {
       const switchBondIds = splitIds(inst.bbStr?.switch_bond_id);
-      const benchPick = pickSwitchBenchOp(battle, ps, inst.unit, switchBondIds, chessMap);
+      const benchPick = pickSwitchBenchOp(battle, ps, inst.unit, switchBondIds, chessMap, ctx.ds);
       const ownActive = unitBonds(inst.unit).filter((b) => activeBonds.has(b));
       if (benchPick) {
         const benchActive = (Array.isArray(benchPick.bonds) ? benchPick.bonds : []).filter((b) => activeBonds.has(b));

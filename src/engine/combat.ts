@@ -1,5 +1,5 @@
 /** act3 Boss 固定步消息；所有计数按边界读取，完整校验后才交给统计器。 */
-import { ChessData, chessName } from './chess';
+import { ChessData, SeatChessResolver, chessName } from './chess';
 import { PlayerBondTable } from './bonds';
 export interface CombatAction { op: number; params: number[] }
 export interface CombatPacket { seq: number; sender:number|null; duration: number | null; actions: CombatAction[] }
@@ -145,6 +145,7 @@ export function parseBossDetail(p: Buffer): {id:string; hidden:boolean; groups:B
 
 export interface DamageOperator {
   key:string; seat:number|null; chess:number|null; name:string; avatar:string;
+  standInFor?:string;
   damage:number; reported:number; ranking:number; hits:number;
 }
 export interface DamagePlayer {
@@ -171,8 +172,9 @@ export class DamageTracker {
   private units = new Map<number, {seat:number; chess:number}>();
   private seen = new Map<string, Set<number>>();
   private observed = new Map<number, Set<number>>();
-  constructor(private data:ChessData) {}
+  constructor(private data:ChessData, private resolver?:SeatChessResolver) {}
   setData(data: ChessData): void { this.data = data; }
+  setResolver(resolver?: SeatChessResolver): void { this.resolver = resolver; }
 
   rememberTeam(p:Buffer, players:PlayerBondTable[]):void {
     for (const player of players) {
@@ -223,8 +225,19 @@ export class DamageTracker {
     const key=`${seat}:${chess ?? fallback}`;
     let op=row.operators.find(o=>o.key===key);
     if(!op) {
-      const diy=chess!==null?this.data.charIds.get(chess)?.match(/chess_char_(\d+)_diy(\d+)/):null;
-      op={key,seat,chess,name:chess!==null?chessName(this.data,chess):fallback,avatar:chess!==null?this.data.avatars.get(chess)??(diy?this.data.diySlotChar.get(`${diy[1]}:${diy[2]}`)??'':''):'',
+      let name=fallback, avatar='';
+      let standInFor: string | undefined;
+      if(chess!==null) {
+        if(this.resolver) {
+          const info=this.resolver(seat,chess);
+          name=info.name; avatar=info.av; standInFor=info.standInFor;
+        } else {
+          const diy=this.data.charIds.get(chess)?.match(/chess_char_(\d+)_diy(\d+)/);
+          name=chessName(this.data,chess);
+          avatar=this.data.avatars.get(chess)??(diy?this.data.diySlotChar.get(`${diy[1]}:${diy[2]}`)??'':'');
+        }
+      }
+      op={key,seat,chess,name,avatar,...(standInFor?{standInFor}:{}),
         damage:0,reported:0,ranking:0,hits:0};
       row.operators.push(op);
     }
