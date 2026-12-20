@@ -73,21 +73,22 @@ function nearestAlly(b, src, from, range, seen) {
 
 // --- CRITIC ----------------------------------------------------------------------------------------------
 
-/** 战线推进者: spawns armed (`enemy_chghmr_t` evKey=0) and re-arms whenever unblocked (evKey=37); next melee hit
- *  consumes the mark for PowerHit ATK ×(1+atk) before DEF. `sheltr_atk_scale` (evKey=14) only applies when the target
- *  carries `trap_sheltr_mode_0[effect]` (Episode 14 shelter), never to operators. */
+/** 战线推进者: PRTS 强击 grants one mark on entry and on release. enemy_chghmr_t separately checks the
+ * target's shelter buff for AtkScaleUp. The mark and passive are not silenceable, PowerHit is.
+ * [ASSUMED] Sample silence and spend the mark at the attack hit hook, keeping the pre-DEF ATK approximation. */
 function kitChghmr(ab) {
   const sheltr = tv(ab, 'DmgUp.sheltr_atk_scale', 2.5);
   const atk = bb(ab.sk.PowerHit, 'atk', 0.8);
   return [{
-    sil: true,
-    spawn(b, e, a) { a.armed = true; },
-    tick(b, e, a) { if (!e.blockedBy) a.armed = true; },
+    armed: true,
+    unblocked(c, b, e, a) { a.armed = true; },
     hitOut(c, b, e, a) {
-      if (!a.armed || !c.dmg || !c.dmg.isAttack) return;
-      a.armed = false;
-      const mul = c.target?.findBuff?.('trap_sheltr_mode_0[effect]') ? sheltr * (1 + atk) : (1 + atk);
-      c.dmg.amount *= mul;
+      if (!c.dmg.isAttack) return;
+      if (a.armed && !e.s.flags.silence) {
+        a.armed = false;
+        c.dmg.amount *= 1 + atk;
+      }
+      if (c.target.findBuff('trap_sheltr_mode_0[effect]')) c.dmg.amount *= sheltr;
     },
   }];
 }
@@ -1632,9 +1633,9 @@ function kitMmstck(ab) {
 }
 
 /** 搏命养家者: Talent1 (enm_pfb_30, CircleCollider2D 1.7, both motions, not silenceable).
- * PRTS: all enemies including self, multiplicative before injury effects. The trace selector requires
- * ubtower_warning_mask[target]; neither regulation version supplies a warning tower.
- * [ASSUMED] Use the target's centre for the radius as for other enemy auras. */
+ * PRTS: all enemies, multiplicative physical / arts reduction before injury effects.
+ * [ASSUMED] Include self and check centres at damage application. Suspend while hidden or carried.
+ * [ASSUMED] No source of ubtower_warning_mask[target] found in regulation. Leave pursuit inactive. */
 const UBBA_RADIUS = 1.7;
 function kitUbba(ab) {
   const factor = 1 - tv(ab, 'Talent1.damage_resistance', 0.25);
@@ -1645,7 +1646,7 @@ function kitUbba(ab) {
         if (!e.alive || !e.deployed || e.hidden || e.removed || e.mem.carrier) return;
         const t = c.target;
         if (t.side !== 'enemy' || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
-        if (hypot(t.x - e.x, t.y - e.y) <= UBBA_RADIUS) c.amount *= factor;
+        if (hypot(t.x - e.x, t.y - e.y) <= UBBA_RADIUS + 1e-9) c.amount *= factor;
       }, { owner: e });
     },
   }];

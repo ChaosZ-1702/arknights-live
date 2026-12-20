@@ -2,12 +2,10 @@
   "sourceRepo": "https://github.com/sganggs/Stronghold-Protocol.git",
   "license": "GPL-3.0-or-later",
   "version": "0.4.2",
-  "commit": "a742ce37dc1cd131e0ad74764873d1cfae4dc8da",
-  "upstreamBaseCommit": "7c8cb5db",
-  "commitDate": "2026-12-18T00:25:16+08:00",
+  "commit": "dd90c68421a0192749ed00b3bf0ca7357f943768",
+  "commitDate": "2026-12-19T20:11:02+08:00",
   "commitSubject": "fix(sim): ceil additive max_factor and apply max_add independently in bondstackmax",
-  "commitNote": "Synced from a local patch stack on top of Stronghold-Protocol dev (base 7c8cb5db, including fixes submitted/under upstream PR review).",
-  "syncedAt": "2026-12-17T16:25:32.989Z",
+  "syncedAt": "2026-12-19T12:11:10.434Z",
   "versions": [
     "act3autochess-v3_1",
     "act3autochess-v3_1_1"
@@ -24,9 +22,9 @@
   ],
   "stats": {
     "jsFiles": 494,
-    "jsBytes": 6365447,
+    "jsBytes": 6365413,
     "dataFiles": 32,
     "dataBytes": 13204130,
-    "totalBytes": 19569577
+    "totalBytes": 19569543
   }
 }

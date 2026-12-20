@@ -425,7 +425,7 @@ function kitSpider(ab) {
             b.addBuff(u, {
               key: 'reg:poison', duration: poisonDur, refresh: 'replace', interval: 1, visible: true,
               onTick: ({ battle, unit }) => battle.dealDamage(e, unit, {
-                // acspider[poison] FixedValueDamage uses _damageType: PURE; no selector, keeps ticking if target hides.
+                // acspider[poison] ON_BUFF_TRIGGER uses FixedValueDamage with _damageType PURE.
                 amount: poison, type: 'true', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'poison'],
               }),
             });
