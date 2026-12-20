@@ -1,4 +1,11 @@
-import type { ViewState, WidgetLayoutSpec } from './types';
+import type { OverlayPhase, ViewState, WidgetLayoutSpec } from './types';
+
+/** 统一分发 `` ` `` 快捷键目标：赛前仅控制 Ban 位面板，常规休整期仅控制全波敌情面板，避免跨阶段串台 */
+export function resolveBackquoteTarget(phase: OverlayPhase): 'ban_pool' | 'enemy' | null {
+  if (phase === 'prematch') return 'ban_pool';
+  if (phase === 'prep') return 'enemy';
+  return null;
+}
 
 export interface EnemyExpandState {
   /** 仅当等于当前 state.round 且处于常规休整期（variant === 'prep'）时才展开全波敌情；null 表示收起（当前+下回合） */

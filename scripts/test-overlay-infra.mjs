@@ -658,6 +658,37 @@ test('enemy-expand: R1 自动弹完整敌情，未手动收起时 R2 仅展示�
     assert.equal(sawR1Expanded, true, '真实录包 R1 休整应自动弹出完整敌情');
     assert.equal(r2ExpandedAtAnyPrepFrame, false, '真实录包未手动收起时 R2 休整绝不应弹出完整敌情');
   }
+
+  // 9) 赛前按 ` 查 Ban 位或上一局按过 ` 后切入 R1 休整：信号隔离且绝不误收起 R1 自动展开
+  const { resolveBackquoteTarget } = enemyExpandMod;
+  assert.equal(resolveBackquoteTarget('prematch'), 'ban_pool', '赛前 ` 仅分发给 BanPoolWidget');
+  assert.equal(resolveBackquoteTarget('prep'), 'enemy', '常规休整期 ` 仅分发给 EnemyWidget');
+  for (const ph of ['idle', 'decision', 'combat', 'boss_prep', 'boss_combat']) {
+    assert.equal(resolveBackquoteTarget(ph), null, `${ph} 阶段不应分发 \` 切换信号`);
+  }
+
+  const overlayAppTsx = fs.readFileSync(path.join(root, 'ui/overlay/OverlayApp.tsx'), 'utf8');
+  const enemyWidgetTsx = fs.readFileSync(path.join(root, 'ui/overlay/widgets/EnemyWidget.tsx'), 'utf8');
+  assert.doesNotMatch(
+    overlayAppTsx,
+    /toggleSignal=\{phase\s*===\s*'prematch'\s*\?\s*0\s*:/,
+    'OverlayApp 禁止在 prematch 将 EnemyWidget 的 toggleSignal 归零，否则切入 R1 时会跳变误触发收起',
+  );
+  assert.match(
+    overlayAppTsx,
+    /<BanPoolWidget[\s\S]*?toggleSignal=\{banToggleSeq\}/,
+    'BanPoolWidget 应使用独立 banToggleSeq 信号',
+  );
+  assert.match(
+    overlayAppTsx,
+    /<EnemyWidget[\s\S]*?toggleSignal=\{waveToggleSeq\}/,
+    'EnemyWidget 应直连单调递增的 waveToggleSeq 信号',
+  );
+  assert.match(
+    enemyWidgetTsx,
+    /toggleSignal\s*>\s*lastToggleSignalRef\.current/,
+    'EnemyWidget 应仅响应单调递增的 toggleSignal，防止非递增跳变误翻转展开态',
+  );
 });
 
 test('BanPool 赛前整块展示红线 + 胶囊/侧栏自定义滚动条与防重置不变量', () => {

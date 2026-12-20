@@ -71,9 +71,9 @@ export function EnemyWidget({
     );
   }, [planSig, state.round, state.phase, spec.variant, hasRemainingPlan]);
 
-  // 响应 ` 键一键展开/收起全波敌情（仅在常规休整期生效，避免作战期误触导致下回合弹出完整敌情）
+  // 响应 ` 键一键展开/收起全波敌情（仅在常规休整期生效，且仅响应单调递增信号，防止切阶段跳变误收起 R1 自动展开）
   useEffect(() => {
-    if (toggleSignal !== lastToggleSignalRef.current) {
+    if (toggleSignal > lastToggleSignalRef.current) {
       lastToggleSignalRef.current = toggleSignal;
       setExpandState((prev) =>
         toggleEnemyExpandState(prev, {

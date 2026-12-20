@@ -5,6 +5,7 @@ import {
   DEFAULT_OVERLAY_PREFERENCES,
   resolveOverlayPhase,
 } from '@shared/phase-layout';
+import { resolveBackquoteTarget } from '@shared/enemy-expand';
 import { isShiftedBoardState, resolveActiveBoardQuad } from '@shared/board-projection';
 import { solveRoutesForEnemy, type TerrainCellLike } from '@shared/routes-solver';
 import type {
@@ -82,6 +83,7 @@ export function OverlayApp() {
   const [postMatchRemainSec, setPostMatchRemainSec] = useState<number>(BOSS_RECAP_LINGER_SEC);
   const [draggingId, setDraggingId] = useState<WidgetId | null>(null);
   const [modalTab, setModalTab] = useState<QuickModalTab | null>(null);
+  const [banToggleSeq, setBanToggleSeq] = useState(0);
   const [waveToggleSeq, setWaveToggleSeq] = useState(0);
   const [topDrawerOpen, setTopDrawerOpen] = useState(false);
   const [enemyExpand, setEnemyExpand] = useState<{ expanded: boolean; twoCols: boolean }>({
@@ -96,6 +98,7 @@ export function OverlayApp() {
   const hoveredDmgSegRef = useRef<string | null>(null);
   const hoveredDmgCardRef = useRef(false);
   const lastBossCombatStateRef = useRef<ViewState | null>(null);
+  const phaseRef = useRef<OverlayPhase>('idle');
   const syncDirectHoverRef = useRef<(next: boolean) => void>(() => {});
   const statusUnlockedRef = useRef(false);
   const isPreviewRef = useRef(false);
@@ -138,6 +141,15 @@ export function OverlayApp() {
     }
   }, [status.railVisible]);
 
+  const dispatchBackquoteToggle = () => {
+    const target = resolveBackquoteTarget(phaseRef.current);
+    if (target === 'ban_pool') {
+      setBanToggleSeq((n) => n + 1);
+    } else if (target === 'enemy') {
+      setWaveToggleSeq((n) => n + 1);
+    }
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -145,7 +157,7 @@ export function OverlayApp() {
         topPinnedRef.current = false;
         setTopDrawerOpen(false);
       } else if (e.code === 'Backquote' || e.key === '`') {
-        setWaveToggleSeq((n) => n + 1);
+        dispatchBackquoteToggle();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -217,6 +229,7 @@ export function OverlayApp() {
       api.onFrame((payload) => {
         const nextState = payload.state;
         const nextPhase = resolveOverlayPhase(nextState);
+        phaseRef.current = nextPhase;
         if (nextPhase === 'boss_combat') {
           if (hasBossRoundDamage(nextState, 14) || hasBossRoundDamage(nextState, 15)) {
             lastBossCombatStateRef.current = nextState;
@@ -288,7 +301,7 @@ export function OverlayApp() {
     if (api.onWavePlanToggle) {
       unsubs.push(
         api.onWavePlanToggle(() => {
-          setWaveToggleSeq((n) => n + 1);
+          dispatchBackquoteToggle();
         }),
       );
     }
@@ -351,6 +364,7 @@ export function OverlayApp() {
   }, [api, state?.mapId, mapStage]);
 
   const phase = useMemo(() => resolveOverlayPhase(state), [state]);
+  phaseRef.current = phase;
   const layout = useMemo(() => computePhaseLayout(phase, prefs), [phase, prefs]);
   const boardShifted = useMemo(() => isShiftedBoardState(state), [state]);
   const activeBoardQuad = useMemo(
@@ -579,7 +593,7 @@ export function OverlayApp() {
               active={phase === 'prematch' && !status.widgetsHidden && layout.ban_pool.visible}
               unlocked={status.unlocked}
               defaultExpanded={isPreview}
-              toggleSignal={waveToggleSeq}
+              toggleSignal={banToggleSeq}
             />
           </div>
 
@@ -595,7 +609,7 @@ export function OverlayApp() {
               assetsBase={assetsBase}
               unlocked={status.unlocked}
               hovered={hoveredEnemy}
-              toggleSignal={phase === 'prematch' ? 0 : waveToggleSeq}
+              toggleSignal={waveToggleSeq}
               onHoverEnemy={setHoveredEnemy}
               onExpandedChange={setEnemyExpand}
             />
