@@ -302,13 +302,36 @@ jobs:
             $rows += "| ``$($f.Name)`` | $sizeText | $desc |"
           }
 
-          $prevTag = (git tag --sort=-creatordate | Where-Object { $_ -ne $tag } | Select-Object -First 1)
-          if ($prevTag) {
-            $commits = @(git log "$prevTag..HEAD" --no-merges --pretty=format:"- %s (%h)")
-          } else {
-            $commits = @(git log -n 20 --no-merges --pretty=format:"- %s (%h)")
+          $changelogSection = ''
+          if (Test-Path 'CHANGELOG.md') {
+            $clLines = Get-Content -Path 'CHANGELOG.md' -Encoding UTF8
+            $escapedVer = [regex]::Escape($ver)
+            $inSection = $false
+            $buf = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $clLines) {
+              if ($line -match "^##\s+\[?v?$escapedVer\]?(?:\s|$|\()") {
+                $inSection = $true
+                continue
+              }
+              if ($inSection) {
+                if ($line -match '^##\s+') { break }
+                $buf.Add($line)
+              }
+            }
+            $changelogSection = ($buf -join "`n").Trim()
           }
-          $commitSection = if ($commits.Count -gt 0) { $commits -join "`n" } else { "- 常规构建与维护更新" }
+
+          if ($changelogSection) {
+            $commitSection = $changelogSection
+          } else {
+            $prevTag = (git tag --sort=-creatordate | Where-Object { $_ -ne $tag } | Select-Object -First 1)
+            if ($prevTag) {
+              $commits = @(git log "$prevTag..HEAD" --no-merges --pretty=format:"- %s (%h)" | Where-Object { $_ -notmatch '^-\s+chore\(release\):' })
+            } else {
+              $commits = @(git log -n 20 --no-merges --pretty=format:"- %s (%h)" | Where-Object { $_ -notmatch '^-\s+chore\(release\):' })
+            }
+            $commitSection = if ($commits.Count -gt 0) { $commits -join "`n" } else { "- 常规构建与维护更新" }
+          }
 
           $checksumText = (Get-Content -Path (Join-Path $outDir "SHA256SUMS.txt") -Raw -Encoding UTF8).Trim()
 
