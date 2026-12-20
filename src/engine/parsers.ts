@@ -609,11 +609,59 @@ export function parseChessPlayers(payload: Buffer): ChessPlayerProfile[] {
 }
 
 /**
- * 300 号包尾部固定携带本局随机的 3 种出怪类型：
- * `[u16 count][u16 len + ASCII type] * count`（紧贴包尾，如 `REFLECTION / CRITIC / TIMES`）。
+ * 提取 `s2c:300` 最后一个玩家 `bannedMap` 之后内嵌的 `s2c:302` 状态快照（重连时服务器不再单独发 302，
+ * 直接把当前回合阶段、棋盘/备战席/商店、盟约表、波次敌人与附加敌人都嵌在 300 尾部）。
+ * 若传入 `validTypes`，还会同步剥离紧贴包尾的随机出怪类型数组，使返回切片与标准 `s2c:302` 字节布局一致。
  */
-export function parseChessEnemyTypes(payload: Buffer, validTypes: ReadonlySet<string>): string[] {
-  if (!validTypes.size || payload.length < 6) return [];
+export function parseChessSyncTail(payload: Buffer, validTypes?: ReadonlySet<string>): Buffer | null {
+  let off = 0;
+  for (let i = 0; i < 4; i++) {
+    const tok = readUtf8Str(payload, off, 64);
+    if (!tok) return null;
+    if (i === 0 && !/^mode_[a-z0-9_]+$/.test(tok.str)) return null;
+    if (i === 1 && !/^act3autochess_m\d{2}$/.test(tok.str)) return null;
+    off = tok.next;
+  }
+  if (off + 7 > payload.length) return null;
+  off += 5; // seed(u32) + flag(u8)
+  const count = u16(payload, off);
+  off += 2;
+  if (count < 1 || count > 24) return null;
+  const expectedSet = new Set<string>();
+  for (let i = 0; i < count; i++) {
+    const bStr = readUtf8Str(payload, off, 32);
+    if (!bStr || !/^[a-zA-Z]+Ship$/.test(bStr.str)) return null;
+    expectedSet.add(bStr.str);
+    off = bStr.next;
+  }
+  let lastEnd = -1;
+  for (let p = off; p + 8 < payload.length; p++) {
+    if (u16(payload, p) !== count) continue;
+    const parsed = readBondBanMapAt(payload, p);
+    if (!parsed) continue;
+    if (parsed.bonds.every((b) => expectedSet.has(b))) {
+      lastEnd = parsed.next;
+      p = parsed.next - 1;
+    }
+  }
+  if (lastEnd < 0 || lastEnd + 11 > payload.length) return null;
+  let tailEnd = payload.length;
+  if (validTypes?.size) {
+    const footer = findChessEnemyTypes(payload, validTypes);
+    if (footer && footer.offset > lastEnd) tailEnd = footer.offset;
+  }
+  if (tailEnd - lastEnd < 11) return null;
+  return payload.subarray(lastEnd, tailEnd);
+}
+
+/**
+ * 定位 300 号包尾部固定携带的随机出怪类型数组：`[u16 count][u16 len + ASCII type] * count`。
+ */
+function findChessEnemyTypes(
+  payload: Buffer,
+  validTypes: ReadonlySet<string>,
+): { offset: number; types: string[] } | null {
+  if (!validTypes.size || payload.length < 6) return null;
   const start = Math.max(0, payload.length - 96);
   for (let off = start; off <= payload.length - 4; off++) {
     const count = u16(payload, off);
@@ -631,9 +679,17 @@ export function parseChessEnemyTypes(payload: Buffer, validTypes: ReadonlySet<st
       if (!validTypes.has(token) || list.includes(token)) { ok = false; break; }
       list.push(token);
     }
-    if (ok && p === payload.length) return list;
+    if (ok && p === payload.length) return { offset: off, types: list };
   }
-  return [];
+  return null;
+}
+
+/**
+ * 300 号包尾部固定携带本局随机的 3 种出怪类型：
+ * `[u16 count][u16 len + ASCII type] * count`（紧贴包尾，如 `REFLECTION / CRITIC / TIMES`）。
+ */
+export function parseChessEnemyTypes(payload: Buffer, validTypes: ReadonlySet<string>): string[] {
+  return findChessEnemyTypes(payload, validTypes)?.types ?? [];
 }
 
 export interface DecisionHeader {

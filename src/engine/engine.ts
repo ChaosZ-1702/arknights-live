@@ -44,6 +44,7 @@ import {
   parseChessLoadouts,
   parseChessPlayers,
   parseChessEnemyTypes,
+  parseChessSyncTail,
   parseChessMapId,
   parseChessBanPool,
   parseRoomBanPool,
@@ -540,6 +541,14 @@ export function detectSeat(frames: Frame[]): number | null {
   }
   if (!votes.size) {
     for (const f of frames) {
+      if (f.dir !== 's2c' || f.msg !== 300) continue;
+      const tail = parseChessSyncTail(f.data);
+      const seat = tail && tail.length >= 11 ? tail[0] : 0;
+      if (seat >= 1 && seat <= 4) votes.set(seat, (votes.get(seat) ?? 0) + 1);
+    }
+  }
+  if (!votes.size) {
+    for (const f of frames) {
       if (f.dir !== 's2c' || f.msg !== 306 || f.data.length < 14) continue;
       const seat = f.data[0];
       if (seat < 1 || seat > 4) continue;
@@ -609,8 +618,11 @@ export function computeRoundMarks(frames: Frame[], chess: ChessData, seat: numbe
       continue;
     }
 
+    const syncBuf = f.dir === 's2c'
+      ? (f.msg === 302 ? f.data : f.msg === 300 ? parseChessSyncTail(f.data) : null)
+      : null;
     const decStep = steps.find((s) => s.kind === 'decision' && /\d+\s*选\s*1/.test(s.label));
-    const isDecisionFrame = Boolean(decStep) || (f.dir === 's2c' && f.msg === 302 && f.data[1] === 2 && f.data[2] === round);
+    const isDecisionFrame = Boolean(decStep) || Boolean(syncBuf && syncBuf[1] === 2 && syncBuf[2] === round);
     if (isDecisionFrame && !hasDecision.has(round) && !hasRound.has(round)) {
       const decName = decStep ? decStep.label.split(' ')[0] : '决策';
       hasDecision.add(round);
@@ -628,7 +640,7 @@ export function computeRoundMarks(frames: Frame[], chess: ChessData, seat: numbe
 
     if (pendingDecision.has(round)) {
       const waveStep = steps.find((s) => s.kind === 'wave' && s.state.round === round);
-      const isFormalPrep = Boolean(waveStep) || (f.dir === 's2c' && f.msg === 302 && f.data[2] === round && f.data[1] === 3);
+      const isFormalPrep = Boolean(waveStep) || Boolean(syncBuf && syncBuf[2] === round && syncBuf[1] === 3);
       if (isFormalPrep && !hasRound.has(round)) {
         pendingDecision.delete(round);
         hasRound.add(round);
@@ -1128,7 +1140,7 @@ export class LiveEngine {
     const { msg, dir, data } = frame;
     if (dir === 's2c') {
       if (msg === 802) this.onRoomSync(frame, out);
-      else if (msg === 300) this.onChessTable(frame);
+      else if (msg === 300) this.onChessTable(frame, out);
       else if (msg === 302) this.onTeamSync(frame, out);
       else if (msg === 306) this.onSnapshot(frame, out);
       else if (msg === 354) this.onReceipt(frame, out);
@@ -1327,8 +1339,8 @@ export class LiveEngine {
       .join('|');
   }
 
-  /** 300 号包：补「自选编队槽位 → 干员」的映射、4 人玩家档案、本局模式/地图、双 Boss 预告、3 种随机出怪类型与 Ban 位 */
-  private onChessTable(frame: Frame): void {
+  /** 300 号包：补「自选编队槽位 → 干员」的映射、4 人玩家档案、本局模式/地图、双 Boss 预告、3 种随机出怪类型与 Ban 位；重连时同步恢复内嵌的 302 当前回合状态。 */
+  private onChessTable(frame: Frame, out: Step[]): void {
     const header = parseChessHeader(frame.data);
     this.state.modeId = header?.modeId ?? null;
     this.state.mapId = header?.mapId ?? null;
@@ -1368,7 +1380,7 @@ export class LiveEngine {
     this.seenDecisionPicks.clear();
     this.roundCmdUses = [];
     this.roundActionStats = { refreshes: 0, buys: 0, sells: 0, spent: 0, gainedChess: 0, arts: 0 };
-    this.playerLiveMeta.clear();
+    if (this.state.round > 0) this.playerLiveMeta.clear();
     this.state.players = [];
     this.state.prepReady = false;
     this.lastReadyReqAt = 0;
@@ -1406,6 +1418,12 @@ export class LiveEngine {
     this.data.diySlotChar.clear();
     for (const [slot, charId] of map) this.data.diySlotChar.set(slot, charId);
     this.syncMyDiyFallback();
+    // 断线重连场景下服务器不再单独发 s2c:302，而是把当前回合完整 302 快照直接嵌在 300 最后一个 bannedMap 之后；
+    // 仅在状态码为真实对局阶段（parseGamePhase 非空，排除 code=1 开局加载屏）时立即接管，避免滞留在赛前 Ban 位面板。
+    const embeddedSync = parseChessSyncTail(frame.data, validTypes);
+    if (embeddedSync && parseGamePhase(embeddedSync)) {
+      this.onTeamSync({ ...frame, msg: 302, data: embeddedSync }, out);
+    }
   }
 
   /** 将本机 300 编队池中的 DIY 槽位补充写入 diySlotChar，避免多人同槽选不同干员时无 seat 兜底丢失。 */
@@ -2223,6 +2241,14 @@ export class LiveEngine {
   private onReceipt(frame: Frame, out: Step[]): void {
     const p = frame.data;
     if (p.length < 20) return;
+    if (this.mySeat == null && p[7] >= 1 && p[7] <= 4 && p[8] === 0 && p[9] <= 50) {
+      this.mySeat = p[7];
+      this.state.mySeat = p[7];
+      this.syncMyDiyFallback();
+    }
+    if (this.state.round === 0 && p[7] >= 1 && p[7] <= 4 && p[8] === 0 && p[9] <= 50 && p[10] >= 1 && p[10] <= 30) {
+      this.beginRound(p[10], frame.t, p[9], out);
+    }
     const before = viewSig(this.state);
     const structBefore = structSig(this.state);
     const contents = parsePlayerContents(p, 19, this.data.charIds, this.data.itemIds);

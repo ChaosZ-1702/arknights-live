@@ -579,8 +579,54 @@ function loadMocked(relative, mocks) {
   await session.stop();
   assert.equal(savedFiles.length, 1, '仅有赛前房间而无战斗对局时，停止监听不应保存空录包');
 
+  // 阶段 E：断线重连 s2c:300 内嵌 302 立即恢复当前回合（不得滞留在赛前 Ban 位面板）
+  const synthFresh300 = Buffer.concat([
+    buildSynthetic300(sampleBan),
+    Buffer.from([1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]), // code=1（加载屏）
+  ]);
+  const freshEng = new LiveEngine(data, 1);
+  freshEng.push({ t: 1000, dir: 's2c', msg: 300, data: synthFresh300 });
+  assert.equal(freshEng.current.round, 0, '开局加载屏 code=1 的 300 不应提前跳过赛前 Ban 位');
+  assert.equal(freshEng.current.phase, 'idle');
+
+  const synthReconnect300 = Buffer.concat([
+    buildSynthetic300(sampleBan),
+    Buffer.from([2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0]), // seat=2, code=3(prep), round=4
+  ]);
+  const reconnectEng = new LiveEngine(data, 1, false);
+  const reconnectSteps = reconnectEng.push({ t: 2000, dir: 's2c', msg: 300, data: synthReconnect300 });
+  assert.equal(reconnectEng.current.round, 4, '重连 300 内嵌 code=3 应立即切入对应回合');
+  assert.equal(reconnectEng.current.phase, 'prep', '重连 300 内嵌 code=3 应立即进入 prep 阶段');
+  assert.equal(reconnectEng.current.mySeat, 2, '重连 300 内嵌头应立即识别本机座位');
+  assert(reconnectSteps.some((s) => s.kind === 'start' && s.state.round === 4), '重连 300 应立即产出回合起点步骤');
+  assert.equal(detectSeat([{ t: 2000, dir: 's2c', msg: 300, data: synthReconnect300 }]), 2, '仅含重连 300 帧时 detectSeat 也应识别出座位');
+
+  for (const [recName, expRound, expMinBoard] of [
+    ['2026-12-20_21-19-38_歌利亚_R3止步.jsonl', 2, 1],
+    ['2026-12-20_21-20-56_歌利亚_R4止步.jsonl', 3, 2],
+  ]) {
+    const recPath = path.join(root, 'records', recName);
+    if (!fs.existsSync(recPath)) continue;
+    const { frames: rf } = readRecord(recPath);
+    const eng = new LiveEngine(data, 1, false);
+    let checked = false;
+    for (const f of rf) {
+      eng.push(f);
+      if (f.dir === 's2c' && f.msg === 300) {
+        assert.equal(eng.current.round, expRound, `${recName}: 收到重连 s2c:300 后应立即处于 R${expRound}`);
+        assert.equal(eng.current.phase, 'prep', `${recName}: 收到重连 s2c:300 后应立即进入 prep 而非滞留赛前`);
+        assert(eng.current.board.length + eng.current.bench.length >= expMinBoard, `${recName}: 收到重连 s2c:300 后应立即恢复阵容`);
+        assert(eng.current.wave && eng.current.wave.round === expRound, `${recName}: 收到重连 s2c:300 后应立即恢复本回合出怪预览`);
+        assert(eng.current.shop.length > 0, `${recName}: 收到重连 s2c:300 后应立即恢复商店货架`);
+        checked = true;
+        break;
+      }
+    }
+    assert(checked, `${recName} 应含 s2c:300`);
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(`PASS LiveSession dual-track integration (ports=${capturedPortsSpec}, lobby isolated, prematch dedup + prepend to .jsonl, cancel no-save)`);
+  console.log(`PASS LiveSession dual-track integration + reconnect 300 sync (ports=${capturedPortsSpec}, lobby isolated, prematch dedup + prepend to .jsonl, cancel no-save)`);
 })().catch((err) => {
   console.error(err);
   process.exit(1);
