@@ -8,6 +8,7 @@ import type {
 } from '@shared/types';
 import type {
   AppInfo,
+  CaptureBackend,
   LiveMeta,
   LiveSummary,
   StudioSource,
@@ -34,6 +35,7 @@ declare global {
 }
 
 const DEV_MODE_KEY = 'arknights-live:dev-mode';
+const CAPTURE_BACKEND_KEY = 'arknights-live:capture-backend';
 
 function readDevMode(): boolean {
   try {
@@ -41,6 +43,16 @@ function readDevMode(): boolean {
   } catch {
     return false;
   }
+}
+
+function readCaptureBackend(): CaptureBackend {
+  try {
+    const v = window.localStorage.getItem(CAPTURE_BACKEND_KEY);
+    if (v === 'auto' || v === 'npcap' || v === 'etw') return v;
+  } catch {
+    // ignore
+  }
+  return 'auto';
 }
 
 export function StudioApp() {
@@ -55,6 +67,7 @@ export function StudioApp() {
 
   const [liveWinData, setLiveWinData] = useState<LiveWindowsResult | null>(null);
   const [selectedHwnd, setSelectedHwnd] = useState<string>('');
+  const [captureBackend, setCaptureBackend] = useState<CaptureBackend>(readCaptureBackend);
   const [interfaces, setInterfaces] = useState<NicItem[]>([]);
   const [selectedIfIndex, setSelectedIfIndex] = useState<string>('');
 
@@ -82,22 +95,40 @@ export function StudioApp() {
   const [routeData, setRouteData] = useState<unknown>(null);
   const [terrainBundle, setTerrainBundle] = useState<TerrainBundle | null>(null);
 
-  const refreshLiveSources = useCallback(async () => {
-    if (!api) return;
-    try {
-      const [wins, nics] = await Promise.all([api.liveWindows(), api.liveInterfaces()]);
-      setLiveWinData(wins ?? null);
-      const nicList = Array.isArray(nics) ? nics : [];
-      setInterfaces(nicList);
-      setSelectedIfIndex((prev) => {
-        if (prev) return prev;
-        const rec = nicList.find((n) => n.recommended) ?? nicList.find((n) => !n.virtual);
-        return rec ? String(rec.index) : '';
-      });
-    } catch {
-      // ignore transient enumeration error
-    }
-  }, [api]);
+  const refreshLiveSources = useCallback(
+    async (backendOverride?: CaptureBackend) => {
+      if (!api) return;
+      const targetBackend = backendOverride ?? captureBackend;
+      try {
+        const [wins, nics] = await Promise.all([api.liveWindows(), api.liveInterfaces(targetBackend)]);
+        setLiveWinData(wins ?? null);
+        const nicList = Array.isArray(nics) ? nics : [];
+        setInterfaces(nicList);
+        setSelectedIfIndex((prev) => {
+          if (prev && nicList.some((n) => String(n.index) === prev)) return prev;
+          const rec = nicList.find((n) => n.recommended) ?? nicList.find((n) => !n.virtual) ?? nicList[0];
+          return rec ? String(rec.index) : '';
+        });
+      } catch {
+        // ignore transient enumeration error
+      }
+    },
+    [api, captureBackend],
+  );
+
+  const handleSelectCaptureBackend = useCallback(
+    (next: CaptureBackend) => {
+      setCaptureBackend(next);
+      setSelectedIfIndex('');
+      try {
+        window.localStorage.setItem(CAPTURE_BACKEND_KEY, next);
+      } catch {
+        // ignore
+      }
+      void refreshLiveSources(next);
+    },
+    [refreshLiveSources],
+  );
 
   const switchMode = useCallback(
     async (next: StudioMode) => {
@@ -255,6 +286,7 @@ export function StudioApp() {
       title: winItem?.title || undefined,
       ifIndex: nic ? nic.index : undefined,
       ifName: nic ? nic.name : undefined,
+      captureBackend,
       recordVideo: Boolean(videoPrefs?.enabled),
     });
   };
@@ -312,6 +344,8 @@ export function StudioApp() {
             liveWinData={liveWinData}
             selectedHwnd={selectedHwnd}
             onSelectHwnd={setSelectedHwnd}
+            captureBackend={captureBackend}
+            onSelectCaptureBackend={handleSelectCaptureBackend}
             interfaces={interfaces}
             selectedIfIndex={selectedIfIndex}
             onSelectIfIndex={setSelectedIfIndex}

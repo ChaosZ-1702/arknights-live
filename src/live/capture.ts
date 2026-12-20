@@ -1,8 +1,10 @@
 /**
  * 实时抓包的「提权入口」：
- * - 首选内置 34 KB 原生抓包器 bin/ak-cap.exe：直接调用 Win32 ShellExecuteExW("runas") 锚定主窗前景弹 UAC
+ * - 首选内置原生抓包器 bin/ak-cap.exe：直接调用 Win32 ShellExecuteExW("runas") 锚定主窗前景弹 UAC
  *   （管理员运行态则直接 spawn，全程零 PowerShell、零 Add-Type/csc.exe 编译、零 2 秒预检开销），
- *   并在同一原生进程内完成 Npcap 抓包、状态/日志落盘与提权热键轮询。
+ *   支持双抓包后端：
+ *     1) Npcap（首选，内核 BPF 过滤，默认非混杂打开）；
+ *     2) Windows 原生 ETW（ndiscap.sys / Microsoft-Windows-NDIS-PacketCapture，免装 Npcap 零驱动兜底）。
  * - 仅当内置 ak-cap.exe 缺失而回退 Wireshark dumpcap.exe 时，才走 scripts/live-capture.ps1 兜底。
  *
  * 网卡选择是个坑：机器上常有 Radmin VPN / VMware / Hyper-V / 加速器 这些虚拟网卡，
@@ -11,9 +13,6 @@
  *   2. 用 UDP connect 探出「访问外网时实际用的源 IP」，优先选拥有这个 IP 的网卡
  *   3. 同分时优先 OperationalStatus 为 Up 的
  * 界面上仍然给下拉框，用户能手动改。
- *
- * 性能：所有外部查询都必须**异步**（spawn 而不是 spawnSync）。早期版本在这里用
- * Get-NetIPConfiguration 同步取网卡信息，一次 4~5 秒，主进程被卡住 → 点「监听游戏」界面停住。
  */
 
 import { ChildProcess, spawn, spawnSync } from 'node:child_process';
@@ -21,6 +20,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { TextDecoder } from 'node:util';
 import { DEFAULT_BATTLE_PORTS_SPEC } from '../engine/net';
+
+export type CaptureBackend = 'auto' | 'npcap' | 'etw';
 
 export interface IfInfo {
   index: number;
@@ -32,6 +33,8 @@ export interface IfInfo {
   virtual: boolean;
   /** 推荐用于抓包 */
   recommended: boolean;
+  /** 该接口适用的抓包后端 */
+  backend?: 'npcap' | 'etw';
 }
 
 export interface CaptureStatus {
@@ -79,9 +82,22 @@ export function findCapturer(preferredBuiltinExe?: string): CapturerInfo | null 
   return dumpcap ? { exe: dumpcap, kind: 'dumpcap' } : null;
 }
 
-/** Npcap 驱动是否就位（没有它无法在 Windows 上进行底层网卡抓包）。 */
+/** Npcap 驱动是否就位（首选抓包后端，内核 BPF 过滤）。 */
 export function npcapPresent(): boolean {
   return ['C:\\Windows\\System32\\Npcap\\wpcap.dll', 'C:\\Windows\\System32\\wpcap.dll'].some((f) => fs.existsSync(f));
+}
+
+/** Windows 系统自带的原生 NDIS 抓包驱动（ndiscap.sys，Win7~Win11 出厂内置，免装 Npcap）。 */
+export function etwAvailable(): boolean {
+  if (process.platform !== 'win32') return false;
+  const sysRoot = process.env.SystemRoot || 'C:\\Windows';
+  return fs.existsSync(path.join(sysRoot, 'System32', 'drivers', 'ndiscap.sys'));
+}
+
+/** 规范化抓包后端参数。 */
+export function normalizeCaptureBackend(raw: unknown): CaptureBackend {
+  if (raw === 'npcap' || raw === 'etw' || raw === 'auto') return raw;
+  return 'auto';
 }
 
 /** 起子进程收 stdout：**异步**，不阻塞主进程（同步版会把窗口停住几秒）。 */
@@ -127,6 +143,7 @@ function psText(command: string): Promise<string> {
 }
 
 interface NetRow {
+  ifIndex?: number;
   name: string;
   desc: string;
   type?: string;
@@ -197,26 +214,12 @@ export async function checkProcessElevated(preferredBuiltinExe?: string): Promis
   return cachedElevated;
 }
 
-/**
- * 网卡信息走 .NET 的 NetworkInterface（实测 ~90ms）。
- * 不要用 Get-NetIPConfiguration：它要加载 NetTCPIP 模块，一次 4~5 秒，
- * 而启动路径上就跑这个 → 界面「卡一会」。
- * 顺带还能拿到 Description（"Famatech Radmin VPN Ethernet Adapter"），判虚拟网卡更准，
- * 并一并读出当前进程是否已是管理员权限，避免后续重复起 PowerShell 检测。
- */
-async function readNetInfo(): Promise<NetInfo> {
-  const script = [
-    "$u = try { $c = New-Object System.Net.Sockets.UdpClient; $c.Connect('223.5.5.5', 53);",
-    "$c.Client.LocalEndPoint.Address.ToString() } catch { '' };",
-    '$adm = try { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { $false };',
-    '$rows = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object {',
-    '$ips = @($_.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq "InterNetwork" } | ForEach-Object { $_.Address.IPAddressToString });',
-    '$ip = if ($u -and ($ips -contains $u)) { $u } elseif ($ips.Count -gt 0) { $ips[0] } else { $null };',
-    '[pscustomobject]@{ name = $_.Name; desc = $_.Description; type = $_.NetworkInterfaceType.ToString(); ip = $ip; up = ($_.OperationalStatus -eq "Up") } };',
-    '[pscustomobject]@{ egress = $u; admin = $adm; rows = @($rows) } | ConvertTo-Json -Depth 4 -Compress',
-  ].join(' ');
+function parseNetInfoPayload(rawText: string): NetInfo | null {
+  const trimmed = rawText.trim();
+  if (!trimmed.startsWith('{')) return null;
   try {
-    const j = JSON.parse((await psText(script)) || '{}');
+    const j = JSON.parse(trimmed);
+    if (!j || typeof j !== 'object' || !('rows' in j)) return null;
     const admin = typeof j.admin === 'boolean' ? j.admin : null;
     if (admin !== null) cachedElevated = admin;
     const egress = typeof j.egress === 'string' ? j.egress : '';
@@ -232,26 +235,119 @@ async function readNetInfo(): Promise<NetInfo> {
           up: typeof egressRow?.up === 'boolean' ? egressRow.up : undefined,
         }
       : null;
-    return {
-      egress,
-      rows,
-      admin,
-    };
+    return { egress, rows, admin };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 网卡与默认出网 IP 探测：
+ * - 首选内置 `ak-cap.exe --net-info`（纯 Win32 GetAdaptersAddresses + UDP 探测，零 PowerShell，<5ms）；
+ * - 仅在内置抓包器缺失或旧版本不支持 `--net-info` 时，回退 .NET NetworkInterface。
+ */
+async function readNetInfo(preferredBuiltinExe?: string): Promise<NetInfo> {
+  const cap = findCapturer(preferredBuiltinExe);
+  if (cap?.kind === 'builtin') {
+    try {
+      const parsed = parseNetInfoPayload(await run(cap.exe, ['--net-info'], 3000));
+      if (parsed) return parsed;
+    } catch {
+      /* 回退 PowerShell 探测 */
+    }
+  }
+  const script = [
+    "$u = try { $c = New-Object System.Net.Sockets.UdpClient; $c.Connect('223.5.5.5', 53);",
+    "$c.Client.LocalEndPoint.Address.ToString() } catch { '' };",
+    '$adm = try { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { $false };',
+    '$rows = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object {',
+    '$ips = @($_.GetIPProperties().UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq "InterNetwork" } | ForEach-Object { $_.Address.IPAddressToString });',
+    '$ip = if ($u -and ($ips -contains $u)) { $u } elseif ($ips.Count -gt 0) { $ips[0] } else { $null };',
+    '[pscustomobject]@{ name = $_.Name; desc = $_.Description; type = $_.NetworkInterfaceType.ToString(); ip = $ip; up = ($_.OperationalStatus -eq "Up") } };',
+    '[pscustomobject]@{ egress = $u; admin = $adm; rows = @($rows) } | ConvertTo-Json -Depth 4 -Compress',
+  ].join(' ');
+  try {
+    return parseNetInfoPayload((await psText(script)) || '') ?? { egress: '', rows: [], admin: null };
   } catch {
     return { egress: '', rows: [], admin: null };
   }
 }
 
-let ifCache: { at: number; list: IfInfo[] } | null = null;
-let ifInflight: Promise<IfInfo[]> | null = null;
+const ifCache = new Map<'npcap' | 'etw', { at: number; list: IfInfo[] }>();
+const ifInflight = new Map<'npcap' | 'etw', Promise<IfInfo[]>>();
+
+function buildEtwInterfaces(net: NetInfo): IfInfo[] {
+  const list: IfInfo[] = [
+    {
+      index: 0,
+      name: 'etw:all',
+      desc: '全部网卡（Windows 原生免驱动）',
+      ip: net.egress,
+      virtual: false,
+      recommended: true,
+      backend: 'etw',
+    },
+  ];
+  const egressRow = net.egress ? net.rows.find((r) => r?.ip === net.egress) : undefined;
+  const isPppEgress = egressRow?.type === 'Ppp';
+  const extras: IfInfo[] = [];
+  for (const r of net.rows) {
+    const idx = typeof r.ifIndex === 'number' && Number.isInteger(r.ifIndex) && r.ifIndex > 0 ? r.ifIndex : 0;
+    if (!idx) continue;
+    if (r.type === 'Loopback') continue;
+    const ip = r.ip ?? '';
+    const text = `${r.name} ${r.desc}`;
+    const apipaUnusable =
+      ip.startsWith('169.254.') && !(isPppEgress && r.up && /ethernet/i.test(r.type ?? ''));
+    extras.push({
+      index: idx,
+      name: `etw:${idx}`,
+      desc: r.name || r.desc || `网卡 #${idx}`,
+      ip,
+      virtual: VIRTUAL_RE.test(text) || apipaUnusable,
+      recommended: false,
+      backend: 'etw',
+    });
+  }
+  const score = (i: IfInfo): number => {
+    let s = 0;
+    if (i.virtual) s += 1000;
+    if (!i.ip) s += 300;
+    const row = net.rows.find((r) => r.ifIndex === i.index);
+    if (!row?.up) s += 100;
+    if (net.egress && i.ip === net.egress) s -= 500;
+    return s;
+  };
+  extras.sort((a, b) => score(a) - score(b));
+  return [...list, ...extras];
+}
 
 /** 列出可抓包网卡（缓存 5 秒 + 并发去重）。整条路径不阻塞事件循环。 */
-export function listInterfaces(force = false, preferredBuiltinExe?: string): Promise<IfInfo[]> {
-  if (!force && ifCache && Date.now() - ifCache.at < 5000) return Promise.resolve(ifCache.list);
-  if (ifInflight) return ifInflight;
-  ifInflight = (async (): Promise<IfInfo[]> => {
-    const cap = findCapturer(preferredBuiltinExe);
+export function listInterfaces(
+  force = false,
+  preferredBuiltinExe?: string,
+  backend: CaptureBackend = 'auto',
+): Promise<IfInfo[]> {
+  const cap = findCapturer(preferredBuiltinExe);
+  const canEtw = etwAvailable() && cap?.kind === 'builtin';
+  const reqMode: 'npcap' | 'etw' =
+    backend === 'etw' ? 'etw' : backend === 'npcap' ? 'npcap' : npcapPresent() ? 'npcap' : canEtw ? 'etw' : 'npcap';
+
+  const cached = ifCache.get(reqMode);
+  if (!force && cached && Date.now() - cached.at < 5000) return Promise.resolve(cached.list);
+  const inflight = ifInflight.get(reqMode);
+  if (inflight) return inflight;
+
+  const task = (async (): Promise<IfInfo[]> => {
     if (!cap) return [];
+    if (reqMode === 'etw') {
+      if (!canEtw) return [];
+      const net = await readNetInfo(preferredBuiltinExe);
+      const etwList = buildEtwInterfaces(net);
+      ifCache.set('etw', { at: Date.now(), list: etwList });
+      return etwList;
+    }
+
     const out = await run(cap.exe, ['-D']);
     // ak-cap -D / dumpcap -D 的一行：`5. \Device\NPF_{GUID} (以太网)`
     const raw: Array<{ index: number; name: string; desc: string }> = [];
@@ -260,9 +356,17 @@ export function listInterfaces(force = false, preferredBuiltinExe?: string): Pro
       if (!m) continue;
       raw.push({ index: Number(m[1]), name: m[2], desc: (m[3] ?? '').trim() });
     }
-    if (!raw.length) return [];
+    if (!raw.length) {
+      if (backend === 'auto' && canEtw) {
+        const net = await readNetInfo(preferredBuiltinExe);
+        const etwList = buildEtwInterfaces(net);
+        ifCache.set('npcap', { at: Date.now(), list: etwList });
+        return etwList;
+      }
+      return [];
+    }
 
-    const net = await readNetInfo();
+    const net = await readNetInfo(preferredBuiltinExe);
     const byName = new Map<string, NetRow>();
     for (const r of net.rows) if (r?.name) byName.set(String(r.name), r);
     const egressRow = net.egress ? net.rows.find((r) => r?.ip === net.egress) : undefined;
@@ -281,6 +385,7 @@ export function listInterfaces(force = false, preferredBuiltinExe?: string): Pro
         // 169.254.x 是没拿到地址的链路本地地址，等同不可用
         virtual: VIRTUAL_RE.test(text) || apipaUnusable,
         recommended: false,
+        backend: 'npcap',
       };
     });
 
@@ -296,11 +401,13 @@ export function listInterfaces(force = false, preferredBuiltinExe?: string): Pro
     };
     const sorted = list.slice().sort((a, b) => score(a) - score(b));
     if (sorted[0]) sorted[0].recommended = true;
-    ifCache = { at: Date.now(), list: sorted };
+    ifCache.set('npcap', { at: Date.now(), list: sorted });
     return sorted;
   })();
-  return ifInflight.finally(() => {
-    ifInflight = null;
+
+  ifInflight.set(reqMode, task);
+  return task.finally(() => {
+    if (ifInflight.get(reqMode) === task) ifInflight.delete(reqMode);
   });
 }
 
@@ -362,6 +469,8 @@ export interface StartCaptureOptions {
   ifIndex: number;
   ifName?: string;
   ports?: string;
+  /** 抓包后端：auto（默认，Npcap 优先自动回退 ETW）/ npcap / etw */
+  backend?: CaptureBackend;
   scriptPath: string;
   /** 抓包可执行文件（内置 ak-cap.exe 或兜底 dumpcap.exe） */
   capturerPath?: string;
@@ -458,10 +567,16 @@ export class LiveCapture {
 
     let child: ChildProcess;
     if (isNativeBuiltin) {
-      const bpf = portsToBpfFilter(this.opts.ports ?? DEFAULT_BATTLE_PORTS_SPEC);
-      const ifaceArg = this.opts.ifName || String(this.opts.ifIndex);
+      const portsSpec = this.opts.ports ?? DEFAULT_BATTLE_PORTS_SPEC;
+      const bpf = portsToBpfFilter(portsSpec);
+      const backend = normalizeCaptureBackend(this.opts.backend);
+      const ifaceArg = this.opts.ifName || (backend === 'etw' ? 'etw:all' : String(this.opts.ifIndex));
       const capArgs = [
         '-q',
+        '--backend',
+        backend,
+        '--ports',
+        portsSpec,
         '-i',
         ifaceArg,
         '-f',

@@ -11,7 +11,17 @@ import { LiveEngine, Step, Frame } from '../engine/engine';
 import { listRecords, readRecord, MatchRecord } from '../engine/record';
 import { LiveSession, LiveStatus } from '../live/session';
 import { listWindows } from '../live/windows';
-import { checkProcessElevated, findCapturer, getLastEgressInfo, getLastNetEgress, listInterfaces, npcapPresent } from '../live/capture';
+import {
+  CaptureBackend,
+  checkProcessElevated,
+  etwAvailable,
+  findCapturer,
+  getLastEgressInfo,
+  getLastNetEgress,
+  listInterfaces,
+  normalizeCaptureBackend,
+  npcapPresent,
+} from '../live/capture';
 import { findFfmpeg } from '../live/video';
 import { WindowGrabber } from '../live/windows';
 import { VideoRecorder } from '../live/video';
@@ -771,6 +781,7 @@ app.whenReady().then(() => {
     node: process.versions.node,
     electron: process.versions.electron,
     npcap: npcapPresent(),
+    etw: etwAvailable(),
     capturer: startupCap ? `${startupCap.kind}:${startupCap.exe}` : 'missing',
     winHelper: fs.existsSync(appPaths.winHelperExe) ? appPaths.winHelperExe : 'missing',
     simSource: startupSim.source,
@@ -1286,18 +1297,24 @@ app.whenReady().then(() => {
     const npcapReady = npcapPresent();
     const cap = findCapturer(appPaths.capturerExe);
     const capturerReady = Boolean(cap);
+    const etwReady = etwAvailable() && cap?.kind === 'builtin';
+    const canCapture = (npcapReady && capturerReady) || etwReady;
+    const defaultBackend: 'npcap' | 'etw' | null =
+      npcapReady && capturerReady ? 'npcap' : etwReady ? 'etw' : null;
     const windows = await listWindows(appPaths.winHelperExe);
     const autoWin = pickAutoGameWindow(windows);
     const gameWins = windows
       .filter((w) => /明日方舟|arknights|unitywndclass/i.test(`${w.title} ${w.className}`))
       .slice(0, 6)
       .map((w) => ({ hwnd: w.hwnd, cls: w.className, title: w.title }));
-    const winSig = JSON.stringify({ npcapReady, capturer: cap?.kind ?? null, picked: autoWin?.hwnd ?? null, gameWins });
+    const winSig = JSON.stringify({ npcapReady, etwReady, capturer: cap?.kind ?? null, picked: autoWin?.hwnd ?? null, gameWins });
     if (winSig !== lastWinLogSig) {
       lastWinLogSig = winSig;
       appLogger.info('live', 'enumerate windows', {
         total: windows.length,
         npcapReady,
+        etwReady,
+        defaultBackend,
         capturer: cap?.kind ?? null,
         autoPicked: autoWin ? { hwnd: autoWin.hwnd, cls: autoWin.className, title: autoWin.title } : null,
         candidates: gameWins,
@@ -1305,8 +1322,10 @@ app.whenReady().then(() => {
     }
     return {
       windows,
-      canCapture: npcapReady && capturerReady,
+      canCapture,
       npcapReady,
+      etwReady,
+      defaultBackend,
       capturerReady,
       capturerKind: cap?.kind ?? null,
       encoder: findFfmpeg() ? 'ffmpeg' : 'mjpeg-avi',
@@ -1325,21 +1344,24 @@ app.whenReady().then(() => {
   });
 
   // 网卡枚举要起外部进程，单独一个通道，别把窗口列表也拖慢
-  ipcMain.handle('live:interfaces', async () => {
-    const list = await listInterfaces(false, appPaths.capturerExe);
+  ipcMain.handle('live:interfaces', async (_e, rawBackend?: unknown) => {
+    const backend = normalizeCaptureBackend(rawBackend);
+    const list = await listInterfaces(false, appPaths.capturerExe, backend);
     const summary = list.map((n) => ({
       i: n.index,
+      name: n.name,
       desc: n.desc,
       ip: n.ip,
       virt: n.virtual,
       rec: n.recommended,
+      backend: n.backend,
     }));
     const egress = getLastNetEgress();
     const egressAdapter = getLastEgressInfo();
-    const nicSig = JSON.stringify({ egress, egressAdapter, summary });
+    const nicSig = JSON.stringify({ backend, egress, egressAdapter, summary });
     if (nicSig !== lastNicLogSig) {
       lastNicLogSig = nicSig;
-      appLogger.info('live', 'enumerate interfaces', { egress, egressAdapter, count: list.length, list: summary });
+      appLogger.info('live', 'enumerate interfaces', { backend, egress, egressAdapter, count: list.length, list: summary });
     }
     return list;
   });
@@ -1367,10 +1389,12 @@ app.whenReady().then(() => {
     seat?: number;
     ifIndex?: number;
     ifName?: string;
+    captureBackend?: CaptureBackend;
   }) => {
     if (live) throw new Error('已经在监听中');
     appLogger.info('live', 'live:start requested', {
       hwnd: opts.hwnd ?? 'auto',
+      captureBackend: opts.captureBackend ?? 'auto',
       ifIndex: opts.ifIndex ?? null,
       ifName: opts.ifName ?? null,
       recordVideo: opts.recordVideo ?? null,

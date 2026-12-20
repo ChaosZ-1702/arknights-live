@@ -32,7 +32,7 @@
   - 完整还原 5×9 棋盘、朝向、精锐、备战席、溢出装备、商店货架、盟约层数归因曲线与协防明细。
 
 ### 2. 纯旁路被动抓包 & 轻量自研原生组件
-- **内置 `ak-cap.exe`（~24 KB C 原生工具）**：运行时动态加载系统 Npcap（`wpcap.dll`），**无需安装 Wireshark、无需 Python**。单次 UAC 授权后即可持续监听连打多局，自动通过 TCP 流重组识别开局、切换与结算并落盘 `.jsonl` 原始帧记录。
+- **内置 `ak-cap.exe`（轻量 C 原生抓包器）**：支持 **Npcap 优先 + Windows 原生免驱动 ETW（系统自带 `ndiscap.sys`）自动兜底**，**无需安装 Wireshark、无需 Python，未装 Npcap 也可开箱即用**。单次 UAC 授权后即可持续监听连打多局，自动通过 TCP 流重组识别开局、切换与结算并落盘 `.jsonl` 原始帧记录。
 - **内置 `ak-win.exe`（~35 KB Win32 原生工具）**：纯系统 API 实现窗口枚举、WGC / `PrintWindow` / `ScreenDC` 抓帧与 GDI+ 编码，零第三方 DLL 依赖；支持按需勾选同步录屏（默认关闭，有 `ffmpeg` 输出 H.264 MP4，无 `ffmpeg` 自动降级 MJPEG-AVI）。
 
 ### 3. 内置开箱即用的 30Hz 战斗推演核心
@@ -47,9 +47,8 @@
 
 ## 快速上手（普通玩家）
 
-1. **安装 Npcap 驱动（仅首次，约 1 MB）**：前往 [npcap.com](https://npcap.com/#download) 下载并安装官方 Npcap 驱动（无需 Wireshark；仅做离线回放时可跳过）。
-2. **下载并运行**：前往 [GitHub Releases](https://github.com/c-x-b/arknights-live/releases) 下载最新 `arknights-live-<ver>-win-x64.zip`，解压到任意非系统只读目录，双击运行 `arknights-live.exe`。
-3. **开始监听**：打开《明日方舟》并进入卫戍协议，在 Studio 主界面点击 **「开始监听」**（确认一次 UAC 授权），悬浮层与侧栏会自动贴合游戏窗口；每局结束自动保存对局记录并继续待机等待下一局。
+1. **下载并运行（免装 Npcap 开箱即用）**：前往 [GitHub Releases](https://github.com/c-x-b/arknights-live/releases) 下载最新 `arknights-live-<ver>-win-x64.zip`，解压到任意非系统只读目录，双击运行 `arknights-live.exe`。Windows 10/11 未装 Npcap 时会自动使用系统内置原生免驱动抓包（如需更低高带宽负载，也可选装 [npcap.com](https://npcap.com/#download) 官方驱动，无需 Wireshark）。
+2. **开始监听**：打开《明日方舟》并进入卫戍协议，在 Studio 主界面点击 **「开始使用」**（确认一次 UAC 授权），悬浮层与侧栏会自动贴合游戏窗口；每局结束自动保存对局记录并继续待机等待下一局。
 
 ### 常用快捷键
 

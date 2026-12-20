@@ -18,6 +18,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const exe = path.join(root, 'bin', 'ak-cap.exe');
 const {
+  etwAvailable,
   findCapturer,
   getLastEgressInfo,
   listInterfaces,
@@ -119,11 +120,34 @@ async function testCaptureLaunchAndFastStop() {
     const sNativeAdmin = spawned.at(-1);
     assert.equal(sNativeAdmin.bin, nativeCapPath, '原生 ak-cap.exe 管理员态应直接 spawn ak-cap.exe，不走 PowerShell');
     assert(!sNativeAdmin.args.includes('--elevate'), '管理员态不应带 --elevate');
+    assert(sNativeAdmin.args.includes('--backend') && sNativeAdmin.args.includes('auto'));
+    assert(sNativeAdmin.args.includes('--ports') && sNativeAdmin.args.includes('6000-6009,6100-6109'));
     assert(sNativeAdmin.args.includes('--status-file') && sNativeAdmin.args.includes('--hotkey-file'));
     sNativeAdmin.proc.stderr.emit('data', Buffer.from('native boom\n'));
     sNativeAdmin.proc.emit('exit', 1);
     await assert.rejects(capNativeAdmin.waitRunning(5000), /抓包进程启动失败：native boom/);
     await capNativeAdmin.stop(60000);
+
+    // B0b) 原生 ak-cap.exe ETW 免驱动模式参数校验
+    const dirNativeEtw = path.join(tmpBase, 'native etw');
+    const capNativeEtw = new MockCapture({
+      dir: dirNativeEtw,
+      tag: 't0e',
+      ifIndex: 0,
+      ports: '6000-6009,6100-6109',
+      backend: 'etw',
+      scriptPath: echoPs,
+      capturerPath: nativeCapPath,
+      elevated: true,
+    });
+    capNativeEtw.start();
+    const sNativeEtw = spawned.at(-1);
+    assert.equal(sNativeEtw.bin, nativeCapPath);
+    assert.equal(sNativeEtw.args[sNativeEtw.args.indexOf('--backend') + 1], 'etw');
+    assert.equal(sNativeEtw.args[sNativeEtw.args.indexOf('-i') + 1], 'etw:all');
+    sNativeEtw.proc.emit('exit', 1);
+    await assert.rejects(capNativeEtw.waitRunning(5000), /提前退出/);
+    await capNativeEtw.stop(60000);
 
     const dirNativeUac = path.join(tmpBase, 'native uac');
     const capNativeUac = new MockCapture({
@@ -199,15 +223,18 @@ async function testCaptureLaunchAndFastStop() {
     assert(sHang.proc.killed, 'UAC 挂起时 stop() 应清理仍在等待的拉起进程');
     assert(Date.now() - t2 < 1000, 'UAC 挂起超时后 stop() 不应再空等 60 秒');
 
-    // E) PPPoE 校园网/宽带拨号网卡排序与 egressAdapter 识别校验
-    const makeMockNetList = (netPayload) =>
-      loadCaptureWithMockSpawn((bin) => {
+    // E) PPPoE 校园网/宽带拨号网卡排序与 egressAdapter 识别校验（优先走原生 ak-cap --net-info，零 PowerShell）
+    const makeMockNetList = (netPayload, seenBins = []) =>
+      loadCaptureWithMockSpawn((bin, args) => {
+        seenBins.push({ bin, args });
         const proc = new EventEmitter();
         proc.stdout = new EventEmitter();
         proc.stderr = new EventEmitter();
         proc.kill = () => {};
         setImmediate(() => {
-          if (/powershell/i.test(bin)) {
+          if (Array.isArray(args) && args.includes('--net-info')) {
+            proc.stdout.emit('data', Buffer.from(JSON.stringify(netPayload), 'utf8'));
+          } else if (/powershell/i.test(bin)) {
             proc.stdout.emit('data', Buffer.from(JSON.stringify(netPayload), 'utf8'));
           } else {
             proc.stdout.emit(
@@ -228,20 +255,22 @@ async function testCaptureLaunchAndFastStop() {
         return proc;
       });
 
-    // E1) 校园网 PPPoE：出网 IP 在「宽带连接」(Ppp)，物理以太网为 172.17.x，不应选中 WAN Miniport
+    // E1) 校园网 PPPoE：出网 IP 在「宽带连接」(Ppp)，物理以太网为 172.17.x，不应选中 WAN Miniport，且全程零 PowerShell
+    const campusBins = [];
     const mockCampus = makeMockNetList({
       egress: '10.30.112.101',
       admin: true,
       rows: [
-        { name: '宽带连接', desc: 'WAN Miniport (PPPOE)', type: 'Ppp', ip: '10.30.112.101', up: true },
-        { name: '以太网', desc: 'Realtek PCIe GbE Family Controller', type: 'Ethernet', ip: '172.17.184.138', up: true },
-        { name: 'WLAN', desc: 'Intel Wi-Fi 6', type: 'Wireless80211', ip: '169.254.79.77', up: false },
+        { ifIndex: 12, name: '宽带连接', desc: 'WAN Miniport (PPPOE)', type: 'Ppp', ip: '10.30.112.101', up: true },
+        { ifIndex: 7, name: '以太网', desc: 'Realtek PCIe GbE Family Controller', type: 'Ethernet', ip: '172.17.184.138', up: true },
+        { ifIndex: 9, name: 'WLAN', desc: 'Intel Wi-Fi 6', type: 'Wireless80211', ip: '169.254.79.77', up: false },
       ],
-    });
-    const campusList = await mockCampus.listInterfaces(true, nativeCapPath);
+    }, campusBins);
+    const campusList = await mockCampus.listInterfaces(true, nativeCapPath, 'npcap');
     assert.equal(campusList[0].desc, '以太网', '校园网 PPPoE 场景应推荐物理以太网');
     assert.equal(campusList[0].recommended, true);
     assert.equal(campusList.find((x) => x.desc === 'WLAN').virtual, true);
+    assert(!campusBins.some((b) => /powershell/i.test(b.bin)), '内置 ak-cap --net-info 正常时不应调用 powershell.exe');
     assert.deepEqual({ ...mockCampus.getLastEgressInfo() }, {
       ip: '10.30.112.101',
       name: '宽带连接',
@@ -250,17 +279,24 @@ async function testCaptureLaunchAndFastStop() {
       up: true,
     });
 
+    // E1b) ETW 后端网卡枚举校验：首项为 etw:all（推荐）+ 物理网卡项，且零 PowerShell
+    const etwMockList = await mockCampus.listInterfaces(true, nativeCapPath, 'etw');
+    assert.equal(etwMockList[0].name, 'etw:all', 'ETW 模式首项应为 etw:all 全部网卡');
+    assert.equal(etwMockList[0].recommended, true);
+    assert.equal(etwMockList[0].backend, 'etw');
+    assert(etwMockList.some((x) => x.name === 'etw:7' && x.desc === '以太网'), 'ETW 模式应附带单网卡选项');
+
     // E2) 纯桥接宽带 PPPoE：物理以太网无 DHCP（169.254.x 但链路 Up），仍应排在 WAN Miniport 之前
     const mockBridge = makeMockNetList({
       egress: '100.64.10.2',
       admin: true,
       rows: [
-        { name: '宽带连接', desc: 'WAN Miniport (PPPOE)', type: 'Ppp', ip: '100.64.10.2', up: true },
-        { name: '以太网', desc: 'Realtek PCIe GbE Family Controller', type: 'Ethernet', ip: '169.254.12.34', up: true },
-        { name: 'WLAN', desc: 'Intel Wi-Fi 6', type: 'Wireless80211', ip: '169.254.79.77', up: false },
+        { ifIndex: 12, name: '宽带连接', desc: 'WAN Miniport (PPPOE)', type: 'Ppp', ip: '100.64.10.2', up: true },
+        { ifIndex: 7, name: '以太网', desc: 'Realtek PCIe GbE Family Controller', type: 'Ethernet', ip: '169.254.12.34', up: true },
+        { ifIndex: 9, name: 'WLAN', desc: 'Intel Wi-Fi 6', type: 'Wireless80211', ip: '169.254.79.77', up: false },
       ],
     });
-    const bridgeList = await mockBridge.listInterfaces(true, nativeCapPath);
+    const bridgeList = await mockBridge.listInterfaces(true, nativeCapPath, 'npcap');
     assert.equal(bridgeList[0].desc, '以太网', '桥接 PPPoE 下 Up 的物理以太网（169.254）不应被 WAN Miniport 抢占');
     assert.equal(bridgeList[0].virtual, false);
     assert.equal(bridgeList.find((x) => x.desc === 'WLAN').virtual, true);
@@ -282,17 +318,101 @@ async function testCaptureLaunchAndFastStop() {
   }
 }
 
+async function testSessionZeroNpcapFallback() {
+  const Module = require('node:module');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-etw-session-'));
+  const origLoad = Module._load;
+  const startedOpts = [];
+  const statuses = [];
+  try {
+    const sessionModPath = require.resolve('../dist/live/session');
+    delete require.cache[sessionModPath];
+    Module._load = function (request, parent, isMain) {
+      if (parent && parent.filename === sessionModPath && request === './capture') {
+        return {
+          npcapPresent: () => false,
+          etwAvailable: () => true,
+          normalizeCaptureBackend: (v) => (v === 'npcap' || v === 'etw' || v === 'auto' ? v : 'auto'),
+          findCapturer: () => ({ exe: 'ak-cap.exe', kind: 'builtin' }),
+          checkProcessElevated: async () => true,
+          listInterfaces: async (_f, _e, backend) => {
+            assert.equal(backend, 'etw', '无 Npcap 时应按 etw 后端枚举接口');
+            return [
+              { index: 0, name: 'etw:all', desc: '全部网卡（Windows 原生免驱动）', ip: '192.168.1.3', virtual: false, recommended: true, backend: 'etw' },
+            ];
+          },
+          LiveCapture: class {
+            constructor(opts) {
+              startedOpts.push(opts);
+              this.pcapFile = path.join(opts.dir, 'battle.pcapng');
+              this.logFile = path.join(opts.dir, 'live-capture.log');
+            }
+            start() {
+              fs.mkdirSync(path.dirname(this.pcapFile), { recursive: true });
+              fs.writeFileSync(this.pcapFile, Buffer.alloc(48));
+            }
+            status() {
+              return { status: 'running', detail: 'ak-cap pid=999 (backend=etw, linktype=101, ifIndex=0)', pcap: this.pcapFile, updatedAt: null };
+            }
+            async waitRunning() {
+              return this.status();
+            }
+            async stop() {
+              return { status: 'stopped', detail: 'ok', pcap: this.pcapFile, updatedAt: null };
+            }
+          },
+        };
+      }
+      return origLoad.call(this, request, parent, isMain);
+    };
+
+    const { LiveSession } = require(sessionModPath);
+    const session = new LiveSession('fake.ps1', 'ak-cap.exe');
+    session.on('status', (st) => statuses.push(st));
+    // 故意传入旧的 Npcap 设备名，验证切到无 Npcap ETW 时不会报错而是自动回退 etw:all
+    await session.start({
+      ifName: '\\Device\\NPF_{STALE}',
+      continuous: true,
+      recordVideo: false,
+      dataDir: tmp,
+      recordsDir: tmp,
+      scriptDir: tmp,
+    });
+    assert.equal(startedOpts.length, 1);
+    assert.equal(startedOpts[0].backend, 'etw');
+    assert.equal(startedOpts[0].ifName, 'etw:all');
+    assert(statuses.some((s) => s.phase === 'waiting' && /Windows 原生免驱动/.test(s.message)));
+    await session.stop();
+    delete require.cache[sessionModPath];
+    console.log('PASS LiveSession zero-Npcap automatic ETW fallback');
+  } finally {
+    Module._load = origLoad;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 (async () => {
   await testCaptureLaunchAndFastStop();
+  await testSessionZeroNpcapFallback();
   assert(fs.existsSync(exe), `缺少 ${exe}，请先执行 npm run build:cap`);
   const capInfo = findCapturer(exe);
   assert(capInfo && capInfo.kind === 'builtin' && path.resolve(capInfo.exe) === path.resolve(exe));
 
   const ver = execFileSync(exe, ['--version'], { encoding: 'utf8' }).trim();
-  assert(ver.startsWith('ak-cap 0.2.0'), `意外版本号：${ver}`);
+  assert(ver.startsWith('ak-cap 0.3.0'), `意外版本号：${ver}`);
+  assert(/etw=(ready|missing)/.test(ver), `版本号应包含 ETW 就绪态：${ver}`);
   const isAdm = execFileSync(exe, ['--is-admin'], { encoding: 'utf8' }).trim();
   assert(isAdm === '0' || isAdm === '1', `ak-cap --is-admin 应输出 0 或 1，实际 ${isAdm}`);
-  console.log('PASS builtin capturer found:', ver, `isAdmin=${isAdm}`);
+  const netInfoRaw = execFileSync(exe, ['--net-info'], { encoding: 'utf8' }).trim();
+  const netInfo = JSON.parse(netInfoRaw);
+  assert(Array.isArray(netInfo.rows) && typeof netInfo.admin === 'boolean', 'ak-cap --net-info 应返回有效网卡 JSON');
+  console.log('PASS builtin capturer found:', ver, `isAdmin=${isAdm}`, `adapters=${netInfo.rows.length}`);
+
+  if (etwAvailable()) {
+    const etwIfaces = await listInterfaces(true, exe, 'etw');
+    assert(etwIfaces.length > 0 && etwIfaces[0].name === 'etw:all' && etwIfaces[0].recommended, 'ETW 枚举应返回 etw:all 推荐项');
+    console.log(`PASS ETW zero-driver interface list: ${etwIfaces.length} entries (default=${etwIfaces[0].name})`);
+  }
 
   if (!npcapPresent()) {
     console.log('SKIP live Npcap checks (Npcap not installed on this machine)');
@@ -398,7 +518,7 @@ async function testCaptureLaunchAndFastStop() {
   assert.equal(finalStatus.status, 'stopped', '优雅退出后应写入 stopped 状态');
   assert.equal(finalStatus.tag, 'selftest');
   const capLogText = fs.readFileSync(logFile, 'utf8');
-  assert.match(capLogText, /ak-cap 0\.2\.0 started/);
+  assert.match(capLogText, /ak-cap 0\.3\.0 started/);
   assert.match(capLogText, /running:/);
   assert.match(capLogText, /done:/);
   const offlinePkts = readPcapng(fs.readFileSync(pcap));

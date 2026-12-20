@@ -16,7 +16,16 @@
 import { EventEmitter } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { LiveCapture, checkProcessElevated, findCapturer, npcapPresent, listInterfaces } from './capture';
+import {
+  CaptureBackend,
+  LiveCapture,
+  checkProcessElevated,
+  etwAvailable,
+  findCapturer,
+  listInterfaces,
+  normalizeCaptureBackend,
+  npcapPresent,
+} from './capture';
 import { PcapngTail } from './pcapng-tail';
 import { FlowEvent, FlowTracker } from './flows';
 import { BattleLifecycleDetector, LifecycleOptions } from './lifecycle';
@@ -76,6 +85,8 @@ export interface StartOptions {
   /** 抓包网卡序号（ak-cap / dumpcap -D 的第几项）；不传就自动挑 */
   ifIndex?: number;
   ifName?: string;
+  /** 抓包后端：auto（优先 Npcap，缺失/失败自动回退 Windows 原生 ETW）/ npcap / etw */
+  captureBackend?: CaptureBackend;
   /** 战斗服端口（支持单个、逗号列表或区间，如 "6100-6109"）；默认 6100-6109 */
   ports?: PortSpec;
   /** 房间服端口（赛前 Ban 位识别，默认 6000-6009；传 false 可关闭） */
@@ -311,19 +322,60 @@ export class LiveSession extends EventEmitter {
       }
     }
 
-    // 2) 提权被动抓包：内置 ak-cap.exe（免装 Wireshark；未编时回退 dumpcap.exe）嗅探战斗服端口
-    if (!npcapPresent()) {
-      throw new Error('缺少 Npcap 驱动：请前往 https://npcap.com/ 下载并安装官方 Npcap（约 1 MB，无需安装 Wireshark；装完重启一次）');
-    }
+    // 2) 提权被动抓包：内置 ak-cap.exe（Npcap 优先 + Windows 原生 ETW 免驱动自动兜底；未编时回退 dumpcap.exe）
     const builtinExe =
       this.preferredCapturerExe && this.preferredCapturerExe.toLowerCase().endsWith('.exe')
         ? this.preferredCapturerExe
         : undefined;
-    const ifaces = await listInterfaces(true, builtinExe);
-    const iface = opts.ifName
-      ? ifaces.find((i) => i.name.toLowerCase() === opts.ifName!.toLowerCase())
-      : (opts.ifIndex ? ifaces.find((i) => i.index === opts.ifIndex) : null) ?? ifaces.find((i) => i.recommended) ?? null;
-    if (!iface && opts.ifName) throw new Error('所选网卡已不可用，请刷新网卡列表后重新选择');
+    const capturer = typeof findCapturer === 'function' ? findCapturer(builtinExe) : null;
+    const hasNpcap = npcapPresent();
+    const hasEtw = typeof etwAvailable === 'function' && etwAvailable() && capturer?.kind === 'builtin';
+    const reqBackend: CaptureBackend =
+      typeof normalizeCaptureBackend === 'function'
+        ? normalizeCaptureBackend(opts.captureBackend)
+        : opts.captureBackend === 'npcap' || opts.captureBackend === 'etw'
+          ? opts.captureBackend
+          : 'auto';
+
+    if (reqBackend === 'etw' && !hasEtw) {
+      throw new Error('Windows 原生免驱动抓包不可用（缺少内置 ak-cap.exe 或系统 ndiscap.sys 组件），请改用 Npcap 模式');
+    }
+    if (reqBackend === 'npcap' && !hasNpcap) {
+      throw new Error('缺少 Npcap 驱动：请前往 https://npcap.com/ 下载并安装官方 Npcap，或将抓包模式切换为「Windows 原生（免 Npcap）」');
+    }
+    if (reqBackend === 'auto' && !hasNpcap && !hasEtw) {
+      throw new Error('缺少 Npcap 驱动且系统原生抓包不可用：请前往 https://npcap.com/ 下载并安装官方 Npcap（约 1 MB，无需安装 Wireshark；装完重启一次）');
+    }
+
+    const effectiveBackend: CaptureBackend =
+      reqBackend === 'etw' ? 'etw' : reqBackend === 'npcap' ? 'npcap' : hasNpcap ? 'auto' : 'etw';
+    const ifaces = await listInterfaces(true, builtinExe, effectiveBackend);
+    const isEtwMode = effectiveBackend === 'etw';
+    const compatibleIfName =
+      opts.ifName &&
+      (isEtwMode ? /^etw:/i.test(opts.ifName) : !/^etw:/i.test(opts.ifName))
+        ? opts.ifName
+        : undefined;
+    let iface = compatibleIfName
+      ? ifaces.find((i) => i.name.toLowerCase() === compatibleIfName.toLowerCase())
+      : (opts.ifIndex != null && opts.ifIndex > 0 && !opts.ifName
+          ? ifaces.find((i) => i.index === opts.ifIndex)
+          : null) ??
+        ifaces.find((i) => i.recommended) ??
+        ifaces[0] ??
+        null;
+    if (!iface && isEtwMode) {
+      iface = {
+        index: 0,
+        name: 'etw:all',
+        desc: '全部网卡（Windows 原生免驱动）',
+        ip: '',
+        virtual: false,
+        recommended: true,
+        backend: 'etw',
+      };
+    }
+    if (!iface && compatibleIfName) throw new Error('所选网卡已不可用，请刷新网卡列表后重新选择');
     if (!iface) throw new Error('找不到可抓包的网卡（抓包器未枚举到可用接口）');
     const battlePorts = parseBattlePorts(opts.ports);
     const roomPorts = opts.roomPorts === false ? null : parseBattlePorts(opts.roomPorts ?? DEFAULT_ROOM_PORTS);
@@ -332,7 +384,6 @@ export class LiveSession extends EventEmitter {
     this.flows = new FlowTracker(battlePorts);
     this.roomFlows = roomPorts ? new FlowTracker(roomPorts) : null;
     this.lifecycle = new BattleLifecycleDetector(opts.lifecycle);
-    const capturer = typeof findCapturer === 'function' ? findCapturer(builtinExe) : null;
     const elevated = typeof checkProcessElevated === 'function' ? await checkProcessElevated(builtinExe) : false;
     this.capture = new LiveCapture({
       dir: this.captureDir,
@@ -340,6 +391,7 @@ export class LiveSession extends EventEmitter {
       ifIndex: iface.index,
       ifName: iface.name,
       ports: portsSpec,
+      backend: effectiveBackend,
       scriptPath: this.captureScript,
       capturerPath: capturer?.exe,
       elevated,
@@ -348,6 +400,8 @@ export class LiveSession extends EventEmitter {
     const ifLabel = `${iface.desc || iface.index}${iface.ip ? ` / ${iface.ip}` : ''}`;
     this.log('info', 'capture starting', {
       tag: this.tag,
+      backend: effectiveBackend,
+      requestedBackend: reqBackend,
       ifIndex: iface.index,
       ifDesc: iface.desc,
       ifIp: iface.ip,
@@ -362,8 +416,8 @@ export class LiveSession extends EventEmitter {
     });
     this.emitStatus(
       elevated
-        ? `正在启动抓包（已管理员权限 · 网卡：${ifLabel}）…`
-        : `正在请求管理员权限抓包（网卡：${ifLabel}）…`,
+        ? `正在启动抓包（已管理员权限 · ${isEtwMode ? 'Windows 原生免驱动' : `网卡：${ifLabel}`}）…`
+        : `正在请求管理员权限抓包（${isEtwMode ? 'Windows 原生免驱动' : `网卡：${ifLabel}`}）…`,
     );
     this.capture.start();
     // UAC 可能缩在任务栏闪盾牌或被游戏窗口遮挡：12 秒后换一句明确提示，别让界面看着像卡死
@@ -372,11 +426,12 @@ export class LiveSession extends EventEmitter {
         this.log('warn', 'capture start slow (>12s)', { elevated, status: this.capture?.status().status });
         this.emitStatus(
           elevated
-            ? '抓包脚本启动较慢，正在等待就绪（如持续超时请检查安全软件是否拦截）…'
+            ? '抓包进程启动较慢，正在等待就绪（如持续超时请检查安全软件是否拦截）…'
             : '等待管理员授权：请查看屏幕或底部任务栏闪烁的「盾牌」图标并点「是」（或以管理员身份运行本程序）',
         );
       }
     }, 12000);
+    let runningDetail = '';
     try {
       const runningSt = await this.capture.waitRunning(60000, (st) => {
         if (this.status.phase === 'starting' && st.detail) {
@@ -384,14 +439,33 @@ export class LiveSession extends EventEmitter {
           this.emitStatus(`抓包准备中：${st.detail}`);
         }
       });
-      this.log('info', 'capture running', { detail: runningSt.detail, pcap: this.capture.pcapFile });
+      runningDetail = runningSt.detail || '';
+      const actualBackend = /backend=etw\b/i.test(runningDetail)
+        ? 'etw'
+        : /backend=npcap\b/i.test(runningDetail)
+          ? 'npcap'
+          : isEtwMode
+            ? 'etw'
+            : 'npcap';
+      this.log('info', 'capture running', {
+        backend: actualBackend,
+        detail: runningDetail,
+        pcap: this.capture.pcapFile,
+      });
     } finally {
       clearTimeout(hint);
     }
+    const usedEtw = /backend=etw\b/i.test(runningDetail) || isEtwMode;
+    const autoFallbackEtw = usedEtw && !isEtwMode;
     this.lastCaptureHealthAt = Date.now();
-    this.status.capture = { status: 'running', pcap: this.capture.pcapFile, detail: '' };
+    this.status.capture = { status: 'running', pcap: this.capture.pcapFile, detail: runningDetail };
     const modeNote = this.continuous ? '等待对局开始（持续监听中）' : '等待对局开始';
-    this.emitStatus(`抓包已启动（${ifLabel}），${modeNote}`, 'waiting');
+    const startLabel = autoFallbackEtw
+      ? '已自动切换 Windows 原生免驱动'
+      : usedEtw
+        ? `Windows 原生免驱动 · ${iface.desc || '全部网卡'}`
+        : ifLabel;
+    this.emitStatus(`抓包已启动（${startLabel}），${modeNote}`, 'waiting');
 
     // 3) 增量读 pcapng，纯战斗服 TCP 协议驱动实时状态与开局/结束
     this.tail = new PcapngTail(this.capture.pcapFile);

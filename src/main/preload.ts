@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld('api', {
   skipBattle: (on: boolean) => ipcRenderer.invoke('replay:skipbattle', on),
   restart: () => ipcRenderer.invoke('replay:restart'),
   liveWindows: () => ipcRenderer.invoke('live:windows'),
-  liveInterfaces: () => ipcRenderer.invoke('live:interfaces'),
+  liveInterfaces: (backend?: string) => ipcRenderer.invoke('live:interfaces', backend),
   openNpcapDownload: () => ipcRenderer.invoke('live:open-npcap'),
   openVideoDir: () => ipcRenderer.invoke('live:open-video-dir'),
   liveStart: (opts: any) => ipcRenderer.invoke('live:start', opts),

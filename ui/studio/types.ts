@@ -97,10 +97,14 @@ export interface WinItem {
   pid?: number;
 }
 
+export type CaptureBackend = 'auto' | 'npcap' | 'etw';
+
 export interface LiveWindowsResult {
   windows: WinItem[];
   canCapture: boolean;
   npcapReady: boolean;
+  etwReady?: boolean;
+  defaultBackend?: 'npcap' | 'etw' | null;
   capturerReady: boolean;
   capturerKind: string | null;
   encoder: 'ffmpeg' | 'mjpeg-avi';
@@ -113,6 +117,7 @@ export interface NicItem {
   ip?: string;
   virtual?: boolean;
   recommended?: boolean;
+  backend?: 'npcap' | 'etw';
 }
 
 export interface AssetsHealth {
@@ -166,7 +171,7 @@ export interface StudioBridgeApi {
   skipBattle: (on: boolean) => Promise<void>;
   restart: () => Promise<void>;
   liveWindows: () => Promise<LiveWindowsResult>;
-  liveInterfaces: () => Promise<NicItem[]>;
+  liveInterfaces: (backend?: CaptureBackend) => Promise<NicItem[]>;
   openNpcapDownload: () => Promise<void>;
   openVideoDir: () => Promise<void>;
   liveStart: (opts: {
@@ -174,6 +179,7 @@ export interface StudioBridgeApi {
     title?: string;
     ifIndex?: number;
     ifName?: string;
+    captureBackend?: CaptureBackend;
     recordVideo?: boolean;
   }) => Promise<boolean>;
   liveStop: () => Promise<LiveStatus | null>;
