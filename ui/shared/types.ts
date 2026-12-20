@@ -47,6 +47,8 @@ export interface WidgetLayoutSpec {
   theme: WidgetTheme;
   variant: 'decision' | 'prep' | 'combat' | 'boss_hint' | 'normal' | 'boss' | 'boss_live' | 'prematch';
   anchor: WidgetAnchor;
+  /** 单挂件手动等比缩放系数（默认 1，范围 0.6..1.5），在自动适配层上叠乘。 */
+  scale: number;
 }
 
 export interface Point2D {
@@ -71,6 +73,7 @@ export interface OverlayPreferences {
   opacity: number;
   disabledWidgets: Partial<Record<WidgetId, boolean>>;
   positionOverrides: Partial<Record<OverlayPhase, Partial<Record<WidgetId, { x: number; y: number }>>>>;
+  scaleOverrides: Partial<Record<OverlayPhase, Partial<Record<WidgetId, number>>>>;
   boardQuad: BoardQuad;
   /** 准备就绪 / 查看队友（商店收起）时的可选手动校准四角；为 null/缺省时按常规 boardQuad 透视自动推导。 */
   readyBoardQuad?: BoardQuad | null;

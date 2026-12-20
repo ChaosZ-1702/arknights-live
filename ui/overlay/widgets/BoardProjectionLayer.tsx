@@ -1,4 +1,4 @@
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import {
   BOARD_MAX_COL,
   BOARD_MAX_ROW,
@@ -17,6 +17,7 @@ interface Props {
   formation: FormationPlan | null;
   calibrating: boolean;
   onQuadChange: (next: BoardQuad) => void;
+  onDraggingCornerChange?: (dragging: boolean) => void;
 }
 
 const CORNERS: Array<{ key: keyof BoardQuad; label: string }> = [
@@ -56,16 +57,37 @@ function chevronPoints(a: Point2D, b: Point2D): string | null {
   return `${tipX.toFixed(1)},${tipY.toFixed(1)} ${(backX + px).toFixed(1)},${(backY + py).toFixed(1)} ${(backX - px).toFixed(1)},${(backY - py).toFixed(1)}`;
 }
 
-export function BoardProjectionLayer({ quad, shifted = false, routes, formation, calibrating, onQuadChange }: Props) {
+export function BoardProjectionLayer({
+  quad,
+  shifted = false,
+  routes,
+  formation,
+  calibrating,
+  onQuadChange,
+  onDraggingCornerChange,
+}: Props) {
   const projector = useMemo(() => new BoardProjector(quad), [quad]);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const hasRoutes = routes.length > 0;
   const hasFormation = Boolean(formation && formation.actions.length > 0);
+
+  useEffect(() => {
+    if (!calibrating && dragCleanupRef.current) {
+      dragCleanupRef.current();
+    }
+  }, [calibrating]);
+
+  useEffect(() => () => {
+    dragCleanupRef.current?.();
+  }, []);
 
   if (!hasRoutes && !hasFormation && !calibrating) return null;
 
   const startDragCorner = (cornerKey: keyof BoardQuad) => (ev: MouseEvent) => {
     ev.preventDefault();
     ev.stopPropagation();
+    dragCleanupRef.current?.();
+    onDraggingCornerChange?.(true);
     const onMove = (me: MouseEvent) => {
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
@@ -75,12 +97,19 @@ export function BoardProjectionLayer({ quad, shifted = false, routes, formation,
       });
       onQuadChange(next);
     };
-    const onUp = () => {
+    const cleanup = () => {
+      if (dragCleanupRef.current === cleanup) {
+        dragCleanupRef.current = null;
+      }
+      onDraggingCornerChange?.(false);
       window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('mouseup', cleanup);
+      window.removeEventListener('blur', cleanup);
     };
+    dragCleanupRef.current = cleanup;
     window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('mouseup', cleanup);
+    window.addEventListener('blur', cleanup);
   };
 
   return (

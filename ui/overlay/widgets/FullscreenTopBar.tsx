@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { BanBondView, LiveStatus, OverlayRuntimeStatus, SimViewState, ViewState } from '@shared/types';
-import { resolveCompanionStatus } from '@shared/phase-layout';
+import { resolveCompanionStatus, resolveFullscreenTopBarMode } from '@shared/phase-layout';
 import { AssistBalanceWidget, RoundStacksWidget } from '@shared/LiveRailWidgets';
 import { BanSinglePopover, InlineBanChipsWidget, hasPagerShop3Access } from '@shared/BanPoolWidgets';
 
 interface Props {
   open: boolean;
+  dimmed?: boolean;
   listening: boolean;
   livePhase?: LiveStatus['phase'] | null;
   state: ViewState | null;
@@ -24,11 +25,14 @@ interface Props {
  * 全屏模式方案 B：顶隙隐藏拉片 → 下拉虚拟侧栏。
  * - 常态贴屏幕顶边「盟约圆盘右侧 ↔ 倒计时电视左侧」的纯空黑崖区（x: 75.8%, y: 0%），
  *   绝不遮挡盟约圆、倒计时、技能头像与右下刷新/冻结键，且无多显示器左右边缘滑出问题。
- * - 鼠标移入或按 F10 向下展开同款精简虚拟侧栏（解锁 / 重算 + 本回合叠层 + 协防与血量可视化 + 隐屏 / 主控窗）；
+ * - 鼠标移入或按 F10 向下展开同款精简虚拟侧栏（解锁 / 重算 + 本回合叠层 + 协防与血量可视化）；
  *   鼠标移回游戏区自动收回，且外围游戏画面全程保持点击穿透。
+ * - 进入布局编辑（解锁）或 4 角校准时，自动收起长抽屉并切为贴顶单行极简操作条（高约 31px），
+ *   绝不遮挡棋盘右上校准点位与右侧挂件拖拽区。
  */
 export function FullscreenTopBar({
   open,
+  dimmed = false,
   listening,
   livePhase,
   state,
@@ -48,16 +52,22 @@ export function FullscreenTopBar({
   const dotCls = badge.dot === 'idle' ? '' : badge.dot;
   const simRunning = sim?.status === 'running';
   const showInGameBan = Boolean(!isPrematch && state?.banPool?.bonds?.length);
+  const mode = resolveFullscreenTopBarMode({
+    drawerOpen: open,
+    unlocked: status.unlocked,
+    calibrating: status.calibrating,
+  });
+  const showFullDrawer = mode === 'drawer';
 
   useEffect(() => {
-    if (!open || !showInGameBan) {
+    if (!showFullDrawer || !showInGameBan) {
       setHoveredBond(null);
     }
-  }, [open, showInGameBan]);
+  }, [showFullDrawer, showInGameBan]);
 
   // 同步当前帧中的最新对象（防止切局后残留旧引用）
   const activePopoverBond =
-    open && showInGameBan && hoveredBond
+    showFullDrawer && showInGameBan && hoveredBond
       ? state?.banPool?.bonds.find((b) => b.id === hoveredBond.id && b.survivors.length > 0) ?? null
       : null;
 
@@ -75,10 +85,48 @@ export function FullscreenTopBar({
         />
       )}
 
-      {!open ? (
+      {mode === 'calib_bar' || mode === 'edit_bar' ? (
+        <div
+          class={`ov-top-edit-bar ${mode === 'calib_bar' ? 'is-calibrating' : ''} ${dimmed ? 'is-dimmed' : ''}`}
+          data-interactive-surface="1"
+          data-top-drawer-zone="1"
+        >
+          <span class="ov-top-edit-tag">
+            <span class={`ov-top-dot ${mode === 'calib_bar' ? 'live' : 'waiting'}`} />
+            <span>{mode === 'calib_bar' ? '4角校准' : '界面编辑'}</span>
+          </span>
+          <button
+            type="button"
+            class={`ov-top-edit-btn ${mode === 'calib_bar' ? 'is-calib-done' : ''}`}
+            data-direct-click="1"
+            onClick={() => onSetCalibrating(mode !== 'calib_bar')}
+            title={mode === 'calib_bar' ? '退出 4 角校准（保留当前校准结果）' : '拖动棋盘 4 个角点校准敌情路线投影'}
+          >
+            {mode === 'calib_bar' ? '完成校准' : '4角校准'}
+          </button>
+          <button
+            type="button"
+            class="ov-top-edit-btn"
+            data-direct-click="1"
+            onClick={onResetLayout}
+            title="恢复所有挂件与棋盘默认位置"
+          >
+            重置布局
+          </button>
+          <button
+            type="button"
+            class="ov-top-edit-btn is-lock"
+            data-direct-click="1"
+            onClick={onClose}
+            title="完成编辑并恢复游戏穿透（F9 / Esc）"
+          >
+            ✓ 完成
+          </button>
+        </div>
+      ) : mode === 'tab' ? (
         <button
           type="button"
-          class={`ov-top-tab ${status.widgetsHidden ? 'is-muted' : ''} ${status.unlocked ? 'is-editing' : ''}`}
+          class={`ov-top-tab ${status.widgetsHidden ? 'is-muted' : ''}`}
           data-direct-click="1"
           data-interactive-surface="1"
           data-top-drawer-zone="1"
@@ -87,7 +135,7 @@ export function FullscreenTopBar({
         >
           <span class={`ov-top-dot ${dotCls}`} />
           <span class="mono">
-            {status.widgetsHidden ? '隐屏 · 恢复' : status.unlocked ? '编辑布局' : badge.tabLabel}
+            {status.widgetsHidden ? '隐屏 · 恢复' : badge.tabLabel}
           </span>
           <span class="ov-top-caret">▾</span>
         </button>
@@ -117,11 +165,11 @@ export function FullscreenTopBar({
           <div class="ov-top-actions">
             <button
               type="button"
-              class={`ov-top-btn ${status.unlocked ? 'active' : ''}`}
+              class="ov-top-btn"
               onClick={onToggleUnlock}
-              title="切换挂件拖拽解锁/锁定（F9）"
+              title="进入界面编辑与 4 角校准（F9）"
             >
-              {status.unlocked ? '🔒 锁定' : '🔓 解锁'}
+              ✎ 界面编辑
             </button>
             <button
               type="button"
@@ -132,27 +180,6 @@ export function FullscreenTopBar({
               {simRunning ? '↻ 推演中' : '↻ 重算'}
             </button>
           </div>
-
-          {status.unlocked && (
-            <div class="ov-top-edit-row">
-              <button
-                type="button"
-                class={`ov-top-sub-btn ${status.calibrating ? 'active' : ''}`}
-                onClick={() => onSetCalibrating(!status.calibrating)}
-                title="拖动棋盘 4 个角点校准敌情路线投影"
-              >
-                {status.calibrating ? '完成校准' : '4角校准'}
-              </button>
-              <button
-                type="button"
-                class="ov-top-sub-btn"
-                onClick={onResetLayout}
-                title="恢复所有挂件与棋盘默认位置"
-              >
-                重置布局
-              </button>
-            </div>
-          )}
 
           <div class="ov-top-drawer-body">
             {showInGameBan && (
@@ -172,7 +199,7 @@ export function FullscreenTopBar({
             <AssistBalanceWidget state={state} />
           </div>
 
-          <div class="ov-top-hotkey-hint">F10 展开/收起 · F9 布局 · Esc 关闭</div>
+          <div class="ov-top-hotkey-hint">F10 展开/收起 · F9 编辑 · Esc 关闭</div>
         </div>
       )}
     </div>

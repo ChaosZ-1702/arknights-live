@@ -1,9 +1,18 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  anchorToStyle,
+  anchorToPositionStyle,
+  computeAutoScale,
   computePhaseLayout,
   DEFAULT_OVERLAY_PREFERENCES,
+  designWidthPx,
+  MAX_WIDGET_SCALE,
+  MIN_WIDGET_SCALE,
   resolveOverlayPhase,
+  resolveResizeHandleCorner,
+  resolveScaleOrigin,
+  resolveWidgetOverridePhase,
+  type ScaleOrigin,
 } from '@shared/phase-layout';
 import { resolveBackquoteTarget } from '@shared/enemy-expand';
 import { isShiftedBoardState, resolveActiveBoardQuad } from '@shared/board-projection';
@@ -17,6 +26,7 @@ import type {
   OverlayRuntimeStatus,
   SimViewState,
   ViewState,
+  WidgetAnchor,
   WidgetId,
 } from '@shared/types';
 import { BoardProjectionLayer } from './widgets/BoardProjectionLayer';
@@ -84,6 +94,13 @@ export function OverlayApp() {
   } | null>(null);
   const [postMatchRemainSec, setPostMatchRemainSec] = useState<number>(BOSS_RECAP_LINGER_SEC);
   const [draggingId, setDraggingId] = useState<WidgetId | null>(null);
+  const [resizingId, setResizingId] = useState<WidgetId | null>(null);
+  const [snappedId, setSnappedId] = useState<WidgetId | null>(null);
+  const [draggingCalibCorner, setDraggingCalibCorner] = useState(false);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
+    w: window.innerWidth || 1920,
+    h: window.innerHeight || 1080,
+  }));
   const [modalTab, setModalTab] = useState<QuickModalTab | null>(null);
   const [banToggleSeq, setBanToggleSeq] = useState(0);
   const [waveToggleSeq, setWaveToggleSeq] = useState(0);
@@ -103,19 +120,71 @@ export function OverlayApp() {
   const phaseRef = useRef<OverlayPhase>('idle');
   const syncDirectHoverRef = useRef<(next: boolean) => void>(() => {});
   const statusUnlockedRef = useRef(false);
+  const statusCalibratingRef = useRef(false);
+  const prevUnlockedRef = useRef(false);
   const isPreviewRef = useRef(false);
   const enterTimerRef = useRef<number | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
+  const snapTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onResize = () => {
+      setViewport((prev) =>
+        prev.w === window.innerWidth && prev.h === window.innerHeight
+          ? prev
+          : { w: window.innerWidth, h: window.innerHeight },
+      );
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      if (snapTimerRef.current != null) {
+        window.clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+      }
+    };
+  }, []);
 
   hoveredDmgSegRef.current = hoveredDmgSegId;
   statusUnlockedRef.current = status.unlocked;
+  statusCalibratingRef.current = status.calibrating;
   const isPreview = status.targetTitle.includes('预览');
   isPreviewRef.current = isPreview;
 
   // 将前端全屏下拉栏开关态同步给主进程，以便仅在展开时动态捕获 Escape（平时绝不拦截游戏 Esc）
   useEffect(() => {
-    void api?.setDrawerOpen?.(topDrawerOpen);
-  }, [api, topDrawerOpen]);
+    void api?.setDrawerOpen?.(topDrawerOpen && !status.unlocked);
+  }, [api, topDrawerOpen, status.unlocked]);
+
+  // 进入布局编辑 / 4 角校准时强制收起战况长抽屉；退回锁定态时抑制顶部悬停误弹并立即恢复穿透
+  useEffect(() => {
+    if (status.unlocked) {
+      clearTopTimers();
+      topPinnedRef.current = false;
+      setTopDrawerOpen(false);
+    } else if (prevUnlockedRef.current) {
+      clearTopTimers();
+      topPinnedRef.current = false;
+      suppressTopHoverRef.current = topHoverRef.current;
+      setTopDrawerOpen(false);
+      syncDirectHoverRef.current(false);
+    }
+    prevUnlockedRef.current = status.unlocked;
+  }, [status.unlocked]);
+
+  // 进入 4 角校准时清空悬停敌情/伤害条与弹窗，保证 4×9 校准网格与四角视野纯净
+  useEffect(() => {
+    if (status.calibrating) {
+      setHoveredEnemy(null);
+      setHoveredDmgSegId(null);
+      setModalTab((prev) => {
+        if (prev) void api?.openModal?.(null);
+        return null;
+      });
+    } else {
+      setDraggingCalibCorner(false);
+    }
+  }, [api, status.calibrating]);
 
   const clearTopTimers = () => {
     if (enterTimerRef.current != null) {
@@ -183,10 +252,10 @@ export function OverlayApp() {
       topHoverRef.current = inTopZone;
       clearTopTimers();
       if (inTopZone) {
-        if (suppressTopHoverRef.current) return;
+        if (suppressTopHoverRef.current || statusUnlockedRef.current) return;
         enterTimerRef.current = window.setTimeout(() => {
           enterTimerRef.current = null;
-          if (!suppressTopHoverRef.current) setTopDrawerOpen(true);
+          if (!suppressTopHoverRef.current && !statusUnlockedRef.current) setTopDrawerOpen(true);
         }, 120);
       } else {
         leaveTimerRef.current = window.setTimeout(() => {
@@ -205,7 +274,7 @@ export function OverlayApp() {
       syncTopHover(Boolean(hit?.closest('[data-top-drawer-zone="1"]')));
       hoveredDmgCardRef.current = Boolean(hit?.closest('.ov-boss-dmg-card'));
 
-      if (!updateHoverTargets) return;
+      if (!updateHoverTargets || statusCalibratingRef.current) return;
       const segEl = hit?.closest('[data-dmg-seg]') as HTMLElement | null;
       const nextSegId = segEl?.dataset.dmgSeg || null;
       setHoveredDmgSegId((prev) => (prev === nextSegId ? prev : nextSegId));
@@ -312,6 +381,10 @@ export function OverlayApp() {
       unsubs.push(
         api.onDrawerToggle(() => {
           clearTopTimers();
+          if (statusUnlockedRef.current) {
+            void api.setDrawerOpen?.(false);
+            return;
+          }
           suppressTopHoverRef.current = false;
           setTopDrawerOpen((prev) => {
             const next = !prev;
@@ -369,6 +442,7 @@ export function OverlayApp() {
   const phase = useMemo(() => resolveOverlayPhase(state), [state]);
   phaseRef.current = phase;
   const layout = useMemo(() => computePhaseLayout(phase, prefs), [phase, prefs]);
+  const autoScale = useMemo(() => computeAutoScale(viewport.w, viewport.h), [viewport.w, viewport.h]);
   const boardShifted = useMemo(() => isShiftedBoardState(state), [state]);
   const activeBoardQuad = useMemo(
     () => resolveActiveBoardQuad(prefs, boardShifted),
@@ -387,11 +461,13 @@ export function OverlayApp() {
     }
   }, [phase, state?.round]);
 
-  const startDragWidget = (id: WidgetId, targetPhase: OverlayPhase = phase) => (ev: MouseEvent) => {
+  const startDragWidget = (id: WidgetId) => (ev: MouseEvent) => {
     if (!status.unlocked || !api) return;
-    if ((ev.target as HTMLElement)?.closest('button')) return;
+    if ((ev.target as HTMLElement)?.closest('button, [data-resize-handle="1"]')) return;
     const target = ev.currentTarget as HTMLElement;
-    const rect = target.getBoundingClientRect();
+    const scaleBox = (target.querySelector('.ov-scale-box') as HTMLElement | null) ?? target;
+    const rect = scaleBox.getBoundingClientRect();
+    const targetPhase = resolveWidgetOverridePhase(phase, id);
     const startX = ev.clientX;
     const startY = ev.clientY;
     const origLeft = rect.left;
@@ -427,6 +503,99 @@ export function OverlayApp() {
     window.addEventListener('mouseup', onUp);
   };
 
+  const applyWidgetScaleOverride = (
+    targetPhase: OverlayPhase,
+    id: WidgetId,
+    nextScale: number | null,
+    persist: boolean,
+  ) => {
+    setPrefs((prev) => {
+      const prevPhaseMap = prev.scaleOverrides?.[targetPhase] || {};
+      const nextPhaseMap = { ...prevPhaseMap };
+      if (nextScale === null || Math.abs(nextScale - 1) < 0.005) {
+        delete nextPhaseMap[id];
+      } else {
+        nextPhaseMap[id] = Number(
+          Math.max(MIN_WIDGET_SCALE, Math.min(MAX_WIDGET_SCALE, nextScale)).toFixed(2),
+        );
+      }
+      const nextOverrides = { ...prev.scaleOverrides };
+      if (Object.keys(nextPhaseMap).length > 0) {
+        nextOverrides[targetPhase] = nextPhaseMap;
+      } else {
+        delete nextOverrides[targetPhase];
+      }
+      if (persist) {
+        void api?.setPreferences({ scaleOverrides: nextOverrides });
+      }
+      return { ...prev, scaleOverrides: nextOverrides };
+    });
+  };
+
+  const resetWidgetScale = (id: WidgetId) => (ev: MouseEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!status.unlocked || !api) return;
+    const targetPhase = resolveWidgetOverridePhase(phase, id);
+    applyWidgetScaleOverride(targetPhase, id, null, true);
+    setSnappedId(id);
+    if (snapTimerRef.current != null) window.clearTimeout(snapTimerRef.current);
+    snapTimerRef.current = window.setTimeout(() => {
+      snapTimerRef.current = null;
+      setSnappedId((cur) => (cur === id ? null : cur));
+    }, 650);
+  };
+
+  const startResizeWidget = (id: WidgetId, origin: ScaleOrigin, startUserScale: number) => (ev: MouseEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!status.unlocked || !api) return;
+    const boxEl = (ev.currentTarget as HTMLElement).closest('.ov-scale-box') as HTMLElement | null;
+    if (!boxEl) return;
+    const rect = boxEl.getBoundingClientRect();
+    const targetPhase = resolveWidgetOverridePhase(phase, id);
+
+    const pivotX = origin.includes('right')
+      ? rect.right
+      : origin.includes('center')
+        ? (rect.left + rect.right) / 2
+        : rect.left;
+    const pivotY = origin.includes('bottom') ? rect.bottom : rect.top;
+    const dx0 = ev.clientX - pivotX;
+    const dy0 = ev.clientY - pivotY;
+    const d0 = Math.max(24, Math.hypot(dx0, dy0));
+    const ux = dx0 / d0;
+    const uy = dy0 / d0;
+
+    setResizingId(id);
+    setSnappedId(null);
+
+    const onMove = (me: MouseEvent) => {
+      const proj = (me.clientX - pivotX) * ux + (me.clientY - pivotY) * uy;
+      let next = startUserScale * (proj / d0);
+      next = Math.max(MIN_WIDGET_SCALE, Math.min(MAX_WIDGET_SCALE, next));
+      if (Math.abs(next - 1) <= 0.025) {
+        next = 1;
+        setSnappedId(id);
+      } else {
+        setSnappedId((cur) => (cur === id ? null : cur));
+      }
+      applyWidgetScaleOverride(targetPhase, id, next, false);
+    };
+    const onUp = () => {
+      setResizingId(null);
+      setSnappedId(null);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      setPrefs((latest) => {
+        void api.setPreferences({ scaleOverrides: latest.scaleOverrides });
+        return latest;
+      });
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   const handleQuadChange = (nextQuad: BoardQuad) => {
     if (boardShifted) {
       setPrefs((prev) => ({ ...prev, readyBoardQuad: nextQuad }));
@@ -451,6 +620,7 @@ export function OverlayApp() {
     !prefs.disabledWidgets?.boss_damage;
   const bossDamageVisible =
     !status.widgetsHidden &&
+    !status.calibrating &&
     (showR14RecapInPrep || showPostMatchRecap || layout.boss_damage.visible);
 
   useEffect(() => {
@@ -502,12 +672,8 @@ export function OverlayApp() {
     };
   }, [showPostMatchRecap, postMatchRecap?.state]);
 
-  const bossCombatLayout = useMemo(() => computePhaseLayout('boss_combat', prefs), [prefs]);
   const usePostMatchSnapshot = phase === 'idle' && Boolean(postMatchRecap);
   const bossDamageState = usePostMatchSnapshot ? postMatchRecap!.state : state;
-  const bossDamageAnchor = usePostMatchSnapshot
-    ? bossCombatLayout.boss_damage.anchor
-    : layout.boss_damage.anchor;
   const dismissBossRecap = showPostMatchRecap
     ? () => {
         setPostMatchRecap((cur) => (cur ? { ...cur, dismissed: true } : null));
@@ -520,23 +686,79 @@ export function OverlayApp() {
         }
       : null;
 
-  const wrapClass = (id: WidgetId, visibleOverride?: boolean) => {
+  const wrapClass = (id: WidgetId, visibleOverride?: boolean, extraClass?: string) => {
     const spec = layout[id];
-    const isVisible = !status.widgetsHidden && (visibleOverride !== undefined ? visibleOverride : spec.visible);
+    const isVisible =
+      !status.widgetsHidden &&
+      !status.calibrating &&
+      (visibleOverride !== undefined ? visibleOverride : spec.visible);
     return [
       'ov-widget',
       spec.theme === 'tactical' ? 'ov-tactical' : 'ov-hud',
       !isVisible ? 'ov-hidden' : '',
       draggingId === id ? 'ov-dragging' : '',
+      resizingId === id ? 'ov-resizing' : '',
+      extraClass || '',
     ]
       .filter(Boolean)
       .join(' ');
   };
 
-  const enemyAnchorStyle =
-    phase === 'prep' && enemyExpand.expanded && !prefs.positionOverrides?.prep?.enemy
-      ? { bottom: '38%', right: '11.5%', width: enemyExpand.twoCols ? '35%' : '22%' }
-      : anchorToStyle(layout.enemy.anchor);
+  const enemyAnchor: WidgetAnchor =
+    phase === 'prep' && enemyExpand.expanded
+      ? prefs.positionOverrides?.prep?.enemy
+        ? { ...layout.enemy.anchor, width: enemyExpand.twoCols ? 35 : 22 }
+        : { bottom: 38, right: 11.5, width: enemyExpand.twoCols ? 35 : 22 }
+      : layout.enemy.anchor;
+
+  const renderScaledBox = (
+    id: WidgetId,
+    anchor: WidgetAnchor,
+    userScale: number,
+    children: ComponentChildren,
+    fitContentWidth = false,
+  ) => {
+    const origin = resolveScaleOrigin(anchor);
+    const corner = resolveResizeHandleCorner(origin);
+    const totalScale = Number((autoScale * userScale).toFixed(4));
+    const showEditChrome = status.unlocked && !status.calibrating;
+    const isResizing = resizingId === id;
+    const isSnapped = snappedId === id;
+    const showBadge = showEditChrome && (isResizing || isSnapped || Math.abs(userScale - 1) >= 0.005);
+    const boxStyle: Record<string, string | number> = {
+      transformOrigin: origin,
+      '--ov-widget-scale': String(totalScale),
+    };
+    if (!fitContentWidth) {
+      boxStyle.width = `${designWidthPx(anchor.width)}px`;
+    }
+    if (Math.abs(totalScale - 1) >= 0.001) {
+      boxStyle.transform = `scale(${totalScale})`;
+    }
+
+    return (
+      <div class="ov-scale-box" style={boxStyle}>
+        {children}
+        {showBadge && (
+          <div class={`ov-scale-badge mono badge-${corner} ${isSnapped ? 'is-snapped' : ''}`}>
+            {Math.round(userScale * 100)}%
+            {isSnapped ? ' · 吸附' : ''}
+          </div>
+        )}
+        {showEditChrome && (
+          <div
+            class={`ov-resize-handle pos-${corner} ${isResizing ? 'is-active' : ''}`}
+            data-resize-handle="1"
+            onMouseDown={startResizeWidget(id, origin, userScale)}
+            onDblClick={resetWidgetScale(id)}
+            title="拖动等比缩放，双击复位 100%"
+          >
+            ⤢
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // 全屏或外侧窄侧栏未显示时，启用方案 B 顶隙隐藏拉片 → 下拉虚拟侧栏
   const showFullscreenTopBar = !status.railVisible;
@@ -546,6 +768,7 @@ export function OverlayApp() {
       class={`ov-stage ${status.unlocked ? 'ov-unlocked' : ''}`}
       style={{
         opacity: prefs.opacity,
+        '--ov-auto-scale': String(autoScale),
         ...(isPreview
           ? {
               border: '1px dashed rgba(56, 189, 248, 0.45)',
@@ -563,6 +786,7 @@ export function OverlayApp() {
           formation={null}
           calibrating={status.calibrating}
           onQuadChange={handleQuadChange}
+          onDraggingCornerChange={setDraggingCalibCorner}
         />
       )}
 
@@ -570,95 +794,121 @@ export function OverlayApp() {
         <>
           <div
             class={wrapClass('sim')}
-            style={anchorToStyle(layout.sim.anchor)}
+            style={anchorToPositionStyle(layout.sim.anchor)}
             onMouseDown={startDragWidget('sim')}
           >
-            <SimPredictWidget
-              state={state}
-              sim={sim}
-              assetsBase={assetsBase}
-              unlocked={status.unlocked}
-              onRerun={() => {
-                void api?.simRun({ force: true });
-              }}
-              onOpenDetail={() => setActiveModal('sim')}
-            />
+            {renderScaledBox(
+              'sim',
+              layout.sim.anchor,
+              layout.sim.scale,
+              <SimPredictWidget
+                state={state}
+                sim={sim}
+                assetsBase={assetsBase}
+                unlocked={status.unlocked}
+                onRerun={() => {
+                  void api?.simRun({ force: true });
+                }}
+                onOpenDetail={() => setActiveModal('sim')}
+              />,
+            )}
           </div>
 
           <div
             class={wrapClass('ban_pool')}
-            style={anchorToStyle(layout.ban_pool.anchor)}
+            style={anchorToPositionStyle(layout.ban_pool.anchor)}
             onMouseDown={startDragWidget('ban_pool')}
           >
-            <BanPoolWidget
-              state={state}
-              assetsBase={assetsBase}
-              active={phase === 'prematch' && !status.widgetsHidden && layout.ban_pool.visible}
-              unlocked={status.unlocked}
-              defaultExpanded={isPreview}
-              toggleSignal={banToggleSeq}
-            />
+            {renderScaledBox(
+              'ban_pool',
+              layout.ban_pool.anchor,
+              layout.ban_pool.scale,
+              <BanPoolWidget
+                state={state}
+                assetsBase={assetsBase}
+                active={phase === 'prematch' && !status.widgetsHidden && layout.ban_pool.visible}
+                unlocked={status.unlocked}
+                defaultExpanded={isPreview}
+                toggleSignal={banToggleSeq}
+              />,
+            )}
           </div>
 
           <div
-            class={wrapClass('enemy')}
-            style={enemyAnchorStyle}
+            class={wrapClass('enemy', undefined, layout.enemy.variant === 'decision' ? 'ov-widget-decision' : undefined)}
+            style={anchorToPositionStyle(enemyAnchor)}
             onMouseDown={startDragWidget('enemy')}
           >
-            <EnemyWidget
-              sim={sim}
-              spec={layout.enemy}
-              state={state}
-              assetsBase={assetsBase}
-              unlocked={status.unlocked}
-              hovered={hoveredEnemy}
-              toggleSignal={waveToggleSeq}
-              onHoverEnemy={setHoveredEnemy}
-              onExpandedChange={setEnemyExpand}
-            />
+            {renderScaledBox(
+              'enemy',
+              enemyAnchor,
+              layout.enemy.scale,
+              <EnemyWidget
+                sim={sim}
+                spec={layout.enemy}
+                state={state}
+                assetsBase={assetsBase}
+                unlocked={status.unlocked}
+                hovered={hoveredEnemy}
+                toggleSignal={waveToggleSeq}
+                onHoverEnemy={setHoveredEnemy}
+                onExpandedChange={setEnemyExpand}
+              />,
+              layout.enemy.variant === 'decision',
+            )}
           </div>
 
           <div
             class={wrapClass('boss_predict', showR14RecapInPrep ? false : undefined)}
-            style={anchorToStyle(layout.boss_predict.anchor)}
+            style={anchorToPositionStyle(layout.boss_predict.anchor)}
             onMouseDown={startDragWidget('boss_predict')}
           >
-            <BossPredictWidget
-              state={state}
-              hasR14Recap={phase === 'boss_prep' && state.round === 15 && hasR14Damage}
-              onOpenR14Recap={() => setR14RecapMode('manual')}
-            />
+            {renderScaledBox(
+              'boss_predict',
+              layout.boss_predict.anchor,
+              layout.boss_predict.scale,
+              <BossPredictWidget
+                state={state}
+                hasR14Recap={phase === 'boss_prep' && state.round === 15 && hasR14Damage}
+                onOpenR14Recap={() => setR14RecapMode('manual')}
+              />,
+            )}
           </div>
 
           <div
             class={wrapClass('boss_damage', showR14RecapInPrep || showPostMatchRecap ? true : undefined)}
-            style={anchorToStyle(bossDamageAnchor)}
-            onMouseDown={startDragWidget('boss_damage', usePostMatchSnapshot ? 'boss_combat' : phase)}
+            style={anchorToPositionStyle(layout.boss_damage.anchor)}
+            onMouseDown={startDragWidget('boss_damage')}
           >
-            <BossDamageBarWidget
-              state={bossDamageState!}
-              assetsBase={assetsBase}
-              unlocked={status.unlocked}
-              defaultRound={
-                usePostMatchSnapshot ? postMatchRecap!.defaultRound : showR14RecapInPrep ? 14 : null
-              }
-              forceSettled={usePostMatchSnapshot}
-              dismissCountdownSec={
-                showPostMatchRecap
-                  ? postMatchRemainSec
-                  : r14AutoCounting
-                    ? r14RecapRemainSec
-                    : null
-              }
-              dismissTitle={
-                usePostMatchSnapshot
-                  ? '收起战报（悬停面板可暂停倒计时）'
-                  : '收起战报，切回 R15 预测卡（随时可再切回；悬停面板可暂停倒计时）'
-              }
-              onDismissToPredict={dismissBossRecap}
-              hoveredSegId={hoveredDmgSegId}
-              onHoverSegId={setHoveredDmgSegId}
-            />
+            {renderScaledBox(
+              'boss_damage',
+              layout.boss_damage.anchor,
+              layout.boss_damage.scale,
+              <BossDamageBarWidget
+                state={bossDamageState!}
+                assetsBase={assetsBase}
+                unlocked={status.unlocked}
+                defaultRound={
+                  usePostMatchSnapshot ? postMatchRecap!.defaultRound : showR14RecapInPrep ? 14 : null
+                }
+                forceSettled={usePostMatchSnapshot}
+                dismissCountdownSec={
+                  showPostMatchRecap
+                    ? postMatchRemainSec
+                    : r14AutoCounting
+                      ? r14RecapRemainSec
+                      : null
+                }
+                dismissTitle={
+                  usePostMatchSnapshot
+                    ? '收起战报（悬停面板可暂停倒计时）'
+                    : '收起战报，切回 R15 预测卡（随时可再切回；悬停面板可暂停倒计时）'
+                }
+                onDismissToPredict={dismissBossRecap}
+                hoveredSegId={hoveredDmgSegId}
+                onHoverSegId={setHoveredDmgSegId}
+              />,
+            )}
           </div>
 
           <QuickModalLayer
@@ -675,10 +925,11 @@ export function OverlayApp() {
         </>
       )}
 
-      {/* 全屏模式（或无外侧窄侧栏时）：方案 B 顶隙隐藏拉片 → 下拉虚拟侧栏 */}
+      {/* 全屏模式（或无外侧窄侧栏时）：方案 B 顶隙隐藏拉片 → 下拉虚拟侧栏（解锁/校准态自动切为贴顶单行条） */}
       {showFullscreenTopBar && (
         <FullscreenTopBar
-          open={topDrawerOpen || status.unlocked}
+          open={topDrawerOpen}
+          dimmed={draggingCalibCorner}
           listening={listening}
           livePhase={livePhase}
           state={state}

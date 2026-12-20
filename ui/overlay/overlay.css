@@ -322,8 +322,8 @@ body,
 }
 
 .ov-enemy-expanded .ov-boss-icon {
-  width: clamp(32px, 3.8vh, 40px);
-  height: clamp(32px, 3.8vh, 40px);
+  width: 40px;
+  height: 40px;
 }
 
 .ov-enemy-expanded .ov-boss-name {
@@ -362,7 +362,7 @@ body,
 
 .ov-plan-r {
   width: 30px;
-  font-size: clamp(12px, 1.5vh, 14px);
+  font-size: 14px;
   font-weight: 800;
   color: #fde68a;
   flex-shrink: 0;
@@ -382,8 +382,8 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: clamp(36px, 4.4vh, 48px);
-  min-height: clamp(36px, 4.4vh, 48px);
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 5px;
   padding: 1px;
   flex-shrink: 0;
@@ -396,8 +396,8 @@ body,
 }
 
 .ov-plan-icon {
-  width: clamp(34px, 4.4vh, 46px);
-  height: clamp(34px, 4.4vh, 46px);
+  width: 46px;
+  height: 46px;
   border-radius: 5px;
   object-fit: cover;
   display: block;
@@ -433,7 +433,7 @@ body,
   position: absolute;
   right: -2px;
   bottom: -2px;
-  font-size: clamp(11px, 1.35vh, 13px);
+  font-size: 13px;
   font-weight: 800;
   line-height: 1;
   padding: 1px 4px;
@@ -463,7 +463,16 @@ body,
   color: #f1f5f9;
 }
 
+.ov-widget-decision .ov-scale-box {
+  max-width: 1152px;
+}
+
+.ov-bh-card.is-dual {
+  width: 1152px;
+}
+
 .ov-bh-card.is-single {
+  width: 580px;
   max-width: 580px;
   margin: 0 auto;
 }
@@ -1372,6 +1381,8 @@ body,
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transform: scale(var(--ov-auto-scale, 1));
+  transform-origin: top left;
   transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
 }
 
@@ -1385,11 +1396,6 @@ body,
   opacity: 0.62;
   border-color: rgba(148, 163, 184, 0.42);
   color: #cbd5e1;
-}
-
-.ov-top-tab.is-editing {
-  border-color: #38bdf8;
-  color: #bae6fd;
 }
 
 .ov-top-caret {
@@ -1425,12 +1431,102 @@ body,
   box-shadow: 0 0 7px rgba(248, 113, 113, 0.85);
 }
 
+.ov-top-edit-bar {
+  position: absolute;
+  top: 0;
+  right: 13.5%;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px 5px;
+  border: 1px solid rgba(56, 189, 248, 0.62);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: rgba(11, 16, 24, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  color: #f1f5f9;
+  white-space: nowrap;
+  transform: scale(var(--ov-auto-scale, 1));
+  transform-origin: top right;
+  transition: opacity 120ms ease, border-color 140ms ease;
+}
+
+.ov-top-edit-bar.is-calibrating {
+  border-color: rgba(52, 211, 153, 0.72);
+}
+
+.ov-top-edit-bar.is-dimmed {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.ov-top-edit-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #bae6fd;
+}
+
+.ov-top-edit-bar.is-calibrating .ov-top-edit-tag {
+  color: #a7f3d0;
+}
+
+.ov-top-edit-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ov-top-edit-btn:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fde68a;
+}
+
+.ov-top-edit-btn.is-calib-done {
+  border-color: rgba(52, 211, 153, 0.72);
+  background: rgba(52, 211, 153, 0.24);
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+.ov-top-edit-btn.is-calib-done:hover {
+  border-color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.34);
+  color: #ecfdf5;
+}
+
+.ov-top-edit-btn.is-lock {
+  border-color: rgba(251, 191, 36, 0.75);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.ov-top-edit-btn.is-lock:hover {
+  border-color: #fcd34d;
+  background: rgba(245, 158, 11, 0.32);
+  color: #fef3c7;
+}
+
 .ov-top-drawer {
   position: absolute;
   top: 0;
   right: 13.5%;
   width: 256px;
-  max-height: 94vh;
+  max-height: calc(94vh / var(--ov-auto-scale, 1));
   pointer-events: auto;
   display: flex;
   flex-direction: column;
@@ -1443,6 +1539,15 @@ body,
   backdrop-filter: blur(12px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
   color: #f1f5f9;
+  transform: scale(var(--ov-auto-scale, 1));
+  transform-origin: top right;
+}
+
+.ov-top-bar-root .bp-popover {
+  top: calc(86px * var(--ov-auto-scale, 1));
+  right: calc(13.5% + 244px * var(--ov-auto-scale, 1));
+  transform: scale(var(--ov-auto-scale, 1));
+  transform-origin: top right;
 }
 
 .ov-top-drawer-head {
@@ -1513,39 +1618,6 @@ body,
   color: #7dd3fc;
 }
 
-.ov-top-edit-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  padding: 5px;
-  border-radius: 5px;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px dashed rgba(251, 191, 36, 0.45);
-}
-
-.ov-top-sub-btn {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(15, 21, 31, 0.9);
-  color: #e2e8f0;
-  border-radius: 4px;
-  padding: 4px 3px;
-  font-size: 10.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.ov-top-sub-btn:hover {
-  border-color: rgba(251, 191, 36, 0.65);
-  color: #fde68a;
-}
-
-.ov-top-sub-btn.active {
-  background: rgba(52, 211, 153, 0.22);
-  border-color: rgba(52, 211, 153, 0.65);
-  color: #a7f3d0;
-}
-
 .ov-top-drawer-body {
   display: flex;
   flex-direction: column;
@@ -1610,6 +1682,12 @@ body,
   box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
   cursor: move;
   z-index: 55;
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.ov-calib-handle:hover {
+  transform: scale(1.18);
+  box-shadow: 0 0 14px rgba(110, 231, 183, 0.95);
 }
 
 /* Stage 2 QuickModalLayer（模拟战报 / 4人队伍 / 盟约归因） */
@@ -1798,9 +1876,9 @@ body,
   padding: 8px 10px;
 }
 
-/* 赛前 Ban 位悬浮挂件（贴左下覆盖被动附加盟约区，始终整块展示绝不出滚动条，支持 ` 一键收起/展开） */
+/* 赛前 Ban 位悬浮挂件（贴左下覆盖被动附加盟约区，统一以 1080p 基准 --u=19.2px 排版，由自动适配层与手动缩放等比缩放） */
 .ov-ban-card {
-  --u: min(1vw, 1.7778vh);
+  --u: 19.2px;
   padding: calc(0.36 * var(--u)) calc(0.52 * var(--u));
   background: rgba(10, 14, 20, 0.94) !important;
   overflow: visible;
@@ -1975,4 +2053,106 @@ body,
   color: #fda4af;
   padding-left: 4px;
   border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* F9 界面编辑态：单挂件边角等比拖拽缩放手柄与百分比角标（反向抵消缩放保持固定清晰手感） */
+.ov-resize-handle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(14, 165, 233, 0.94);
+  border: 1.5px solid #e0f2fe;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #082f49;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  z-index: 45;
+  transform: scale(calc(1 / var(--ov-widget-scale, 1)));
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.ov-resize-handle:hover,
+.ov-resize-handle.is-active {
+  background: #fbbf24;
+  border-color: #fef3c7;
+  color: #451a03;
+}
+
+.ov-resize-handle.pos-br {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+  transform-origin: bottom right;
+}
+
+.ov-resize-handle.pos-bl {
+  left: -7px;
+  bottom: -7px;
+  cursor: nesw-resize;
+  transform-origin: bottom left;
+}
+
+.ov-resize-handle.pos-tr {
+  right: -7px;
+  top: -7px;
+  cursor: nesw-resize;
+  transform-origin: top right;
+}
+
+.ov-resize-handle.pos-tl {
+  left: -7px;
+  top: -7px;
+  cursor: nwse-resize;
+  transform-origin: top left;
+}
+
+.ov-scale-badge {
+  position: absolute;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(11, 16, 24, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  z-index: 46;
+  transform: scale(calc(1 / var(--ov-widget-scale, 1)));
+}
+
+.ov-scale-badge.badge-br {
+  bottom: -22px;
+  left: 0;
+  transform-origin: top left;
+}
+
+.ov-scale-badge.badge-bl {
+  bottom: -22px;
+  right: 0;
+  transform-origin: top right;
+}
+
+.ov-scale-badge.badge-tr {
+  top: -22px;
+  left: 0;
+  transform-origin: bottom left;
+}
+
+.ov-scale-badge.badge-tl {
+  top: -22px;
+  right: 0;
+  transform-origin: bottom right;
+}
+
+.ov-scale-badge.is-snapped {
+  border-color: rgba(52, 211, 153, 0.85);
+  color: #a7f3d0;
 }

@@ -54,15 +54,16 @@ export function RailApp() {
         <span class="mono rail-round">{badge.railRound}</span>
       </div>
 
-      {/* 窗口化对局仅保留最高频 2 个动作：解锁 + 重算 */}
+      {/* 窗口化对局仅保留最高频 2 个动作：界面编辑 + 重算 */}
       <div class="rail-actions">
         <button
           class={`rail-btn ${unlocked ? 'active' : ''}`}
+          title={unlocked ? '完成编辑并恢复游戏穿透（F9 / Esc）' : '进入界面编辑与 4 角校准（F9）'}
           onClick={() => {
             void api?.toggleUnlock();
           }}
         >
-          {unlocked ? '🔒 锁定' : '🔓 解锁'}
+          {unlocked ? '✓ 完成' : '✎ 界面编辑'}
         </button>
         <button
           class={`rail-btn ${simRunning ? 'busy' : ''}`}
@@ -117,7 +118,7 @@ export function RailApp() {
         <AssistBalanceWidget state={state} disableTooltips={true} />
       </div>
 
-      <div class="rail-foot">{simRunning ? '推演计算中…' : 'F9 布局 · ` 展开/收起'}</div>
+      <div class="rail-foot">{simRunning ? '推演计算中…' : 'F9 编辑 · ` 展开/收起'}</div>
     </div>
   );
 }

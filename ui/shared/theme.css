@@ -72,9 +72,21 @@ body {
   transform: translateY(-6px);
 }
 
-.ov-widget.ov-dragging {
+.ov-widget.ov-dragging,
+.ov-widget.ov-resizing {
   transition: none !important;
   z-index: 40;
+}
+
+.ov-scale-box {
+  position: relative;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.ov-widget.ov-dragging .ov-scale-box,
+.ov-widget.ov-resizing .ov-scale-box {
+  transition: none !important;
 }
 
 /* Style A: 终端暗色战术风 */

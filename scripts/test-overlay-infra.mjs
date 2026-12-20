@@ -18,7 +18,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 
 const { isFullscreenClient, computeRailPlacement, RAIL_MIN_WIDTH } = require(path.join(root, 'dist/main/overlay-geometry.js'));
 const { OverlayController } = require(path.join(root, 'dist/main/overlay-window.js'));
-const { DEFAULT_OVERLAY_PREFERENCES } = require(path.join(root, 'dist/main/overlay-prefs.js'));
+const { DEFAULT_OVERLAY_PREFERENCES, normalizeOverlayPreferences: normalizeMainPrefs } = require(path.join(root, 'dist/main/overlay-prefs.js'));
 const { resolveBuildFeatures } = require(path.join(root, 'dist/main/features.js'));
 
 // Node 22.17 需启用 NODE_OPTIONS=--experimental-strip-types，Node 24 默认支持。
@@ -308,13 +308,23 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
     bottomRight: { x: 0.89, y: 0.66 },
     bottomLeft: { x: 0.25, y: 0.66 },
   };
-  ctrl.setPreferences({ themeOverride: 'hud', opacity: 0.85, readyBoardQuad: customReadyQuad });
+  ctrl.setPreferences({
+    themeOverride: 'hud',
+    opacity: 0.85,
+    readyBoardQuad: customReadyQuad,
+    scaleOverrides: { prep: { enemy: 0.8 }, boss_combat: { boss_damage: 0.85 } },
+  });
   assert.equal(ctrl.getPreferences().themeOverride, 'hybrid', '悬浮窗风格应固定为 A/B 混合');
   assert.equal(ctrl.getPreferences().opacity, 0.85);
   assert.deepEqual(ctrl.getPreferences().readyBoardQuad, customReadyQuad);
+  assert.deepEqual(ctrl.getPreferences().scaleOverrides, { prep: { enemy: 0.8 }, boss_combat: { boss_damage: 0.85 } });
+  // 单独复位某个挂件缩放（移除键）后不得残留旧值
+  ctrl.setPreferences({ scaleOverrides: { boss_combat: { boss_damage: 0.85 } } });
+  assert.deepEqual(ctrl.getPreferences().scaleOverrides, { boss_combat: { boss_damage: 0.85 } }, '清空单个挂件缩放后不得回弹旧值');
   assert.ok(fs.existsSync(prefsFile));
   ctrl.resetLayout();
   assert.deepEqual(ctrl.getPreferences().positionOverrides, {});
+  assert.deepEqual(ctrl.getPreferences().scaleOverrides, {}, '重置布局时应清空所有单挂件缩放覆写');
   assert.deepEqual(ctrl.getPreferences().boardQuad, DEFAULT_OVERLAY_PREFERENCES.boardQuad);
   assert.equal(ctrl.getPreferences().readyBoardQuad, null, '重置布局时应清空手动准备态校准，回归自动透视推导');
 
@@ -903,7 +913,7 @@ test('BanPool 赛前整块展示红线 + 胶囊/侧栏自定义滚动条与防�
     assert.match(css, /\*::-webkit-scrollbar-thumb\s*\{/, `${label} 必须声明深色半透明滚动条滑块`);
   }
   const drawer = cssBlock(overlayCss, '.ov-top-drawer');
-  const drawerMaxVh = Number(drawer.match(/max-height\s*:\s*([\d.]+)vh/)?.[1] ?? 0);
+  const drawerMaxVh = Number(drawer.match(/max-height\s*:\s*(?:calc\()?\s*([\d.]+)vh/)?.[1] ?? 0);
   assert.ok(drawerMaxVh >= 90, `全屏右上胶囊 max-height 应 ≥ 90vh 以避免展开时出现滚动条，当前 ${drawerMaxVh}vh`);
   assert.match(cssBlock(overlayCss, '.ov-top-drawer-body .lr-assist-section'), /overflow-y\s*:\s*visible/, '全屏胶囊内协防区块不得出现嵌套滚动条');
   assert.match(cssBlock(railCss, '.rail-body .lr-assist-section'), /overflow-y\s*:\s*visible/, '窗口侧栏内协防区块不得出现嵌套滚动条');
@@ -1105,6 +1115,108 @@ test('enemy-icon-fallback: 图标缺失防塌陷占位简称与 _2 回退回调'
   const overlayCss = fs.readFileSync(path.join(root, 'ui/overlay/overlay.css'), 'utf8');
   assert.match(overlayCss, /\.ov-plan-pill\s*\{[^}]*min-width\s*:/, '.ov-plan-pill 必须声明 min-width 防止图标缺失时塌陷叠字');
   assert.match(overlayCss, /\.ov-icon-fallback\s*\{/, 'overlay.css 必须声明 .ov-icon-fallback 占位样式');
+});
+
+test('fullscreen-top-bar: 解锁与 4 角校准态自动收起长抽屉为贴顶单行条，不遮挡棋盘右上角点', () => {
+  const resolveMode = phaseMod.resolveFullscreenTopBarMode;
+  assert.equal(resolveMode({ drawerOpen: false, unlocked: false, calibrating: false }), 'tab');
+  assert.equal(resolveMode({ drawerOpen: true, unlocked: false, calibrating: false }), 'drawer');
+  // 即使进入解锁/校准前抽屉仍为展开态，也必须立刻切为贴顶单行条而非长抽屉
+  assert.equal(resolveMode({ drawerOpen: true, unlocked: true, calibrating: false }), 'edit_bar');
+  assert.equal(resolveMode({ drawerOpen: false, unlocked: true, calibrating: false }), 'edit_bar');
+  assert.equal(resolveMode({ drawerOpen: true, unlocked: true, calibrating: true }), 'calib_bar');
+  assert.equal(resolveMode({ drawerOpen: false, unlocked: true, calibrating: true }), 'calib_bar');
+  assert.equal(resolveMode({ drawerOpen: true, unlocked: false, calibrating: true }), 'calib_bar');
+
+  const overlayCss = fs.readFileSync(path.join(root, 'ui/overlay/overlay.css'), 'utf8');
+  assert.match(overlayCss, /\.ov-top-edit-bar\s*\{[^}]*top:\s*0/, '.ov-top-edit-bar 必须贴顶定位以避开棋盘右上校准角点');
+  assert.match(overlayCss, /\.ov-top-edit-bar\.is-dimmed\s*\{[^}]*pointer-events:\s*none/, '拖拽校准角点时贴顶条应支持穿透淡出');
+});
+
+test('boss-damage-shared-coords (REQ-029): Boss 作战期 / R15 休整滞留 / 赛后滞留共用 boss_combat 坐标与缩放', () => {
+  assert.equal(phaseMod.resolveWidgetOverridePhase('boss_combat', 'boss_damage'), 'boss_combat');
+  assert.equal(phaseMod.resolveWidgetOverridePhase('boss_prep', 'boss_damage'), 'boss_combat');
+  assert.equal(phaseMod.resolveWidgetOverridePhase('idle', 'boss_damage'), 'boss_combat');
+  assert.equal(phaseMod.resolveWidgetOverridePhase('boss_prep', 'boss_predict'), 'boss_prep');
+  assert.equal(phaseMod.resolveWidgetOverridePhase('prep', 'enemy'), 'prep');
+
+  const prefs = phaseMod.normalizeOverlayPreferences({
+    positionOverrides: { boss_combat: { boss_damage: { x: 14.5, y: 22.25 } } },
+    scaleOverrides: { boss_combat: { boss_damage: 0.82 } },
+  });
+  const combatLay = phaseMod.computePhaseLayout('boss_combat', prefs);
+  const prepLay = phaseMod.computePhaseLayout('boss_prep', prefs);
+  const idleLay = phaseMod.computePhaseLayout('idle', prefs);
+
+  for (const [name, lay] of [['boss_combat', combatLay], ['boss_prep', prepLay], ['idle', idleLay]]) {
+    assert.equal(lay.boss_damage.anchor.left, 14.5, `${name} 应共用 boss_combat.boss_damage 的 left`);
+    assert.equal(lay.boss_damage.anchor.top, 22.25, `${name} 应共用 boss_combat.boss_damage 的 top`);
+    assert.equal(lay.boss_damage.scale, 0.82, `${name} 应共用 boss_combat.boss_damage 的 scale`);
+  }
+
+  // 历史配置兼容：仅存在 boss_prep.boss_damage 时自动迁移至 boss_combat，并保留 boss_prep.boss_predict
+  const legacyRaw = {
+    positionOverrides: {
+      boss_prep: { boss_damage: { x: 11, y: 26 }, boss_predict: { x: 9, y: 18 } },
+    },
+    scaleOverrides: {
+      boss_prep: { boss_damage: 0.78, boss_predict: 0.9 },
+    },
+  };
+  for (const [label, fn] of [['ui', phaseMod.normalizeOverlayPreferences], ['main', normalizeMainPrefs]]) {
+    const migrated = fn(legacyRaw);
+    assert.deepEqual(migrated.positionOverrides.boss_combat?.boss_damage, { x: 11, y: 26 }, `${label} 应迁移旧 boss_prep.boss_damage 坐标`);
+    assert.equal(migrated.positionOverrides.boss_prep?.boss_damage, undefined, `${label} 迁移后应清理旧 boss_prep.boss_damage`);
+    assert.deepEqual(migrated.positionOverrides.boss_prep?.boss_predict, { x: 9, y: 18 }, `${label} 不得误删 boss_prep.boss_predict`);
+    assert.equal(migrated.scaleOverrides.boss_combat?.boss_damage, 0.78, `${label} 应迁移旧 boss_prep.boss_damage 缩放`);
+    assert.equal(migrated.scaleOverrides.boss_prep?.boss_damage, undefined);
+    assert.equal(migrated.scaleOverrides.boss_prep?.boss_predict, 0.9);
+  }
+});
+
+test('overlay-auto-scale & scaleOverrides (REQ-030): 自动适配层、原点/手柄方位、缩放归一化与防双重缩放', () => {
+  // 自动适配倍率（1920×1080 基准，范围 0.65..1.25）
+  assert.equal(phaseMod.computeAutoScale(1920, 1080), 1);
+  assert.equal(phaseMod.computeAutoScale(1536, 864), 0.8);
+  assert.ok(Math.abs(phaseMod.computeAutoScale(1280, 720) - (1280 / 1920)) < 1e-3);
+  assert.equal(phaseMod.computeAutoScale(960, 540), 0.65, '超小窗应夹紧到下限 0.65');
+  assert.equal(phaseMod.computeAutoScale(2560, 1440), 1.25, '高分屏应夹紧到上限 1.25');
+  assert.equal(phaseMod.computeAutoScale(2560, 1080), 1, '21:9 带鱼屏应按高度基准保持 1.0');
+  assert.equal(phaseMod.computeAutoScale(0, 0), 1, '非法尺寸应回退 1.0');
+
+  // 缩放原点与对角拖拽手柄映射
+  assert.equal(phaseMod.resolveScaleOrigin({ top: 1.4, left: 0.9, width: 22.5 }), 'top left');
+  assert.equal(phaseMod.resolveResizeHandleCorner('top left'), 'br');
+  assert.equal(phaseMod.resolveScaleOrigin({ top: 39.5, right: 1.2, width: 21.5 }), 'top right');
+  assert.equal(phaseMod.resolveResizeHandleCorner('top right'), 'bl');
+  assert.equal(phaseMod.resolveScaleOrigin({ bottom: 1.4, left: 5.55, width: 62.1 }), 'bottom left');
+  assert.equal(phaseMod.resolveResizeHandleCorner('bottom left'), 'tr');
+  assert.equal(phaseMod.resolveScaleOrigin({ bottom: 38, right: 11.5, width: 35 }), 'bottom right');
+  assert.equal(phaseMod.resolveResizeHandleCorner('bottom right'), 'tl');
+  assert.equal(phaseMod.resolveScaleOrigin({ bottom: 1.6, left: 50, centerX: true, width: 60 }), 'bottom center');
+  assert.equal(phaseMod.resolveResizeHandleCorner('bottom center'), 'tr');
+
+  // 缩放夹紧与 1.0 清理（双端归一化一致）
+  const rawScales = {
+    scaleOverrides: {
+      prep: { enemy: 0.2, sim: 2.8 },
+      combat: { enemy: 1.001 },
+      prematch: { ban_pool: 0.85 },
+    },
+  };
+  for (const [label, fn] of [['ui', phaseMod.normalizeOverlayPreferences], ['main', normalizeMainPrefs]]) {
+    const clean = fn(rawScales);
+    assert.equal(clean.scaleOverrides.prep?.enemy, 0.6, `${label} 缩放下限应夹紧到 0.6`);
+    assert.equal(clean.scaleOverrides.prep?.sim, 1.5, `${label} 缩放上限应夹紧到 1.5`);
+    assert.equal(clean.scaleOverrides.combat, undefined, `${label} 接近 1.0 的缩放项应被省略`);
+    assert.equal(clean.scaleOverrides.prematch?.ban_pool, 0.85);
+  }
+
+  // 防双重缩放静态守卫：Ban 窗固定 --u: 19.2px，顶栏抽屉与气泡接入 --ov-auto-scale
+  const overlayCss = fs.readFileSync(path.join(root, 'ui/overlay/overlay.css'), 'utf8');
+  assert.match(overlayCss, /\.ov-ban-card\s*\{[^}]*--u:\s*19\.2px/, 'Ban 窗应使用 1080p 基准 --u: 19.2px 避免与自动适配层双重缩放');
+  assert.match(overlayCss, /\.ov-top-drawer\s*\{[^}]*transform:\s*scale\(var\(--ov-auto-scale,\s*1\)\)/, '右上胶囊抽屉应接入自动适配层缩放');
+  assert.match(overlayCss, /\.ov-top-bar-root\s+\.bp-popover\s*\{[^}]*var\(--ov-auto-scale,\s*1\)/, '右上胶囊 Ban 浮卡应随自动适配层同步偏移与缩放');
 });
 
 console.log(`\n全部通过：${passed} / ${passed}`);

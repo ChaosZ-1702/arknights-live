@@ -154,6 +154,7 @@ export class OverlayController {
       ...this.prefs,
       disabledWidgets: {},
       positionOverrides: {},
+      scaleOverrides: {},
       boardQuad: DEFAULT_OVERLAY_PREFERENCES.boardQuad,
       readyBoardQuad: DEFAULT_OVERLAY_PREFERENCES.readyBoardQuad,
     });

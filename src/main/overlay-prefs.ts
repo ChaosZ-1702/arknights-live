@@ -24,6 +24,7 @@ export interface OverlayPreferences {
   opacity: number;
   disabledWidgets: Partial<Record<OverlayWidgetId, boolean>>;
   positionOverrides: Partial<Record<OverlayPhaseKey, Partial<Record<OverlayWidgetId, { x: number; y: number }>>>>;
+  scaleOverrides: Partial<Record<OverlayPhaseKey, Partial<Record<OverlayWidgetId, number>>>>;
   boardQuad: OverlayBoardQuad;
   readyBoardQuad?: OverlayBoardQuad | null;
 }
@@ -54,6 +55,9 @@ function isLegacyDefaultQuad(q: OverlayBoardQuad): boolean {
   return v1 || v2 || v3;
 }
 
+export const MIN_WIDGET_SCALE = 0.6;
+export const MAX_WIDGET_SCALE = 1.5;
+
 export const DEFAULT_OVERLAY_PREFERENCES: OverlayPreferences = {
   enabled: true,
   railEnabled: true,
@@ -61,6 +65,7 @@ export const DEFAULT_OVERLAY_PREFERENCES: OverlayPreferences = {
   opacity: 1,
   disabledWidgets: {},
   positionOverrides: {},
+  scaleOverrides: {},
   boardQuad: DEFAULT_OVERLAY_BOARD_QUAD,
   readyBoardQuad: null,
 };
@@ -106,7 +111,8 @@ export function normalizeOverlayPreferences(
     }
   }
 
-  const positionOverrides: OverlayPreferences['positionOverrides'] = { ...base.positionOverrides };
+  const positionOverrides: OverlayPreferences['positionOverrides'] =
+    obj.positionOverrides && typeof obj.positionOverrides === 'object' ? {} : { ...base.positionOverrides };
   if (obj.positionOverrides && typeof obj.positionOverrides === 'object') {
     for (const [ph, map] of Object.entries(obj.positionOverrides as Record<string, unknown>)) {
       if (!map || typeof map !== 'object') continue;
@@ -120,9 +126,34 @@ export function normalizeOverlayPreferences(
           };
         }
       }
-      positionOverrides[ph as OverlayPhaseKey] = clean;
+      if (Object.keys(clean).length > 0) {
+        positionOverrides[ph as OverlayPhaseKey] = clean;
+      }
     }
   }
+  migrateBossDamagePhaseMap(positionOverrides);
+
+  const scaleOverrides: OverlayPreferences['scaleOverrides'] =
+    obj.scaleOverrides && typeof obj.scaleOverrides === 'object' ? {} : { ...base.scaleOverrides };
+  if (obj.scaleOverrides && typeof obj.scaleOverrides === 'object') {
+    for (const [ph, map] of Object.entries(obj.scaleOverrides as Record<string, unknown>)) {
+      if (!map || typeof map !== 'object') continue;
+      const clean: Partial<Record<OverlayWidgetId, number>> = {};
+      for (const id of WIDGET_IDS) {
+        const rawScale = Number((map as Record<string, unknown>)[id]);
+        if (Number.isFinite(rawScale)) {
+          const clamped = Number(Math.max(MIN_WIDGET_SCALE, Math.min(MAX_WIDGET_SCALE, rawScale)).toFixed(2));
+          if (Math.abs(clamped - 1) >= 0.005) {
+            clean[id] = clamped;
+          }
+        }
+      }
+      if (Object.keys(clean).length > 0) {
+        scaleOverrides[ph as OverlayPhaseKey] = clean;
+      }
+    }
+  }
+  migrateBossDamagePhaseMap(scaleOverrides);
 
   return {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : base.enabled,
@@ -131,6 +162,7 @@ export function normalizeOverlayPreferences(
     opacity,
     disabledWidgets,
     positionOverrides,
+    scaleOverrides,
     boardQuad: validQuad(obj.boardQuad)
       ? (isLegacyDefaultQuad(obj.boardQuad) ? DEFAULT_OVERLAY_BOARD_QUAD : obj.boardQuad)
       : base.boardQuad,
@@ -141,6 +173,29 @@ export function normalizeOverlayPreferences(
           ? obj.readyBoardQuad
           : (base.readyBoardQuad ?? null),
   };
+}
+
+/**
+ * 统一 Boss 伤害条覆写归属（REQ-029）：
+ * 若历史配置把 boss_damage 写在 boss_prep / idle 而 boss_combat 缺失，则自动迁移至 boss_combat 并清理旧键。
+ */
+function migrateBossDamagePhaseMap<T>(
+  map: Partial<Record<OverlayPhaseKey, Partial<Record<OverlayWidgetId, T>>>>,
+): void {
+  const legacyPhases: OverlayPhaseKey[] = ['boss_prep', 'idle'];
+  for (const ph of legacyPhases) {
+    const entry = map[ph];
+    if (!entry || entry.boss_damage === undefined) continue;
+    if (map.boss_combat?.boss_damage === undefined) {
+      map.boss_combat = { ...(map.boss_combat || {}), boss_damage: entry.boss_damage };
+    }
+    const { boss_damage: _drop, ...rest } = entry;
+    if (Object.keys(rest).length > 0) {
+      map[ph] = rest;
+    } else {
+      delete map[ph];
+    }
+  }
 }
 
 export function loadOverlayPreferences(file: string): OverlayPreferences {

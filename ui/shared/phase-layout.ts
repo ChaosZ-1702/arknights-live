@@ -12,6 +12,13 @@ import type {
 } from './types';
 import { DEFAULT_BOARD_QUAD } from './board-projection.ts';
 
+export const OVERLAY_REF_WIDTH = 1920;
+export const OVERLAY_REF_HEIGHT = 1080;
+export const MIN_AUTO_SCALE = 0.65;
+export const MAX_AUTO_SCALE = 1.25;
+export const MIN_WIDGET_SCALE = 0.6;
+export const MAX_WIDGET_SCALE = 1.5;
+
 export const DEFAULT_OVERLAY_PREFERENCES: OverlayPreferences = {
   enabled: true,
   railEnabled: true,
@@ -19,11 +26,100 @@ export const DEFAULT_OVERLAY_PREFERENCES: OverlayPreferences = {
   opacity: 1,
   disabledWidgets: {},
   positionOverrides: {},
+  scaleOverrides: {},
   boardQuad: DEFAULT_BOARD_QUAD,
   readyBoardQuad: null,
 };
 
+export type ScaleOrigin =
+  | 'top left'
+  | 'top right'
+  | 'bottom left'
+  | 'bottom right'
+  | 'bottom center'
+  | 'top center';
+
+export type ResizeHandleCorner = 'br' | 'bl' | 'tr' | 'tl';
+
+/**
+ * 统一解析挂件位置/缩放覆写所归属的阶段键（REQ-029）：
+ * Boss 伤害条在作战期（boss_combat）、R15 休整滞留（boss_prep）与赛后滞留（idle）三态共用 boss_combat 坐标与缩放。
+ */
+export function resolveWidgetOverridePhase(phase: OverlayPhase, id: WidgetId): OverlayPhase {
+  if (id === 'boss_damage' && (phase === 'boss_prep' || phase === 'idle')) {
+    return 'boss_combat';
+  }
+  return phase;
+}
+
+/**
+ * 自动适配层缩放倍率：以 1920×1080 为 100% 基准，按当前游戏客户区逻辑尺寸等比适配，
+ * 避免小窗口或高 DPI 下固定 px 内容撑高遮挡棋盘与底部操作键。
+ */
+export function computeAutoScale(viewportWidth: number, viewportHeight: number): number {
+  if (!Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight) || viewportWidth <= 0 || viewportHeight <= 0) {
+    return 1;
+  }
+  const raw = Math.min(viewportWidth / OVERLAY_REF_WIDTH, viewportHeight / OVERLAY_REF_HEIGHT);
+  return Number(Math.max(MIN_AUTO_SCALE, Math.min(MAX_AUTO_SCALE, raw)).toFixed(4));
+}
+
+/** 根据挂件宽度百分比换算 1920×1080 基准画布下的标准布局像素宽。 */
+export function designWidthPx(anchorWidthPct: number): number {
+  return Number(((OVERLAY_REF_WIDTH * anchorWidthPct) / 100).toFixed(1));
+}
+
+/** 根据挂件锚点自动匹配等比缩放原点，保证向贴边方向收缩而不漂移。 */
+export function resolveScaleOrigin(anchor: WidgetAnchor): ScaleOrigin {
+  if (anchor.centerX) {
+    return anchor.bottom !== undefined ? 'bottom center' : 'top center';
+  }
+  if (anchor.right !== undefined) {
+    return anchor.bottom !== undefined ? 'bottom right' : 'top right';
+  }
+  if (anchor.bottom !== undefined) {
+    return 'bottom left';
+  }
+  return 'top left';
+}
+
+/** 根据缩放原点返回挂件对角的拖拽缩放手柄方位。 */
+export function resolveResizeHandleCorner(origin: ScaleOrigin): ResizeHandleCorner {
+  switch (origin) {
+    case 'top right':
+      return 'bl';
+    case 'bottom left':
+      return 'tr';
+    case 'bottom right':
+      return 'tl';
+    case 'bottom center':
+      return 'tr';
+    case 'top center':
+    case 'top left':
+    default:
+      return 'br';
+  }
+}
+
 export type CompanionDotTone = 'idle' | 'starting' | 'waiting' | 'live' | 'error';
+
+export type FullscreenTopBarMode = 'tab' | 'drawer' | 'edit_bar' | 'calib_bar';
+
+/**
+ * 解析全屏顶隙胶囊当前呈现形态：
+ * - 4 角校准中：强制切为贴顶单行校准条（calib_bar），绝不展开长抽屉遮挡棋盘右上角点；
+ * - 布局解锁中：切为贴顶单行布局编辑条（edit_bar），收起 Ban/叠层/协防正文，避免遮挡右上挂件拖拽；
+ * - 常规穿透态：按悬停/F10 开关在收起拉片（tab）与完整战况抽屉（drawer）间切换。
+ */
+export function resolveFullscreenTopBarMode(input: {
+  drawerOpen: boolean;
+  unlocked: boolean;
+  calibrating: boolean;
+}): FullscreenTopBarMode {
+  if (input.calibrating) return 'calib_bar';
+  if (input.unlocked) return 'edit_bar';
+  return input.drawerOpen ? 'drawer' : 'tab';
+}
 
 export interface CompanionStatusBadge {
   dot: CompanionDotTone;
@@ -162,7 +258,9 @@ function applyTheme(base: WidgetTheme, override: ThemeOverride): WidgetTheme {
 
 const DEFAULT_BAN_ANCHOR: WidgetAnchor = { left: 5.55, bottom: 1.4, width: 62.1 };
 
-const DEFAULT_SCRIPT: Record<OverlayPhase, Record<WidgetId, WidgetLayoutSpec>> = {
+type BaseWidgetSpec = Omit<WidgetLayoutSpec, 'scale'>;
+
+const DEFAULT_SCRIPT: Record<OverlayPhase, Record<WidgetId, BaseWidgetSpec>> = {
   idle: {
     enemy: { id: 'enemy', visible: false, theme: 'hud', variant: 'prep', anchor: { top: 39.5, right: 1.2, width: 20.0 } },
     sim: { id: 'sim', visible: false, theme: 'tactical', variant: 'normal', anchor: { top: 1.4, left: 0.9, width: 13.5 } },
@@ -268,13 +366,15 @@ export function computePhaseLayout(
   prefs: OverlayPreferences = DEFAULT_OVERLAY_PREFERENCES,
 ): Record<WidgetId, WidgetLayoutSpec> {
   const base = DEFAULT_SCRIPT[phase] || DEFAULT_SCRIPT.idle;
-  const phaseOverrides = prefs.positionOverrides?.[phase];
   const out = {} as Record<WidgetId, WidgetLayoutSpec>;
 
   (Object.keys(base) as WidgetId[]).forEach((id) => {
     const spec = base[id];
     const disabled = Boolean(prefs.disabledWidgets?.[id]);
-    const overridePos = phaseOverrides?.[id];
+    const overridePhase = resolveWidgetOverridePhase(phase, id);
+    const overridePos =
+      prefs.positionOverrides?.[overridePhase]?.[id] ??
+      (id === 'boss_damage' ? prefs.positionOverrides?.[phase]?.[id] : undefined);
     const anchor: WidgetAnchor = overridePos
       ? {
           left: Math.max(0, Math.min(95, overridePos.x)),
@@ -283,11 +383,20 @@ export function computePhaseLayout(
         }
       : { ...spec.anchor };
 
+    const rawScale =
+      prefs.scaleOverrides?.[overridePhase]?.[id] ??
+      (id === 'boss_damage' ? prefs.scaleOverrides?.[phase]?.[id] : undefined);
+    const scale =
+      rawScale !== undefined && Number.isFinite(rawScale)
+        ? Number(Math.max(MIN_WIDGET_SCALE, Math.min(MAX_WIDGET_SCALE, rawScale)).toFixed(2))
+        : 1;
+
     out[id] = {
       ...spec,
       visible: spec.visible && !disabled,
       theme: applyTheme(spec.theme, prefs.themeOverride),
       anchor,
+      scale,
     };
   });
 
@@ -298,6 +407,17 @@ export function anchorToStyle(anchor: WidgetAnchor): Record<string, string> {
   const style: Record<string, string> = {
     width: `${anchor.width}%`,
   };
+  if (anchor.top !== undefined) style.top = `${anchor.top}%`;
+  if (anchor.bottom !== undefined) style.bottom = `${anchor.bottom}%`;
+  if (anchor.left !== undefined) style.left = `${anchor.left}%`;
+  if (anchor.right !== undefined) style.right = `${anchor.right}%`;
+  if (anchor.centerX) style.transform = 'translateX(-50%)';
+  return style;
+}
+
+/** 仅返回外层定位样式（不含百分比宽度），配合内层 1080p 基准缩放盒使用。 */
+export function anchorToPositionStyle(anchor: WidgetAnchor): Record<string, string> {
+  const style: Record<string, string> = {};
   if (anchor.top !== undefined) style.top = `${anchor.top}%`;
   if (anchor.bottom !== undefined) style.bottom = `${anchor.bottom}%`;
   if (anchor.left !== undefined) style.left = `${anchor.left}%`;
@@ -323,7 +443,8 @@ export function normalizeOverlayPreferences(
     }
   }
 
-  const positionOverrides: OverlayPreferences['positionOverrides'] = { ...fallback.positionOverrides };
+  const positionOverrides: OverlayPreferences['positionOverrides'] =
+    obj.positionOverrides && typeof obj.positionOverrides === 'object' ? {} : { ...fallback.positionOverrides };
   if (obj.positionOverrides && typeof obj.positionOverrides === 'object') {
     for (const [ph, map] of Object.entries(obj.positionOverrides as Record<string, unknown>)) {
       if (!map || typeof map !== 'object') continue;
@@ -337,9 +458,34 @@ export function normalizeOverlayPreferences(
           };
         }
       }
-      positionOverrides[ph as OverlayPhase] = cleanPhase;
+      if (Object.keys(cleanPhase).length > 0) {
+        positionOverrides[ph as OverlayPhase] = cleanPhase;
+      }
     }
   }
+  migrateBossDamagePhaseMap(positionOverrides);
+
+  const scaleOverrides: OverlayPreferences['scaleOverrides'] =
+    obj.scaleOverrides && typeof obj.scaleOverrides === 'object' ? {} : { ...fallback.scaleOverrides };
+  if (obj.scaleOverrides && typeof obj.scaleOverrides === 'object') {
+    for (const [ph, map] of Object.entries(obj.scaleOverrides as Record<string, unknown>)) {
+      if (!map || typeof map !== 'object') continue;
+      const cleanPhase: Partial<Record<WidgetId, number>> = {};
+      for (const id of ['enemy', 'sim', 'boss_predict', 'boss_damage', 'ban_pool'] as WidgetId[]) {
+        const rawScale = Number((map as Record<string, unknown>)[id]);
+        if (Number.isFinite(rawScale)) {
+          const clamped = Number(Math.max(MIN_WIDGET_SCALE, Math.min(MAX_WIDGET_SCALE, rawScale)).toFixed(2));
+          if (Math.abs(clamped - 1) >= 0.005) {
+            cleanPhase[id] = clamped;
+          }
+        }
+      }
+      if (Object.keys(cleanPhase).length > 0) {
+        scaleOverrides[ph as OverlayPhase] = cleanPhase;
+      }
+    }
+  }
+  migrateBossDamagePhaseMap(scaleOverrides);
 
   const boardQuad = isValidBoardQuad(obj.boardQuad) ? obj.boardQuad : fallback.boardQuad;
   const readyBoardQuad =
@@ -356,9 +502,29 @@ export function normalizeOverlayPreferences(
     opacity,
     disabledWidgets,
     positionOverrides,
+    scaleOverrides,
     boardQuad,
     readyBoardQuad,
   };
+}
+
+function migrateBossDamagePhaseMap<T>(
+  map: Partial<Record<OverlayPhase, Partial<Record<WidgetId, T>>>>,
+): void {
+  const legacyPhases: OverlayPhase[] = ['boss_prep', 'idle'];
+  for (const ph of legacyPhases) {
+    const entry = map[ph];
+    if (!entry || entry.boss_damage === undefined) continue;
+    if (map.boss_combat?.boss_damage === undefined) {
+      map.boss_combat = { ...(map.boss_combat || {}), boss_damage: entry.boss_damage };
+    }
+    const { boss_damage: _drop, ...rest } = entry;
+    if (Object.keys(rest).length > 0) {
+      map[ph] = rest;
+    } else {
+      delete map[ph];
+    }
+  }
 }
 
 function isValidPoint(p: unknown): p is { x: number; y: number } {
