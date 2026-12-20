@@ -395,12 +395,23 @@ try {
 
   // 13) 终版作战推演归因口径验证（低伤基线识别重要输出 / 单双路判定 / 快活砾特判 / 秒杀 vs 奶量不足 / 后排先倒 / 超时）
   const VALID_KINDS = new Set(['timeout', 'backline', 'burst', 'healing', 'control', 'leak', 'air']);
-  const runDiagCase = async (file, round) => {
+  const runDiagCase = async (file, round, seedNumber) => {
     svc.reset({ preserveView: false });
     const eng = advanceToRoundBattleStart(file, round);
-    const pw = waitReady(svc);
-    svc.runManual(eng, { seeds: 4, force: true });
-    const res = (await pw).result;
+    let res;
+    if (seedNumber != null) {
+      // 同一阵容可能有多种倒地或失阻路径。用 worker 的单种子请求固定要验证的路径。
+      res = await new Promise((resolve, reject) => svc.host.run({
+        id: svc.host.nextId(), priority: 'high', snapshot: eng.buildSimSnapshot(),
+        seeds: 1, seedOffset: seedNumber - 1, result: resolve, error: reject,
+      }));
+      assert.equal(res.seeds, 1);
+    } else {
+      const pw = waitReady(svc);
+      svc.runManual(eng, { seeds: 4, force: true });
+      res = (await pw).result;
+    }
+    assert.equal(res.errors, 0);
     assert.ok(res.diagnosis, `${file} R${round} 应产出归因`);
     const d = res.diagnosis;
     assert.ok(VALID_KINDS.has(d.kind), `${file} R${round} 非法根因类型: ${d.kind}`);
@@ -408,13 +419,18 @@ try {
     assert.ok(!d.summary.includes('悬赏未刷新') && !d.summary.includes('超时未刷新'), '不应再输出超时未刷新悬赏');
     return d;
   };
-  const dBurst = await runDiagCase('2026-11-18_Mechanist_萨精灵_R11止步.jsonl', 7);
+  // r117 的四种子代表局中折桠扛伤约 17 秒，第 4 个种子仍在接敌约 3 秒后倒地。
+  const frontFile = '2026-11-18_Mechanist_萨精灵_R11止步.jsonl';
+  const dFront = await runDiagCase(frontFile, 7);
+  assert.equal(dFront.kind, 'healing', dFront.summary);
+  assert.ok(dFront.summary.includes('折桠') && dFront.details.some(line => line.includes('扛伤')), dFront.summary);
+  const dBurst = await runDiagCase(frontFile, 7, 4);
   assert.equal(dBurst.kind, 'burst', `R7 折桠接敌后迅速倒地应判 burst，实际 ${dBurst.kind}: ${dBurst.summary}`);
   assert.equal(dBurst.lane, '下路');
   assert.ok(dBurst.summary.startsWith('下路前排被秒杀'), dBurst.summary);
   assert.ok(dBurst.summary.includes('折桠') && dBurst.details.some(line => line.includes('接敌')), dBurst.summary);
 
-  // r116 下塞雷娅接敌约 9 秒才倒地，期间获得有效治疗，仍应归入前排。
+  // 塞雷娅持续承伤并获得有效治疗，仍应归入前排。
   const dSaria = await runDiagCase('2026-11-26_20-46-06_Mechanist_维灵坚_R12止步.jsonl', 11);
   assert.equal(dSaria.kind, 'healing', dSaria.summary);
   assert.equal(dSaria.lane, '下路');
@@ -433,7 +449,11 @@ try {
   const dR12 = await runDiagCase('2026-11-26_20-46-06_Mechanist_维灵坚_R12止步.jsonl', 12);
   assert.ok(!(dR12.kind === 'backline' && dR12.summary.includes('塞雷娅')), `R12 奶盾塞雷娅不得误判为后排先倒，实际: ${dR12.summary}`);
 
-  const dGravel = await runDiagCase('2026-12-12_21-43-24_百炼嘉维尔_卡屈突灵_通关.jsonl', 7);
+  const iceFile = '2026-12-12_21-43-24_百炼嘉维尔_卡屈突灵_通关.jsonl';
+  const dFull = await runDiagCase(iceFile, 7);
+  assert.equal(dFull.kind, 'leak', dFull.summary);
+  assert.ok(dFull.details.some(line => line.includes('砾 满阻挡')), dFull.details.join(' | '));
+  const dGravel = await runDiagCase(iceFile, 7, 9);
   // 快活干员的阵亡不计入前排崩盘，但在场时仍可能因冻结而失阻。
   assert.equal(dGravel.kind, 'control', `R7 砾被冻结应判 control，实际 ${dGravel.kind}: ${dGravel.summary}`);
   assert.equal(dGravel.lane, '下路');

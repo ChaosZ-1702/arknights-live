@@ -598,7 +598,7 @@ function buildBossFieldWave(gd, mods, { round, bossId, solo, groupNum, bossEnemi
   return mods.buildBossWave(gd, rng, [], round, { bossId, solo });
 }
 
-function attachBossTrackers(battle, hitBuckets, deathCounts, hitCapCounts) {
+function attachBossTrackers(battle, hitBuckets, deathCounts, hitCapCounts, firstHitRef = null) {
   const resolveOp = (credit) => {
     let u = credit;
     for (let i = 0; i < 4 && u && u.kind === 'token' && u.ownerUnit; i++) u = u.ownerUnit;
@@ -607,6 +607,7 @@ function attachBossTrackers(battle, hitBuckets, deathCounts, hitCapCounts) {
   };
   battle.on('hpChanged', (ev) => {
     if (!ev || !ev.target || !ev.target.isBoss || !(ev.hpRemoved > 0)) return;
+    if (firstHitRef && battle.time < firstHitRef.minGameSec) firstHitRef.minGameSec = battle.time;
     const op = resolveOp(ev.credit);
     if (!op) return;
     const key = `${op.ownerId}:${op.uid}`;
@@ -724,10 +725,12 @@ async function main() {
     if (!ctx) {
       const raw = mods.getVersionData(spVer);
       mods.setData(raw);
+      mods.setGameData(raw);
       ctx = { spVersion: spVer, raw, ds: new mods.DataSource(raw), gds: new Map() };
       ctxByVer.set(spVer, ctx);
     } else {
       mods.setData(ctx.raw);
+      mods.setGameData(ctx.raw);
     }
     return ctx;
   };
@@ -772,6 +775,7 @@ async function main() {
           bossStarts.set(round, {
             round,
             gameVersion: snap.gameVersion,
+            modeId: snap.modeId,
             mapId: snap.mapId,
             bossId: snap.boss?.id,
             bossName: snap.boss?.name,
@@ -792,7 +796,7 @@ async function main() {
       if (!bs || !bs.bossId || !bs.seatSnaps.size) continue;
 
       const ctx = getCtx(bs.gameVersion);
-      const { gd, modeId } = builder.getGameData(ctx, 'mode_multi_abyss');
+      const { gd, modeId } = builder.getGameData(ctx, bs.modeId || 'mode_multi_abyss');
       const effectiveMapId = (bs.mapId && own(ctx.raw.stages, bs.mapId)) ? bs.mapId : inferStageId(bs.seatSnaps, ctx.raw);
       const fightDurWallSec = r.startedAt != null && r.endedAt != null ? Number(((r.endedAt - r.startedAt) / 1000).toFixed(2)) : 60;
       const fightDurGameSec = Number((fightDurWallSec * GAME_SPEED).toFixed(2));
@@ -800,17 +804,20 @@ async function main() {
       const kind = bs.hidden ? 'hidden' : 'boss';
       const teamLp = [...bs.seatSnaps.values()].reduce((acc, s) => acc + Math.max(0, s.hp || 10), 0) || 40;
 
-      // 真值：按 (seat, attackerEntityId) 汇总 source=1
+      // 真值：按 (seat, attackerEntityId) 汇总 source=1，同时统计全来源 (含 src0 无源传导/宿主归因) 与首击 seq
       const realBySeatOp = new Map();
       const realAllSourcesBySeat = new Map();
+      let minRealSeq = Infinity;
       for (const ev of dmgLines) {
         if (ev.round !== r.round || ev.seat == null) continue;
+        if (typeof ev.seq === 'number' && ev.seq > 0 && ev.seq < minRealSeq) minRealSeq = ev.seq;
         realAllSourcesBySeat.set(ev.seat, (realAllSourcesBySeat.get(ev.seat) || 0) + ev.damage);
         if (ev.source !== 1) continue;
         const k = `seat-${ev.seat}:${ev.attacker}`;
         if (!realBySeatOp.has(k)) realBySeatOp.set(k, []);
         realBySeatOp.get(k).push(ev);
       }
+      const realFirstHitWallSec = Number.isFinite(minRealSeq) ? Number((minRealSeq / 10).toFixed(2)) : null;
       const realOpStats = new Map();
       for (const [k, evs] of realBySeatOp) realOpStats.set(k, analyzeRealHits(evs));
 
@@ -820,12 +827,14 @@ async function main() {
           .filter(([k]) => k.startsWith(`seat-${pl.seat}:`))
           .reduce((s, [, evs]) => s + evs.reduce((a, e) => a + e.damage, 0), 0);
         const all341Sum = realAllSourcesBySeat.get(pl.seat) || 0;
+        const src0Sum = Math.max(0, all341Sum - opSource1Sum);
         realPlayerTotals[pl.seat] = {
           seat: pl.seat,
           total: pl.damage ?? 0,
           reported: all341Sum || (pl.source === 'reported' ? (pl.damage ?? 0) : 0),
           source: pl.source,
           opSource1Sum,
+          src0Sum,
         };
       }
 
@@ -973,6 +982,7 @@ async function main() {
 
       // ==================== MODE T: 全队共享血池双半场联算 ====================
       const teamKillWallSecs = [];
+      const teamFirstHitWallSecs = [];
       const teamEndedReasons = [];
       const playerFullRuns = new Map(); // seat -> number[]
       const playerAtTRealRuns = new Map(); // seat -> number[]
@@ -991,6 +1001,7 @@ async function main() {
         const hitBuckets = new Map();
         const deathCounts = new Map();
         const hitCapCounts = { total: 0 };
+        const firstHitRef = { minGameSec: Infinity };
 
         for (let gi = 0; gi < bs.groups.length; gi++) {
           const g = bs.groups[gi];
@@ -1039,7 +1050,7 @@ async function main() {
             version: ctx.spVersion,
           });
           const battle = mods.createBattleFromSpec(spec, ctx.ds, { sharedBoss: pool, recordEvents: false, quiet: true });
-          attachBossTrackers(battle, hitBuckets, deathCounts, hitCapCounts);
+          attachBossTrackers(battle, hitBuckets, deathCounts, hitCapCounts, firstHitRef);
           battles.push(battle);
         }
 
@@ -1077,6 +1088,9 @@ async function main() {
 
         const endGameTime = Math.max(...battles.map((b) => b.time));
         teamKillWallSecs.push(Number((endGameTime / GAME_SPEED).toFixed(2)));
+        if (Number.isFinite(firstHitRef.minGameSec)) {
+          teamFirstHitWallSecs.push(Number((firstHitRef.minGameSec / GAME_SPEED).toFixed(2)));
+        }
         teamEndedReasons.push(pool.hp <= 0 ? 'killed' : 'timeout');
         simErrorsT += battles.reduce((s, b) => s + (b.errorCount || 0), 0);
         hitCapsT += hitCapCounts.total;
@@ -1100,8 +1114,20 @@ async function main() {
       }
 
       const meanKillWallSec = Number((teamKillWallSecs.reduce((a, b) => a + b, 0) / teamKillWallSecs.length).toFixed(2));
+      const simFirstHitWallSec = teamFirstHitWallSecs.length
+        ? Number((teamFirstHitWallSecs.reduce((a, b) => a + b, 0) / teamFirstHitWallSecs.length).toFixed(2))
+        : null;
+      const introDelayWallSec = (realFirstHitWallSec != null && simFirstHitWallSec != null)
+        ? Number(Math.min(fightDurWallSec * 0.4, Math.max(0, realFirstHitWallSec - simFirstHitWallSec)).toFixed(2))
+        : null;
+      const netFightDurWallSec = introDelayWallSec != null
+        ? Number(Math.max(1, fightDurWallSec - introDelayWallSec).toFixed(2))
+        : null;
       const killRatePct = Number((teamEndedReasons.filter((x) => x === 'killed').length / teamEndedReasons.length * 100).toFixed(0));
       const killTimeErrPct = Number(((meanKillWallSec - fightDurWallSec) / fightDurWallSec * 100).toFixed(2));
+      const netKillTimeErrPct = netFightDurWallSec != null
+        ? Number(((meanKillWallSec - netFightDurWallSec) / netFightDurWallSec * 100).toFixed(2))
+        : null;
 
       const modeTSeats = {};
       for (const seat of bs.seatSnaps.keys()) {
@@ -1113,6 +1139,43 @@ async function main() {
           simAtTRealMean: Math.round(tRealArr.reduce((a, b) => a + b, 0) / tRealArr.length),
           real: realPlayerTotals[seat] || null,
         };
+      }
+
+      // 同半场双人/单人汇总（用于隔离实机 src0 无源传导记在联防宿主席位上的归因口径差异，如铳·隐弹簧）
+      const modeTGroups = [];
+      for (const g of bs.groups) {
+        const validSeats = g.seats.filter((seat) => modeTSeats[seat]);
+        if (!validSeats.length) continue;
+        let simFullSum = 0, simAtTRealSum = 0, realTotalSum = 0, realSrc0Sum = 0, allHaveReal = true;
+        for (const seat of validSeats) {
+          const td = modeTSeats[seat];
+          simFullSum += td.simFullMean || 0;
+          simAtTRealSum += td.simAtTRealMean || 0;
+          const rp = td.real;
+          if (!rp || (rp.source !== 'settlement' && rp.source !== 'reported')) {
+            allHaveReal = false;
+          } else {
+            const ref = rp.source === 'settlement' ? rp.total : (rp.reported || rp.opSource1Sum);
+            realTotalSum += ref || 0;
+            realSrc0Sum += rp.src0Sum || 0;
+          }
+        }
+        const errAtTRealPct = allHaveReal && realTotalSum > 200000
+          ? Number(((simAtTRealSum - realTotalSum) / realTotalSum * 100).toFixed(2)) : null;
+        const errFullPct = allHaveReal && realTotalSum > 200000
+          ? Number(((simFullSum - realTotalSum) / realTotalSum * 100).toFixed(2)) : null;
+        modeTGroups.push({
+          group: g.group,
+          seats: validSeats,
+          simFullSum,
+          simAtTRealSum,
+          realTotalSum: allHaveReal ? realTotalSum : null,
+          realSrc0Sum,
+          errAtTRealPct,
+          absErrAtTRealPct: errAtTRealPct != null ? Math.abs(errAtTRealPct) : null,
+          errFullPct,
+          absErrFullPct: errFullPct != null ? Math.abs(errFullPct) : null,
+        });
       }
 
       // Per-op Mode T rows for seats with c2s 341
@@ -1206,15 +1269,21 @@ async function main() {
         bossMaxHp,
         fightDurWallSec,
         fightDurGameSec,
+        realFirstHitWallSec,
+        simFirstHitWallSec,
+        introDelayWallSec,
+        netFightDurWallSec,
         simKillWallSec: meanKillWallSec,
         killTimeErrPct,
         killTimeAbsErrPct: Math.abs(killTimeErrPct),
+        netKillTimeErrPct,
+        netKillTimeAbsErrPct: netKillTimeErrPct != null ? Math.abs(netKillTimeErrPct) : null,
         killRatePct,
         simErrorsT,
         hitCapsT: Number((hitCapsT / opts.seeds).toFixed(1)),
         groups: bs.groups,
         modeS: modeSSeatAgg,
-        modeT: { seats: modeTSeats, ops: modeTOps },
+        modeT: { seats: modeTSeats, groups: modeTGroups, ops: modeTOps },
         rankStatsS,
         rankStatsT,
       };
@@ -1229,6 +1298,7 @@ async function main() {
   // 汇总统计
   const summarizeCohort = (label, fList, opS, opT) => {
     const pErrS = [], pErrTAtReal = [], pErrTFull = [], pErrTSettle = [];
+    const gErrTAtReal = [], gErrTFull = [];
     for (const f of fList) {
       for (const [seatStr, sData] of Object.entries(f.modeS)) {
         const r = f.modeT.seats[seatStr]?.real;
@@ -1247,6 +1317,10 @@ async function main() {
           pErrTFull.push(Math.abs(tData.simFullMean - realRef) / realRef * 100);
           pErrTAtReal.push(Math.abs(tData.simAtTRealMean - realRef) / realRef * 100);
         }
+      }
+      for (const gd of (f.modeT.groups || [])) {
+        if (gd.absErrAtTRealPct != null) gErrTAtReal.push(gd.absErrAtTRealPct);
+        if (gd.absErrFullPct != null) gErrTFull.push(gd.absErrFullPct);
       }
     }
     const top3S = fList.flatMap((f) => f.rankStatsS.map((x) => x.top3Hit));
@@ -1276,7 +1350,10 @@ async function main() {
         l4PlayerAtTReal: statsOf(pErrTAtReal),
         l4PlayerFull: statsOf(pErrTFull),
         l4PlayerSettlementOnly: statsOf(pErrTSettle),
+        l4GroupAtTReal: statsOf(gErrTAtReal),
+        l4GroupFull: statsOf(gErrTFull),
         killTimeAbsErr: statsOf(fList.map((f) => f.killTimeAbsErrPct)),
+        netKillTimeAbsErr: statsOf(fList.map((f) => f.netKillTimeAbsErrPct)),
         top3Hit: avg(top3T),
         spearman: avg(spT),
       },

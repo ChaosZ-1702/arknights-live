@@ -205,6 +205,7 @@ async function main() {
   const spVer = versionToSpId(rec.header.gameVersion || 'V3_1_1');
   const raw = mods.getVersionData(spVer);
   mods.setData(raw);
+  mods.setGameData(raw);
   const ds = new mods.DataSource(raw, null);
   const { buildSpecFromSnapshot } = createSpecBuilder(mods);
   const built = buildSpecFromSnapshot(snap, { raw, ds, gds: new Map() });

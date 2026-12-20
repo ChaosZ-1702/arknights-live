@@ -1114,6 +1114,7 @@ async function main() {
       const spVersion = versionToSpId(rp.gameVersion);
       const ctx = getCtx(spVersion);
       dataMod.setData(ctx.raw);
+      mods.setGameData(ctx.raw);
 
       const seatsToScan = opts.allSeats
         ? rp.activeSeats

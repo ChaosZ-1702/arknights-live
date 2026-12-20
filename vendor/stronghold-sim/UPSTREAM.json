@@ -2,10 +2,10 @@
   "sourceRepo": "https://github.com/sganggs/Stronghold-Protocol.git",
   "license": "GPL-3.0-or-later",
   "version": "0.4.2",
-  "commit": "dd90c68421a0192749ed00b3bf0ca7357f943768",
-  "commitDate": "2026-12-19T20:11:02+08:00",
-  "commitSubject": "fix(sim): ceil additive max_factor and apply max_add independently in bondstackmax",
-  "syncedAt": "2026-12-19T12:11:10.434Z",
+  "commit": "fde0305e74d372a5250370fec6c9659e5952b326",
+  "commitDate": "2026-12-20T15:24:17+08:00",
+  "commitSubject": "fix(sim): model enemy_9037_aceel ShieldGen 0.1s poll and Skill2 wind-up",
+  "syncedAt": "2026-12-20T07:24:42.928Z",
   "versions": [
     "act3autochess-v3_1",
     "act3autochess-v3_1_1"
@@ -22,9 +22,9 @@
   ],
   "stats": {
     "jsFiles": 494,
-    "jsBytes": 6365413,
+    "jsBytes": 6377845,
     "dataFiles": 32,
-    "dataBytes": 13204130,
-    "totalBytes": 19569543
+    "dataBytes": 13322128,
+    "totalBytes": 19699973
   }
 }

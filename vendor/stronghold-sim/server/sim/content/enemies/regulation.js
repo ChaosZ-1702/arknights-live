@@ -1473,6 +1473,7 @@ function kitUcommd() {
  * `projectile_enemy_nsbomb` (`_lifeTime: 0.5`, `_stopWhenSourceInvalid: 0`, `CircleCollider2D(m_Radius: 1)`
  * scaled by `Passive.range_radius`, `_targetMotion: 1` ground-only, `_ignoreCamouflage: 1`) for
  * `Passive.atk_scale` (2.0) × ATK physical ability damage.
+ * [ASSUMED] The bomb snapshots position and ATK at release. A blocked interval skips that drop.
  */
 const NSBOMB_DROP_DELAY = 0.5;
 function kitNsbomb(ab) {
@@ -1507,7 +1508,8 @@ function kitNsbomb(ab) {
  * 残党乐团圆号手 / 巫王乐团圆号手 (enemy_1373_ltnhor / _2): client prefab `enm_pfb_15`.
  * Normal attacks attach `enemy_ltnhor[charge_sp]` (+1 SP, not silenceable). Skill `attackTwoTarget`
  * (`spCost: 2`, silenceable) fires on every 3rd attack (`nthOf(sk) = 3`) with `_maxNum: 2` targets in range.
- * [ASSUMED] No concert variation signal in act1 or act3. Stay in Default mode.
+ * [ASSUMED] No concert variation signal in act1 or act3. Use Default mode.
+ * Both targets are selected within the attacker's range.
  */
 function kitLtnhor(ab) {
   const sk = ab.sk.attackTwoTarget;
