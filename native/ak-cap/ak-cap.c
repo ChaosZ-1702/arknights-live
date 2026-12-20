@@ -33,6 +33,7 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <windows.h>
+#include <tlhelp32.h>
 #include <evntrace.h>
 #include <evntcons.h>
 #include <shellapi.h>
@@ -47,6 +48,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+
+#ifndef SIO_RCVALL
+#define SIO_RCVALL _WSAIOW(IOC_VENDOR, 1)
+#endif
+
+#ifndef RCVALL_ON
+#define RCVALL_ON 1
+#endif
 
 #ifndef MOD_NOREPEAT
 #define MOD_NOREPEAT 0x4000
@@ -88,7 +97,7 @@
 #define INVALID_PROCESSTRACE_HANDLE ((TRACEHANDLE)(~(ULONG_PTR)0))
 #endif
 
-#define AK_CAP_VERSION "0.3.0"
+#define AK_CAP_VERSION "0.4.0"
 
 /* Microsoft-Windows-NDIS-PacketCapture: {2ED6006E-4729-4609-B423-3EE7BCD678EF} */
 static const GUID GUID_NDIS_PKTCAP = {
@@ -298,6 +307,8 @@ typedef struct {
     wchar_t *log_w;
     const char *tag_u8;
     const char *pcap_u8;
+    const char *loopback_kind; /* "npcap" | "raw" | "off" | "primary" */
+    char local_proxy[64];      /* e.g. "127.0.0.1:1111" when detected */
 } cap_runtime_t;
 
 static void write_json_escaped(FILE *fp, const char *s) {
@@ -374,6 +385,13 @@ static void rt_write_status(const cap_runtime_t *rt, const char *status, const c
     else fputs("null", fp);
     fputs(",\"updatedAt\":", fp);
     write_json_escaped(fp, ts);
+    if (rt->loopback_kind && rt->loopback_kind[0]) {
+        fputs(",\"loopback\":", fp);
+        write_json_escaped(fp, rt->loopback_kind);
+    }
+    fputs(",\"localProxy\":", fp);
+    if (rt->local_proxy[0]) write_json_escaped(fp, rt->local_proxy);
+    else fputs("null", fp);
     fprintf(fp, ",\"supervisorPid\":%lu}", (unsigned long)GetCurrentProcessId());
     fflush(fp);
     fclose(fp);
@@ -885,8 +903,8 @@ static void put_u32le(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)((v >> 24) & 0xffU);
 }
 
-static bool write_pcapng_header(FILE *fp, uint16_t linktype, uint32_t snaplen) {
-    uint8_t hdr[28 + 20];
+static bool write_pcapng_header_ex(FILE *fp, uint16_t linktype0, bool has_idb1, uint16_t linktype1, uint32_t snaplen) {
+    uint8_t hdr[28 + 20 + 20];
     memset(hdr, 0, sizeof(hdr));
     /* SHB (28 bytes) */
     put_u32le(hdr + 0,  0x0a0d0d0aU);
@@ -898,20 +916,33 @@ static bool write_pcapng_header(FILE *fp, uint16_t linktype, uint32_t snaplen) {
     put_u32le(hdr + 20, 0xffffffffU);
     put_u32le(hdr + 24, 28U);
 
-    /* IDB (20 bytes, default if_tsresol = 10^-6 s = microseconds) */
+    /* IDB #0 (20 bytes, default if_tsresol = 10^-6 s = microseconds) */
     put_u32le(hdr + 28, 0x00000001U);
     put_u32le(hdr + 32, 20U);
-    put_u16le(hdr + 36, linktype);
+    put_u16le(hdr + 36, linktype0);
     put_u16le(hdr + 38, 0U);
     put_u32le(hdr + 40, snaplen);
     put_u32le(hdr + 44, 20U);
 
-    if (fwrite(hdr, 1, sizeof(hdr), fp) != sizeof(hdr)) return false;
+    size_t write_len = 48U;
+    if (has_idb1) {
+        /* IDB #1 (20 bytes, loopback sidecar DLT_RAW=101) */
+        put_u32le(hdr + 48, 0x00000001U);
+        put_u32le(hdr + 52, 20U);
+        put_u16le(hdr + 56, linktype1);
+        put_u16le(hdr + 58, 0U);
+        put_u32le(hdr + 60, snaplen);
+        put_u32le(hdr + 64, 20U);
+        write_len = 68U;
+    }
+
+    if (fwrite(hdr, 1, write_len, fp) != write_len) return false;
     return fflush(fp) == 0;
 }
 
-static bool write_pcapng_epb_ts(
+static bool write_pcapng_epb_if(
     FILE *fp,
+    uint32_t iface_id,
     uint64_t ts_us,
     uint32_t caplen,
     uint32_t origlen,
@@ -934,7 +965,7 @@ static bool write_pcapng_epb_ts(
     uint8_t *b = *scratch;
     put_u32le(b + 0,  0x00000006U);
     put_u32le(b + 4,  total);
-    put_u32le(b + 8,  0U); /* interface_id = 0 */
+    put_u32le(b + 8,  iface_id);
     put_u32le(b + 12, (uint32_t)(ts_us >> 32));
     put_u32le(b + 16, (uint32_t)(ts_us & 0xffffffffULL));
     put_u32le(b + 20, caplen);
@@ -947,16 +978,86 @@ static bool write_pcapng_epb_ts(
     return fflush(fp) == 0;
 }
 
-static bool write_pcapng_epb(
-    FILE *fp,
-    const ak_pcap_pkthdr_t *pkthdr,
+typedef struct {
+    CRITICAL_SECTION lock;
+    bool lock_init;
+    FILE *fp;
+    uint8_t *scratch;
+    size_t scratch_cap;
+    uint64_t written;
+    uint64_t loopback_written;
+    uint64_t bytes_written;
+    uint64_t max_packets;
+    bool write_failed;
+} ak_pcap_writer_t;
+
+static void pcap_writer_init(ak_pcap_writer_t *w, FILE *fp, uint64_t initial_bytes, uint64_t max_packets) {
+    memset(w, 0, sizeof(*w));
+    InitializeCriticalSection(&w->lock);
+    w->lock_init = true;
+    w->fp = fp;
+    w->bytes_written = initial_bytes;
+    w->max_packets = max_packets;
+}
+
+static bool pcap_writer_write(
+    ak_pcap_writer_t *w,
+    uint32_t iface_id,
+    uint64_t ts_us,
+    uint32_t caplen,
+    uint32_t origlen,
     const uint8_t *data,
-    uint8_t **scratch,
-    size_t *scratch_cap
+    bool is_loopback
 ) {
-    uint64_t ts_us = (uint64_t)(uint32_t)pkthdr->ts.tv_sec * 1000000ULL
-                   + (uint64_t)(uint32_t)pkthdr->ts.tv_usec;
-    return write_pcapng_epb_ts(fp, ts_us, pkthdr->caplen, pkthdr->len, data, scratch, scratch_cap);
+    if (!w || !w->lock_init) return false;
+    EnterCriticalSection(&w->lock);
+    if (!w->fp || w->write_failed) {
+        LeaveCriticalSection(&w->lock);
+        return false;
+    }
+    if (!write_pcapng_epb_if(w->fp, iface_id, ts_us, caplen, origlen, data, &w->scratch, &w->scratch_cap)) {
+        w->write_failed = true;
+        InterlockedExchange(&g_stop_requested, 1);
+        LeaveCriticalSection(&w->lock);
+        return false;
+    }
+    w->written++;
+    if (is_loopback) w->loopback_written++;
+    w->bytes_written += 32ULL + (uint64_t)caplen + (uint64_t)((4U - (caplen % 4U)) % 4U);
+    if (w->max_packets > 0 && w->written >= w->max_packets) {
+        InterlockedExchange(&g_stop_requested, 1);
+    }
+    LeaveCriticalSection(&w->lock);
+    return true;
+}
+
+static void pcap_writer_close(ak_pcap_writer_t *w, bool free_resources) {
+    if (!w || !w->lock_init) return;
+    EnterCriticalSection(&w->lock);
+    if (w->fp) {
+        fflush(w->fp);
+        fclose(w->fp);
+        w->fp = NULL;
+    }
+    if (free_resources) {
+        free(w->scratch);
+        w->scratch = NULL;
+        w->scratch_cap = 0;
+    }
+    LeaveCriticalSection(&w->lock);
+    if (free_resources) {
+        DeleteCriticalSection(&w->lock);
+        w->lock_init = false;
+    }
+}
+
+static uint64_t now_unix_us(void) {
+    FILETIME ft;
+    GetSystemTimeAsFileTime(&ft);
+    uint64_t v = ((uint64_t)ft.dwHighDateTime << 32) | (uint64_t)ft.dwLowDateTime;
+    const uint64_t EPOCH_DIFF_100NS = 116444736000000000ULL;
+    if (v <= EPOCH_DIFF_100NS) return 0;
+    return (v - EPOCH_DIFF_100NS) / 10ULL;
 }
 
 static bool is_all_digits(const char *s) {
@@ -1059,6 +1160,684 @@ static void port_filter_parse(port_filter_t *pf, const char *ports_spec, const c
     }
 }
 
+/* -------------------- Process-Scoped Local Proxy Loopback Sidecar -------------------- */
+
+#define AK_MAX_PROXY_PIDS  16
+#define AK_MAX_PROXY_FLOWS 256
+
+typedef enum {
+    PROXY_FLOW_UNKNOWN = 0,
+    PROXY_FLOW_GAME    = 1,
+    PROXY_FLOW_NOISE   = 2
+} ak_proxy_verdict_t;
+
+typedef struct {
+    bool active;
+    uint8_t client_ip[4];
+    uint8_t proxy_ip[4];
+    uint16_t client_port;
+    uint16_t proxy_port;
+    ak_proxy_verdict_t verdict;
+    ULONGLONG last_seen_tick;
+    bool in_table;
+} ak_proxy_flow_t;
+
+typedef struct {
+    wchar_t proc_name_w[64];
+    DWORD pinned_pid;
+    DWORD pids[AK_MAX_PROXY_PIDS];
+    size_t pid_count;
+    ULONGLONG last_pid_scan_tick;
+    ULONGLONG last_tcp_scan_tick;
+    ULONGLONG burst_window_tick;
+    uint32_t burst_scans;
+    uint8_t *tcp_buf;
+    DWORD tcp_buf_cap;
+    uint8_t listen_bits[8192];
+    ak_proxy_flow_t flows[AK_MAX_PROXY_FLOWS];
+    volatile LONG detected_proxy_port;
+    volatile LONG detected_game_pid;
+    volatile LONG dropped_noise_flows;
+} ak_proxy_tracker_t;
+
+static void proxy_tracker_init(ak_proxy_tracker_t *t, const char *proc_name_u8, DWORD pinned_pid) {
+    memset(t, 0, sizeof(*t));
+    t->pinned_pid = pinned_pid;
+    if (proc_name_u8 && proc_name_u8[0]) {
+        wchar_t *w = utf8_to_wide(proc_name_u8);
+        if (w) {
+            wcsncpy(t->proc_name_w, w, (sizeof(t->proc_name_w) / sizeof(t->proc_name_w[0])) - 1);
+            free(w);
+        }
+    }
+    if (!t->proc_name_w[0]) {
+        wcsncpy(t->proc_name_w, L"Arknights.exe", (sizeof(t->proc_name_w) / sizeof(t->proc_name_w[0])) - 1);
+    }
+}
+
+static void proxy_tracker_cleanup(ak_proxy_tracker_t *t) {
+    if (!t) return;
+    free(t->tcp_buf);
+    t->tcp_buf = NULL;
+    t->tcp_buf_cap = 0;
+}
+
+static bool proxy_tracker_has_pid(const ak_proxy_tracker_t *t, DWORD pid) {
+    if (pid == 0) return false;
+    for (size_t i = 0; i < t->pid_count; i++) {
+        if (t->pids[i] == pid) return true;
+    }
+    return false;
+}
+
+static void proxy_tracker_refresh_pids(ak_proxy_tracker_t *t, ULONGLONG now_tick) {
+    t->last_pid_scan_tick = now_tick;
+    t->pid_count = 0;
+    if (t->pinned_pid != 0) {
+        t->pids[0] = t->pinned_pid;
+        t->pid_count = 1;
+        InterlockedExchange(&t->detected_game_pid, (LONG)t->pinned_pid);
+        return;
+    }
+
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return;
+    PROCESSENTRY32W pe;
+    memset(&pe, 0, sizeof(pe));
+    pe.dwSize = (DWORD)sizeof(pe);
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (_wcsicmp(pe.szExeFile, t->proc_name_w) == 0) {
+                if (t->pid_count < AK_MAX_PROXY_PIDS) {
+                    t->pids[t->pid_count++] = pe.th32ProcessID;
+                }
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    if (t->pid_count > 0) {
+        InterlockedExchange(&t->detected_game_pid, (LONG)t->pids[0]);
+    }
+}
+
+static ak_proxy_flow_t *proxy_tracker_upsert_flow(
+    ak_proxy_tracker_t *t,
+    const uint8_t client_ip[4],
+    uint16_t client_port,
+    const uint8_t proxy_ip[4],
+    uint16_t proxy_port,
+    ULONGLONG now_tick
+) {
+    ak_proxy_flow_t *free_slot = NULL;
+    ak_proxy_flow_t *oldest_slot = &t->flows[0];
+    for (int i = 0; i < AK_MAX_PROXY_FLOWS; i++) {
+        ak_proxy_flow_t *f = &t->flows[i];
+        if (!f->active) {
+            if (!free_slot) free_slot = f;
+            continue;
+        }
+        bool same_fwd = (f->client_port == client_port && f->proxy_port == proxy_port &&
+                         memcmp(f->client_ip, client_ip, 4) == 0 && memcmp(f->proxy_ip, proxy_ip, 4) == 0);
+        bool same_rev = (f->client_port == proxy_port && f->proxy_port == client_port &&
+                         memcmp(f->client_ip, proxy_ip, 4) == 0 && memcmp(f->proxy_ip, client_ip, 4) == 0);
+        if (same_fwd || same_rev) {
+            f->last_seen_tick = now_tick;
+            f->in_table = true;
+            return f;
+        }
+        if (f->last_seen_tick < oldest_slot->last_seen_tick) {
+            oldest_slot = f;
+        }
+    }
+    ak_proxy_flow_t *dst = free_slot ? free_slot : oldest_slot;
+    memset(dst, 0, sizeof(*dst));
+    dst->active = true;
+    memcpy(dst->client_ip, client_ip, 4);
+    memcpy(dst->proxy_ip, proxy_ip, 4);
+    dst->client_port = client_port;
+    dst->proxy_port = proxy_port;
+    dst->verdict = PROXY_FLOW_UNKNOWN;
+    dst->last_seen_tick = now_tick;
+    dst->in_table = true;
+    return dst;
+}
+
+static void proxy_tracker_refresh_tcp(ak_proxy_tracker_t *t, ULONGLONG now_tick) {
+    t->last_tcp_scan_tick = now_tick;
+    if (t->pid_count == 0) return;
+
+    DWORD needed = t->tcp_buf_cap ? t->tcp_buf_cap : 32768U;
+    DWORD rc = ERROR_INSUFFICIENT_BUFFER;
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (!t->tcp_buf || needed > t->tcp_buf_cap) {
+            uint8_t *nb = (uint8_t *)realloc(t->tcp_buf, (size_t)needed);
+            if (!nb) return;
+            t->tcp_buf = nb;
+            t->tcp_buf_cap = needed;
+        }
+        DWORD size_arg = t->tcp_buf_cap;
+        rc = GetExtendedTcpTable(t->tcp_buf, &size_arg, FALSE, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0);
+        if (rc == NO_ERROR) break;
+        if (rc != ERROR_INSUFFICIENT_BUFFER) return;
+        needed = size_arg + 8192U;
+    }
+    if (rc != NO_ERROR || !t->tcp_buf) return;
+
+    const MIB_TCPTABLE_OWNER_PID *tbl = (const MIB_TCPTABLE_OWNER_PID *)t->tcp_buf;
+    memset(t->listen_bits, 0, sizeof(t->listen_bits));
+    for (DWORD i = 0; i < tbl->dwNumEntries; i++) {
+        const MIB_TCPROW_OWNER_PID *row = &tbl->table[i];
+        if (row->dwState != MIB_TCP_STATE_LISTEN) continue;
+        uint8_t lip[4];
+        memcpy(lip, &row->dwLocalAddr, 4);
+        if (lip[0] == 127U || (lip[0] == 0U && lip[1] == 0U && lip[2] == 0U && lip[3] == 0U)) {
+            uint16_t lp = ntohs((uint16_t)(row->dwLocalPort & 0xFFFFU));
+            t->listen_bits[lp >> 3] |= (uint8_t)(1U << (lp & 7));
+        }
+    }
+
+    for (int i = 0; i < AK_MAX_PROXY_FLOWS; i++) {
+        t->flows[i].in_table = false;
+    }
+
+    uint16_t seen_game_proxy_port = 0;
+    uint16_t seen_unknown_proxy_port = 0;
+    for (DWORD i = 0; i < tbl->dwNumEntries; i++) {
+        const MIB_TCPROW_OWNER_PID *row = &tbl->table[i];
+        if (row->dwState == MIB_TCP_STATE_LISTEN) continue;
+        if (!proxy_tracker_has_pid(t, row->dwOwningPid)) continue;
+        uint8_t lip[4], rip[4];
+        memcpy(lip, &row->dwLocalAddr, 4);
+        memcpy(rip, &row->dwRemoteAddr, 4);
+        if (lip[0] != 127U || rip[0] != 127U) continue;
+        uint16_t lp = ntohs((uint16_t)(row->dwLocalPort & 0xFFFFU));
+        uint16_t rp = ntohs((uint16_t)(row->dwRemotePort & 0xFFFFU));
+        if (lp == 0 || rp == 0) continue;
+
+    /* 生产模式下（按进程名匹配，非 --proxy-pid 同进程自测）跳过游戏进程内部自回环 IPC（两端均属游戏自身 PID） */
+        if (t->pinned_pid == 0) {
+            bool is_self_ipc = false;
+            for (DWORD j = 0; j < tbl->dwNumEntries; j++) {
+                const MIB_TCPROW_OWNER_PID *peer = &tbl->table[j];
+                if (peer->dwState == MIB_TCP_STATE_LISTEN) continue;
+                if (peer->dwLocalAddr == row->dwRemoteAddr &&
+                    peer->dwLocalPort == row->dwRemotePort &&
+                    peer->dwRemoteAddr == row->dwLocalAddr &&
+                    peer->dwRemotePort == row->dwLocalPort) {
+                    if (proxy_tracker_has_pid(t, peer->dwOwningPid)) {
+                        is_self_ipc = true;
+                    }
+                    break;
+                }
+            }
+            if (is_self_ipc) continue;
+        }
+
+        /* 若本地与远端共享同一 PID（如自测节点同时做服务端与客户端），跳过服务端 accept 侧条目 */
+        bool lp_listening = (t->listen_bits[lp >> 3] & (1U << (lp & 7))) != 0;
+        bool rp_listening = (t->listen_bits[rp >> 3] & (1U << (rp & 7))) != 0;
+        if (lp_listening && !rp_listening) continue;
+
+        ak_proxy_flow_t *f = proxy_tracker_upsert_flow(t, lip, lp, rip, rp, now_tick);
+        if (f) {
+            if (f->verdict == PROXY_FLOW_GAME) {
+                seen_game_proxy_port = f->proxy_port;
+            } else if (f->verdict == PROXY_FLOW_UNKNOWN && seen_unknown_proxy_port == 0) {
+                seen_unknown_proxy_port = f->proxy_port;
+            }
+        }
+    }
+
+    /* 保留已消失连接的 30s 宽限期，避免丢弃尾随 FIN/RST */
+    for (int i = 0; i < AK_MAX_PROXY_FLOWS; i++) {
+        ak_proxy_flow_t *f = &t->flows[i];
+        if (f->active && !f->in_table && now_tick > f->last_seen_tick && (now_tick - f->last_seen_tick) > 30000ULL) {
+            f->active = false;
+        }
+    }
+
+    uint16_t seen_proxy_port = seen_game_proxy_port ? seen_game_proxy_port : seen_unknown_proxy_port;
+    if (seen_proxy_port != 0) {
+        InterlockedExchange(&t->detected_proxy_port, (LONG)seen_proxy_port);
+    }
+}
+
+static ak_proxy_flow_t *proxy_tracker_find_flow(
+    ak_proxy_tracker_t *t,
+    const uint8_t src_ip[4],
+    uint16_t sport,
+    const uint8_t dst_ip[4],
+    uint16_t dport,
+    bool *out_is_c2s
+) {
+    for (int i = 0; i < AK_MAX_PROXY_FLOWS; i++) {
+        ak_proxy_flow_t *f = &t->flows[i];
+        if (!f->active) continue;
+        if (f->client_port == sport && f->proxy_port == dport &&
+            memcmp(f->client_ip, src_ip, 4) == 0 && memcmp(f->proxy_ip, dst_ip, 4) == 0) {
+            if (out_is_c2s) *out_is_c2s = true;
+            return f;
+        }
+        if (f->client_port == dport && f->proxy_port == sport &&
+            memcmp(f->client_ip, dst_ip, 4) == 0 && memcmp(f->proxy_ip, src_ip, 4) == 0) {
+            if (out_is_c2s) *out_is_c2s = false;
+            return f;
+        }
+    }
+    return NULL;
+}
+
+static bool is_loopback_obvious_noise_payload(const uint8_t *pay, uint32_t pay_len) {
+    if (pay_len >= 3U && pay[0] == 0x16U && pay[1] == 0x03U && pay[2] <= 0x04U) {
+        return true; /* TLS ClientHello */
+    }
+    if (pay_len >= 4U) {
+        if (memcmp(pay, "GET ", 4) == 0 ||
+            memcmp(pay, "POST", 4) == 0 ||
+            memcmp(pay, "PUT ", 4) == 0 ||
+            memcmp(pay, "HEAD", 4) == 0 ||
+            memcmp(pay, "DELE", 4) == 0 ||
+            memcmp(pay, "OPTI", 4) == 0 ||
+            memcmp(pay, "PATC", 4) == 0 ||
+            memcmp(pay, "PRI ", 4) == 0) {
+            return true; /* Plain non-CONNECT HTTP */
+        }
+    }
+    if (pay_len >= 12U && memcmp(pay, "CONNECT ", 8) == 0) {
+        /* 跳过明确指向 :443 / :80 的 HTTPS/HTTP 隧道（如 Clash 转发的 CDN/埋点流量），保留非 Web 端口（如 6000-6109） */
+        uint32_t max_scan = pay_len < 256U ? pay_len : 256U;
+        uint32_t sp = 8U;
+        while (sp < max_scan && pay[sp] != ' ' && pay[sp] != '\r' && pay[sp] != '\n') sp++;
+        if (sp > 11U && pay[sp] == ' ') {
+            if ((sp >= 12U && memcmp(pay + sp - 4U, ":443", 4) == 0) ||
+                (sp >= 11U && memcmp(pay + sp - 3U, ":80", 3) == 0)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+typedef struct {
+    ak_pcap_writer_t *writer;
+    const wpcap_api_t *pcap_api;
+    const cap_runtime_t *rt;
+    uint32_t iface_id;
+    const char *req_mode;     /* "auto" | "raw" | "npcap" | "off" */
+    char resolved_kind[16];   /* "npcap" | "raw" | "off" */
+    char init_note[192];
+    HANDLE thread;
+    HANDLE init_event;
+    volatile LONG stop_flag;
+    PVOID volatile npcap_handle;
+    ak_proxy_tracker_t tracker;
+    uint64_t total_loopback_tcp;
+} ak_loopback_sidecar_t;
+
+static void loopback_handle_ipv4_tcp(
+    ak_loopback_sidecar_t *sc,
+    uint64_t ts_us,
+    const uint8_t *ip,
+    uint32_t ip_len,
+    ULONGLONG now_tick
+) {
+    if (ip_len < 40U) return;
+    if ((ip[0] >> 4) != 4U) return;
+    if (ip[9] != 6U) return; /* TCP only */
+    if ((rd_u16be(ip + 6) & 0x1fffU) != 0U) return;
+    if (ip[12] != 127U || ip[16] != 127U) return;
+
+    uint32_t ihl = (uint32_t)(ip[0] & 0x0fU) * 4U;
+    if (ihl < 20U || ihl > ip_len || ip_len - ihl < 20U) return;
+    uint32_t ip_total = (uint32_t)rd_u16be(ip + 2);
+    if (ip_total == 0U || ip_total > ip_len) ip_total = ip_len;
+    if (ip_total < ihl + 20U) return;
+
+    const uint8_t *tcp = ip + ihl;
+    uint32_t tcp_len = ip_total - ihl;
+    uint32_t doff = (uint32_t)(tcp[12] >> 4) * 4U;
+    if (doff < 20U || doff > tcp_len) return;
+
+    uint16_t sport = rd_u16be(tcp + 0);
+    uint16_t dport = rd_u16be(tcp + 2);
+    uint8_t flags = tcp[13];
+    const uint8_t *payload = tcp + doff;
+    uint32_t pay_len = tcp_len - doff;
+
+    sc->total_loopback_tcp++;
+
+    bool is_c2s = false;
+    ak_proxy_flow_t *flow = proxy_tracker_find_flow(&sc->tracker, ip + 12, sport, ip + 16, dport, &is_c2s);
+    if (!flow) {
+        bool is_syn = (flags & 0x02U) != 0U;
+        LONG known_proxy = InterlockedCompareExchange(&sc->tracker.detected_proxy_port, 0, 0);
+        bool touches_known_proxy = (known_proxy > 0) &&
+                                   ((uint32_t)sport == (uint32_t)known_proxy || (uint32_t)dport == (uint32_t)known_proxy);
+        if (sc->tracker.last_pid_scan_tick == 0ULL || (now_tick - sc->tracker.last_pid_scan_tick) >= 1000ULL) {
+            proxy_tracker_refresh_pids(&sc->tracker, now_tick);
+        }
+        if (sc->tracker.pid_count > 0) {
+            bool need_refresh = false;
+            if ((now_tick - sc->tracker.last_tcp_scan_tick) >= 250ULL) {
+                need_refresh = true;
+            } else if (is_syn || (touches_known_proxy && pay_len > 0U)) {
+                if (now_tick - sc->tracker.burst_window_tick >= 100ULL) {
+                    sc->tracker.burst_window_tick = now_tick;
+                    sc->tracker.burst_scans = 0U;
+                }
+                if (sc->tracker.burst_scans < 32U) {
+                    sc->tracker.burst_scans++;
+                    need_refresh = true;
+                }
+            }
+            if (need_refresh) {
+                proxy_tracker_refresh_tcp(&sc->tracker, now_tick);
+                flow = proxy_tracker_find_flow(&sc->tracker, ip + 12, sport, ip + 16, dport, &is_c2s);
+            }
+        }
+    }
+    if (!flow) return;
+
+    flow->last_seen_tick = now_tick;
+    if (flow->verdict == PROXY_FLOW_NOISE) {
+        /* 跳过已判定的非游戏 HTTPS/HTTP 流，减少落盘并避免记录无关明文请求 */
+        if ((flags & 0x05U) != 0U) {
+            flow->active = false;
+        }
+        return;
+    }
+
+    if (flow->verdict == PROXY_FLOW_UNKNOWN && is_c2s && pay_len >= 4U) {
+        if (is_loopback_obvious_noise_payload(payload, pay_len)) {
+            flow->verdict = PROXY_FLOW_NOISE;
+            InterlockedIncrement(&sc->tracker.dropped_noise_flows);
+            return;
+        }
+        flow->verdict = PROXY_FLOW_GAME;
+    }
+
+    /* 跳过纯 ACK 空包（不携带负载且无 SYN/FIN/RST），大幅降低回环文件体积 */
+    if (pay_len == 0U && (flags & 0x07U) == 0U) return;
+
+    uint32_t caplen = ip_total;
+    if (caplen > AK_SNAPLEN) caplen = AK_SNAPLEN;
+    pcap_writer_write(sc->writer, sc->iface_id, ts_us, caplen, ip_total, ip, true);
+}
+
+static void loopback_periodic_maintenance(ak_loopback_sidecar_t *sc, ULONGLONG now_tick) {
+    if (sc->tracker.last_pid_scan_tick == 0ULL || (now_tick - sc->tracker.last_pid_scan_tick) >= 1000ULL) {
+        proxy_tracker_refresh_pids(&sc->tracker, now_tick);
+    }
+    if (sc->tracker.pid_count > 0 &&
+        (sc->tracker.last_tcp_scan_tick == 0ULL || (now_tick - sc->tracker.last_tcp_scan_tick) >= 250ULL)) {
+        proxy_tracker_refresh_tcp(&sc->tracker, now_tick);
+    }
+}
+
+static char *find_npcap_loopback_device(const wpcap_api_t *api) {
+    if (!api || !api->findalldevs || !api->freealldevs) return NULL;
+    char errbuf[PCAP_ERRBUF_SIZE] = {0};
+    ak_pcap_if_t *alldevs = NULL;
+    if (api->findalldevs(&alldevs, errbuf) != 0 || !alldevs) return NULL;
+    char *found = NULL;
+    for (ak_pcap_if_t *d = alldevs; d; d = d->next) {
+        if (d->name && (_stricmp(d->name, "\\Device\\NPF_Loopback") == 0 || strstr(d->name, "NPF_Loopback") != NULL)) {
+            found = _strdup(d->name);
+            break;
+        }
+    }
+    api->freealldevs(alldevs);
+    return found;
+}
+
+static bool loopback_run_npcap(ak_loopback_sidecar_t *sc, const char *dev_name) {
+    char pcap_err[PCAP_ERRBUF_SIZE] = {0};
+    pcap_t *h = sc->pcap_api->open_live(dev_name, AK_SNAPLEN, 0, 25, pcap_err);
+    if (!h) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "NPF_Loopback open failed: %s", pcap_err);
+        return false;
+    }
+    if (sc->pcap_api->setmintocopy) {
+        sc->pcap_api->setmintocopy(h, 1);
+    }
+    ak_bpf_program_t prog = {0};
+    if (sc->pcap_api->compile(h, &prog, "ip and tcp", 1, PCAP_NETMASK_UNKNOWN) == 0) {
+        if (sc->pcap_api->setfilter(h, &prog) != 0) {
+            rt_write_log(sc->rt, "warn: loopback BPF setfilter failed (%s); continuing unfiltered", sc->pcap_api->geterr(h));
+        }
+        sc->pcap_api->freecode(&prog);
+    }
+    int dlt = sc->pcap_api->datalink(h);
+    InterlockedExchangePointer(&sc->npcap_handle, h);
+    snprintf(sc->resolved_kind, sizeof(sc->resolved_kind), "npcap");
+    snprintf(sc->init_note, sizeof(sc->init_note), "NPF_Loopback (dlt=%d)", dlt);
+    if (sc->init_event) SetEvent(sc->init_event);
+
+    while (!InterlockedCompareExchange(&sc->stop_flag, 0, 0) &&
+           !InterlockedCompareExchange(&g_stop_requested, 0, 0)) {
+        ULONGLONG now_tick = GetTickCount64();
+        loopback_periodic_maintenance(sc, now_tick);
+
+        ak_pcap_pkthdr_t *pkthdr = NULL;
+        const uint8_t *pktdata = NULL;
+        int rc = sc->pcap_api->next_ex(h, &pkthdr, &pktdata);
+        if (rc == 1 && pkthdr && pktdata) {
+            uint64_t ts_us = (uint64_t)(uint32_t)pkthdr->ts.tv_sec * 1000000ULL
+                           + (uint64_t)(uint32_t)pkthdr->ts.tv_usec;
+            const uint8_t *ip = NULL;
+            uint32_t ip_len = 0;
+            if (dlt == 0) {
+                /* DLT_NULL: 4B AF_INET=2 (little-endian) + IPv4 */
+                if (pkthdr->caplen >= 24U && rd_u32le(pktdata) == 2U) {
+                    ip = pktdata + 4;
+                    ip_len = pkthdr->caplen - 4U;
+                }
+            } else if (dlt == 101 || dlt == 12 || dlt == 228) {
+                ip = pktdata;
+                ip_len = pkthdr->caplen;
+            }
+            if (ip && ip_len >= 40U) {
+                loopback_handle_ipv4_tcp(sc, ts_us, ip, ip_len, GetTickCount64());
+            }
+        } else if (rc == 0) {
+            continue;
+        } else {
+            break;
+        }
+    }
+
+    InterlockedExchangePointer(&sc->npcap_handle, NULL);
+    sc->pcap_api->close(h);
+    return true;
+}
+
+static bool loopback_run_raw(ak_loopback_sidecar_t *sc) {
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "WSAStartup failed");
+        return false;
+    }
+    SOCKET s = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
+    if (s == INVALID_SOCKET) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "socket(SOCK_RAW) failed (wsa=%d)", WSAGetLastError());
+        WSACleanup();
+        return false;
+    }
+    int rcvbuf = 4 * 1024 * 1024;
+    (void)setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char *)&rcvbuf, (int)sizeof(rcvbuf));
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = 0;
+    inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+    if (bind(s, (struct sockaddr *)&addr, (int)sizeof(addr)) == SOCKET_ERROR) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "bind(127.0.0.1) failed (wsa=%d)", WSAGetLastError());
+        closesocket(s);
+        WSACleanup();
+        return false;
+    }
+
+    DWORD opt = RCVALL_ON;
+    DWORD out_bytes = 0;
+    if (WSAIoctl(s, SIO_RCVALL, &opt, (DWORD)sizeof(opt), NULL, 0, &out_bytes, NULL, NULL) == SOCKET_ERROR) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "WSAIoctl(SIO_RCVALL) failed (wsa=%d)", WSAGetLastError());
+        closesocket(s);
+        WSACleanup();
+        return false;
+    }
+
+    snprintf(sc->resolved_kind, sizeof(sc->resolved_kind), "raw");
+    snprintf(sc->init_note, sizeof(sc->init_note), "Winsock2 SIO_RCVALL 127.0.0.1");
+    if (sc->init_event) SetEvent(sc->init_event);
+
+    uint8_t *buf = (uint8_t *)malloc(65536U);
+    if (!buf) {
+        closesocket(s);
+        WSACleanup();
+        return true;
+    }
+
+    while (!InterlockedCompareExchange(&sc->stop_flag, 0, 0) &&
+           !InterlockedCompareExchange(&g_stop_requested, 0, 0)) {
+        ULONGLONG now_tick = GetTickCount64();
+        loopback_periodic_maintenance(sc, now_tick);
+
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(s, &rfds);
+        struct timeval tv;
+        tv.tv_sec = 0;
+        tv.tv_usec = 25000;
+        int sr = select(0, &rfds, NULL, NULL, &tv);
+        if (sr <= 0) continue;
+        int n = recv(s, (char *)buf, 65536, 0);
+        if (n <= 0) continue;
+        loopback_handle_ipv4_tcp(sc, now_unix_us(), buf, (uint32_t)n, GetTickCount64());
+    }
+
+    free(buf);
+    closesocket(s);
+    WSACleanup();
+    return true;
+}
+
+static DWORD WINAPI loopback_sidecar_thread(LPVOID param) {
+    ak_loopback_sidecar_t *sc = (ak_loopback_sidecar_t *)param;
+    const char *mode = (sc->req_mode && sc->req_mode[0]) ? sc->req_mode : "auto";
+    bool started = false;
+
+    if (_stricmp(mode, "off") == 0) {
+        snprintf(sc->resolved_kind, sizeof(sc->resolved_kind), "off");
+        snprintf(sc->init_note, sizeof(sc->init_note), "disabled");
+        if (sc->init_event) SetEvent(sc->init_event);
+        return 0;
+    }
+
+    if (_stricmp(mode, "auto") == 0 || _stricmp(mode, "npcap") == 0) {
+        if (sc->pcap_api && sc->pcap_api->dll) {
+            char *lb_dev = find_npcap_loopback_device(sc->pcap_api);
+            if (lb_dev) {
+                started = loopback_run_npcap(sc, lb_dev);
+                free(lb_dev);
+            } else if (_stricmp(mode, "npcap") == 0) {
+                snprintf(sc->init_note, sizeof(sc->init_note), "NPF_Loopback adapter not installed");
+            }
+        } else if (_stricmp(mode, "npcap") == 0) {
+            snprintf(sc->init_note, sizeof(sc->init_note), "wpcap.dll not loaded");
+        }
+    }
+
+    if (!started && (_stricmp(mode, "auto") == 0 || _stricmp(mode, "raw") == 0)) {
+        started = loopback_run_raw(sc);
+    }
+
+    if (!started) {
+        snprintf(sc->resolved_kind, sizeof(sc->resolved_kind), "off");
+        if (sc->init_event) SetEvent(sc->init_event);
+        /* 即使回环抓包本身未能启动，仍以极低频只读扫描 TCP 表以便发现游戏走本地代理并向界面告警 */
+        while (!InterlockedCompareExchange(&sc->stop_flag, 0, 0) &&
+               !InterlockedCompareExchange(&g_stop_requested, 0, 0)) {
+            loopback_periodic_maintenance(sc, GetTickCount64());
+            Sleep(250);
+        }
+    }
+    return 0;
+}
+
+static void loopback_sidecar_start(
+    ak_loopback_sidecar_t *sc,
+    ak_pcap_writer_t *writer,
+    const wpcap_api_t *pcap_api,
+    const cap_runtime_t *rt,
+    uint32_t iface_id,
+    const char *loopback_mode,
+    const char *proxy_proc,
+    DWORD proxy_pid
+) {
+    memset(sc, 0, sizeof(*sc));
+    sc->writer = writer;
+    sc->pcap_api = pcap_api;
+    sc->rt = rt;
+    sc->iface_id = iface_id;
+    sc->req_mode = (loopback_mode && loopback_mode[0]) ? loopback_mode : "auto";
+    snprintf(sc->resolved_kind, sizeof(sc->resolved_kind), "off");
+    proxy_tracker_init(&sc->tracker, proxy_proc, proxy_pid);
+
+    if (_stricmp(sc->req_mode, "off") == 0) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "disabled");
+        return;
+    }
+
+    sc->init_event = CreateEventW(NULL, TRUE, FALSE, NULL);
+    sc->thread = CreateThread(NULL, 0, loopback_sidecar_thread, sc, 0, NULL);
+    if (!sc->thread) {
+        snprintf(sc->init_note, sizeof(sc->init_note), "CreateThread failed");
+        if (sc->init_event) {
+            CloseHandle(sc->init_event);
+            sc->init_event = NULL;
+        }
+        return;
+    }
+    if (sc->init_event) {
+        WaitForSingleObject(sc->init_event, 600);
+    }
+}
+
+static void loopback_sidecar_stop(ak_loopback_sidecar_t *sc) {
+    if (!sc) return;
+    InterlockedExchange(&sc->stop_flag, 1);
+    pcap_t *h = (pcap_t *)InterlockedCompareExchangePointer(&sc->npcap_handle, NULL, NULL);
+    if (h && sc->pcap_api && sc->pcap_api->breakloop) {
+        sc->pcap_api->breakloop(h);
+    }
+    if (sc->thread) {
+        WaitForSingleObject(sc->thread, 3000);
+        CloseHandle(sc->thread);
+        sc->thread = NULL;
+    }
+    if (sc->init_event) {
+        CloseHandle(sc->init_event);
+        sc->init_event = NULL;
+    }
+    proxy_tracker_cleanup(&sc->tracker);
+}
+
+static bool loopback_sidecar_poll_proxy(ak_loopback_sidecar_t *sc, cap_runtime_t *rt, const char *run_detail) {
+    if (!sc || !rt) return false;
+    LONG p = InterlockedCompareExchange(&sc->tracker.detected_proxy_port, 0, 0);
+    if (p <= 0 || p > 65535) return false;
+    char candidate[64];
+    snprintf(candidate, sizeof(candidate), "127.0.0.1:%ld", (long)p);
+    if (strcmp(rt->local_proxy, candidate) == 0) return false;
+    snprintf(rt->local_proxy, sizeof(rt->local_proxy), "%s", candidate);
+    LONG gpid = InterlockedCompareExchange(&sc->tracker.detected_game_pid, 0, 0);
+    rt_write_log(rt, "local proxy detected: pid=%ld -> %s (loopback=%s)",
+                 (long)gpid, rt->local_proxy, rt->loopback_kind ? rt->loopback_kind : "off");
+    rt_write_status(rt, "running", run_detail);
+    return true;
+}
+
 /* -------------------- Windows Native ETW Backend (ndiscap.sys) -------------------- */
 
 #define ETW_REASM_CAP (65536U + 64U)
@@ -1079,17 +1858,11 @@ typedef struct {
 } etw_reasm_slot_t;
 
 typedef struct {
-    FILE *fp;
-    uint8_t *scratch;
-    size_t scratch_cap;
+    ak_pcap_writer_t *writer;
     port_filter_t ports;
     uint32_t filter_if_index; /* 0 = capture all interfaces */
-    uint64_t max_packets;
-    uint64_t written;
-    uint64_t bytes_written;
     uint64_t total_ev1001;
     uint64_t reasm_seq;
-    bool write_failed;
     volatile LONG consumer_done;
     volatile LONG consumer_status;
     etw_reasm_slot_t slots[ETW_REASM_SLOTS];
@@ -1180,16 +1953,7 @@ static void etw_handle_full_packet(etw_cap_ctx_t *ctx, uint64_t ts_us, uint64_t 
 
     uint32_t caplen = l3_len;
     if (caplen > AK_SNAPLEN) caplen = AK_SNAPLEN;
-    if (!write_pcapng_epb_ts(ctx->fp, ts_us, caplen, l3_len, ip, &ctx->scratch, &ctx->scratch_cap)) {
-        ctx->write_failed = true;
-        InterlockedExchange(&g_stop_requested, 1);
-        return;
-    }
-    ctx->written++;
-    ctx->bytes_written += 32ULL + caplen + ((4U - (caplen % 4U)) % 4U);
-    if (ctx->max_packets > 0 && ctx->written >= ctx->max_packets) {
-        InterlockedExchange(&g_stop_requested, 1);
-    }
+    pcap_writer_write(ctx->writer, 0U, ts_us, caplen, l3_len, ip, false);
 }
 
 static etw_reasm_slot_t *etw_find_slot(
@@ -1253,7 +2017,7 @@ static void WINAPI on_etw_record(PEVENT_RECORD rec) {
     if (frag_size == 0 || frag_size > (uint32_t)rec->UserDataLength - 12U) return;
 
     EnterCriticalSection(&g_etw.lock);
-    if (!g_etw.fp || g_etw.write_failed) {
+    if (!g_etw.writer) {
         LeaveCriticalSection(&g_etw.lock);
         return;
     }
@@ -1404,19 +2168,23 @@ static int run_etw_capture(
     const char *hotkey_file_u8,
     const char *fg_flag_u8,
     const char *esc_flag_u8,
-    const cap_runtime_t *rt,
+    cap_runtime_t *rt,
     uint64_t max_packets,
     uint64_t duration_ms,
     bool quiet,
-    const char *fallback_reason
+    const char *fallback_reason,
+    const char *loopback_mode,
+    const char *proxy_proc,
+    DWORD proxy_pid
 ) {
     wchar_t *stop_w = stop_file_u8 ? utf8_to_wide(stop_file_u8) : NULL;
     bool admin = is_process_admin();
     uint32_t filter_if = parse_etw_if_index(iface_arg);
 
-    rt_write_log(rt, "ak-cap %s starting ETW backend (pid=%lu, admin=%d, ifIndex=%u, reason=%s)",
+    rt_write_log(rt, "ak-cap %s starting ETW backend (pid=%lu, admin=%d, ifIndex=%u, reason=%s, loopback=%s)",
                  AK_CAP_VERSION, (unsigned long)GetCurrentProcessId(), admin ? 1 : 0,
-                 filter_if, fallback_reason ? fallback_reason : "selected");
+                 filter_if, fallback_reason ? fallback_reason : "selected",
+                 loopback_mode ? loopback_mode : "auto");
 
     if (stop_w && file_exists_w(stop_w)) {
         rt_write_log(rt, "stop already requested before start");
@@ -1459,7 +2227,7 @@ static int run_etw_capture(
     }
 
     const uint16_t linktype = 101U; /* DLT_RAW (IPv4) */
-    if (!write_pcapng_header(fp, linktype, AK_SNAPLEN)) {
+    if (!write_pcapng_header_ex(fp, linktype, false, 0U, AK_SNAPLEN)) {
         fprintf(stderr, "ak-cap: failed to write pcapng header\n");
         rt_write_log(rt, "failed: write pcapng header");
         rt_write_status(rt, "error", "写入 pcapng 文件头失败");
@@ -1533,12 +2301,13 @@ static int run_etw_capture(
         return 1;
     }
 
+    ak_pcap_writer_t writer;
+    pcap_writer_init(&writer, fp, 48ULL, max_packets);
+
     memset(&g_etw, 0, sizeof(g_etw));
     InitializeCriticalSection(&g_etw.lock);
-    g_etw.fp = fp;
+    g_etw.writer = &writer;
     g_etw.filter_if_index = filter_if;
-    g_etw.max_packets = max_packets;
-    g_etw.bytes_written = 48;
     port_filter_parse(&g_etw.ports, ports_spec, bpf_filter);
 
     EVENT_TRACE_LOGFILEW logf;
@@ -1560,7 +2329,7 @@ static int run_etw_capture(
         rt_write_log(rt, "failed: %s", detail);
         rt_write_status(rt, "error", detail);
         DeleteCriticalSection(&g_etw.lock);
-        fclose(fp);
+        pcap_writer_close(&writer, true);
         free(props);
         free(ctrl_props);
         free(out_w);
@@ -1577,7 +2346,7 @@ static int run_etw_capture(
         rt_write_log(rt, "failed: CreateThread failed");
         rt_write_status(rt, "error", "创建原生抓包线程失败");
         DeleteCriticalSection(&g_etw.lock);
-        fclose(fp);
+        pcap_writer_close(&writer, true);
         free(props);
         free(ctrl_props);
         free(out_w);
@@ -1585,14 +2354,19 @@ static int run_etw_capture(
         return 1;
     }
 
+    ak_loopback_sidecar_t sidecar;
+    loopback_sidecar_start(&sidecar, &writer, NULL, rt, 0U, loopback_mode, proxy_proc, proxy_pid);
+    rt->loopback_kind = sidecar.resolved_kind;
+
     ak_hotkeys_t hotkeys;
     hotkeys_init(&hotkeys, hotkey_file_u8, fg_flag_u8, esc_flag_u8, rt);
 
-    char run_detail[192];
-    snprintf(run_detail, sizeof(run_detail), "ak-cap pid=%lu (backend=etw, linktype=%u, ifIndex=%u)",
-             (unsigned long)GetCurrentProcessId(), (unsigned)linktype, filter_if);
-    rt_write_log(rt, "running: %s ports=[%s] filter=[%s] hotkeys=%d -> %s",
+    char run_detail[224];
+    snprintf(run_detail, sizeof(run_detail), "ak-cap pid=%lu (backend=etw, linktype=%u, ifIndex=%u, loopback=%s)",
+             (unsigned long)GetCurrentProcessId(), (unsigned)linktype, filter_if, sidecar.resolved_kind);
+    rt_write_log(rt, "running: %s loopbackNote=[%s] ports=[%s] filter=[%s] hotkeys=%d -> %s",
                  run_detail,
+                 sidecar.init_note,
                  ports_spec ? ports_spec : "",
                  bpf_filter ? bpf_filter : "",
                  hotkeys.enabled ? 1 : 0,
@@ -1600,7 +2374,8 @@ static int run_etw_capture(
     rt_write_status(rt, "running", run_detail);
 
     if (!quiet) {
-        fprintf(stderr, "Capturing via Windows native ETW (ifIndex=%u, linktype=%u)\n", filter_if, (unsigned)linktype);
+        fprintf(stderr, "Capturing via Windows native ETW (ifIndex=%u, linktype=%u, loopback=%s)\n",
+                filter_if, (unsigned)linktype, sidecar.resolved_kind);
         fflush(stderr);
     }
 
@@ -1615,6 +2390,7 @@ static int run_etw_capture(
     while (!InterlockedCompareExchange(&g_stop_requested, 0, 0)) {
         ULONGLONG now_tick = GetTickCount64();
         hotkeys_poll(&hotkeys, now_tick);
+        loopback_sidecar_poll_proxy(&sidecar, rt, run_detail);
 
         if (InterlockedCompareExchange(&g_etw.consumer_done, 0, 0) != 0) {
             if (InterlockedCompareExchange(&g_stop_requested, 0, 0) != 0) {
@@ -1627,10 +2403,12 @@ static int run_etw_capture(
         }
 
         if (stop_w && file_exists_w(stop_w)) {
-            EnterCriticalSection(&g_etw.lock);
-            uint64_t pkts_now = g_etw.written;
-            LeaveCriticalSection(&g_etw.lock);
-            rt_write_log(rt, "stop requested (backend=etw, pkts=%llu)", (unsigned long long)pkts_now);
+            EnterCriticalSection(&writer.lock);
+            uint64_t pkts_now = writer.written;
+            uint64_t lb_now = writer.loopback_written;
+            LeaveCriticalSection(&writer.lock);
+            rt_write_log(rt, "stop requested (backend=etw, pkts=%llu, loopbackPkts=%llu)",
+                         (unsigned long long)pkts_now, (unsigned long long)lb_now);
             break;
         }
         if (duration_ms > 0 && (now_tick - start_tick) >= duration_ms) {
@@ -1663,6 +2441,10 @@ static int run_etw_capture(
 
     SetConsoleCtrlHandler(on_console_ctrl, FALSE);
 
+    /* Stop loopback sidecar cleanly while writer is still alive */
+    LONG dropped_noise = InterlockedCompareExchange(&sidecar.tracker.dropped_noise_flows, 0, 0);
+    loopback_sidecar_stop(&sidecar);
+
     /* Deterministic drain: disable provider & stop session first so ProcessTrace flushes trailing buffers to EOF cleanly */
     EnableTraceEx2(session, &GUID_NDIS_PKTCAP, EVENT_CONTROL_CODE_DISABLE_PROVIDER, 0, 0, 0, 0, NULL);
     reset_etw_ctrl_props(ctrl_props, props_size);
@@ -1685,18 +2467,9 @@ static int run_etw_capture(
     hotkeys_cleanup(&hotkeys);
 
     EnterCriticalSection(&g_etw.lock);
-    bool write_failed = g_etw.write_failed;
-    uint64_t written = g_etw.written;
-    uint64_t bytes_written = g_etw.bytes_written;
     uint64_t total_ev1001 = g_etw.total_ev1001;
-    if (g_etw.fp) {
-        fflush(g_etw.fp);
-        fclose(g_etw.fp);
-        g_etw.fp = NULL;
-    }
+    g_etw.writer = NULL;
     if (wait_rc == WAIT_OBJECT_0) {
-        free(g_etw.scratch);
-        g_etw.scratch = NULL;
         for (int i = 0; i < ETW_REASM_SLOTS; i++) {
             free(g_etw.slots[i].buf);
             g_etw.slots[i].buf = NULL;
@@ -1704,6 +2477,15 @@ static int run_etw_capture(
         }
     }
     LeaveCriticalSection(&g_etw.lock);
+
+    EnterCriticalSection(&writer.lock);
+    bool write_failed = writer.write_failed;
+    uint64_t written = writer.written;
+    uint64_t lb_written = writer.loopback_written;
+    uint64_t bytes_written = writer.bytes_written;
+    LeaveCriticalSection(&writer.lock);
+    pcap_writer_close(&writer, wait_rc == WAIT_OBJECT_0);
+
     if (wait_rc == WAIT_OBJECT_0) {
         DeleteCriticalSection(&g_etw.lock);
     } else {
@@ -1725,10 +2507,12 @@ static int run_etw_capture(
         rt_write_log(rt, "failed: %s (eventsLost=%lu rtBufLost=%lu)", msg, (unsigned long)events_lost, (unsigned long)rt_bufs_lost);
         rt_write_status(rt, "error", msg);
     } else {
-        char msg[192];
+        char msg[224];
         snprintf(msg, sizeof(msg), "battle.pcapng %.1f MB (%llu pkts, backend=etw)", mb, (unsigned long long)written);
-        rt_write_log(rt, "done: %s (totalEv1001=%llu, eventsLost=%lu, rtBufLost=%lu)",
-                     msg, (unsigned long long)total_ev1001, (unsigned long)events_lost, (unsigned long)rt_bufs_lost);
+        rt_write_log(rt, "done: %s (totalEv1001=%llu, loopbackPkts=%llu, droppedNoise=%ld, localProxy=%s, eventsLost=%lu, rtBufLost=%lu)",
+                     msg, (unsigned long long)total_ev1001, (unsigned long long)lb_written, (long)dropped_noise,
+                     rt->local_proxy[0] ? rt->local_proxy : "none",
+                     (unsigned long)events_lost, (unsigned long)rt_bufs_lost);
         rt_write_status(rt, "stopped", msg);
     }
 
@@ -1818,16 +2602,20 @@ static int run_npcap_capture(
     const char *hotkey_file_u8,
     const char *fg_flag_u8,
     const char *esc_flag_u8,
-    const cap_runtime_t *rt,
+    cap_runtime_t *rt,
     uint64_t max_packets,
     uint64_t duration_ms,
     bool quiet,
-    bool allow_etw_fallback
+    bool allow_etw_fallback,
+    const char *loopback_mode,
+    const char *proxy_proc,
+    DWORD proxy_pid
 ) {
     wchar_t *stop_w = stop_file_u8 ? utf8_to_wide(stop_file_u8) : NULL;
     bool admin = is_process_admin();
-    rt_write_log(rt, "ak-cap %s started (backend=npcap, pid=%lu, admin=%d, iface=%s)",
-                 AK_CAP_VERSION, (unsigned long)GetCurrentProcessId(), admin ? 1 : 0, iface_arg);
+    rt_write_log(rt, "ak-cap %s started (backend=npcap, pid=%lu, admin=%d, iface=%s, loopback=%s)",
+                 AK_CAP_VERSION, (unsigned long)GetCurrentProcessId(), admin ? 1 : 0, iface_arg,
+                 loopback_mode ? loopback_mode : "auto");
 
     if (stop_w && file_exists_w(stop_w)) {
         rt_write_log(rt, "stop already requested before start");
@@ -1846,7 +2634,8 @@ static int run_npcap_capture(
             rt_write_log(rt, "npcap resolve failed (%s); falling back to Windows native ETW", err);
             free(stop_w);
             return run_etw_capture("etw:all", ports_spec, bpf_filter, out_path_u8, stop_file_u8,
-                                   hotkey_file_u8, fg_flag_u8, esc_flag_u8, rt, max_packets, duration_ms, quiet, err);
+                                   hotkey_file_u8, fg_flag_u8, esc_flag_u8, rt, max_packets, duration_ms, quiet, err,
+                                   loopback_mode, proxy_proc, proxy_pid);
         }
         fprintf(stderr, "ak-cap: %s\n", err);
         rt_write_log(rt, "failed: %s", err);
@@ -1879,7 +2668,8 @@ static int run_npcap_capture(
                 free(dev_name);
                 free(stop_w);
                 return run_etw_capture("etw:all", ports_spec, bpf_filter, out_path_u8, stop_file_u8,
-                                       hotkey_file_u8, fg_flag_u8, esc_flag_u8, rt, max_packets, duration_ms, quiet, detail);
+                                       hotkey_file_u8, fg_flag_u8, esc_flag_u8, rt, max_packets, duration_ms, quiet, detail,
+                                       loopback_mode, proxy_proc, proxy_pid);
             }
             fprintf(stderr, "ak-cap: failed to open '%s': %s\n", dev_name, detail);
             rt_write_log(rt, "failed: %s", detail);
@@ -1895,6 +2685,8 @@ static int run_npcap_capture(
 
     int dlt = api->datalink(handle);
     uint16_t linktype = (dlt >= 0 && dlt <= 0xffff) ? (uint16_t)dlt : 1U;
+    bool primary_is_loopback = (linktype == 0U) || (strstr(dev_name, "NPF_Loopback") != NULL);
+    bool want_sidecar = !primary_is_loopback && (!loopback_mode || _stricmp(loopback_mode, "off") != 0);
     char *effective_filter = NULL;
 
     if (bpf_filter && bpf_filter[0]) {
@@ -1975,7 +2767,8 @@ static int run_npcap_capture(
         return 1;
     }
 
-    if (!write_pcapng_header(fp, linktype, AK_SNAPLEN)) {
+    uint64_t initial_bytes = want_sidecar ? 68ULL : 48ULL;
+    if (!write_pcapng_header_ex(fp, linktype, want_sidecar, 101U, AK_SNAPLEN)) {
         fprintf(stderr, "ak-cap: failed to write pcapng header\n");
         rt_write_log(rt, "failed: write pcapng header");
         rt_write_status(rt, "error", "写入 pcapng 文件头失败");
@@ -1988,30 +2781,41 @@ static int run_npcap_capture(
         return 1;
     }
 
+    ak_pcap_writer_t writer;
+    pcap_writer_init(&writer, fp, initial_bytes, max_packets);
+
+    ak_loopback_sidecar_t sidecar;
+    memset(&sidecar, 0, sizeof(sidecar));
+    if (want_sidecar) {
+        loopback_sidecar_start(&sidecar, &writer, api, rt, 1U, loopback_mode, proxy_proc, proxy_pid);
+        rt->loopback_kind = sidecar.resolved_kind;
+    } else {
+        rt->loopback_kind = primary_is_loopback ? "primary" : "off";
+        snprintf(sidecar.resolved_kind, sizeof(sidecar.resolved_kind), "%s", rt->loopback_kind);
+        snprintf(sidecar.init_note, sizeof(sidecar.init_note), "%s", primary_is_loopback ? "primary-is-loopback" : "disabled");
+    }
+
     ak_hotkeys_t hotkeys;
     hotkeys_init(&hotkeys, hotkey_file_u8, fg_flag_u8, esc_flag_u8, rt);
 
-    char run_detail[192];
-    snprintf(run_detail, sizeof(run_detail), "ak-cap pid=%lu (backend=npcap, linktype=%u, promisc=%d)",
-             (unsigned long)GetCurrentProcessId(), (unsigned)linktype, used_promisc);
-    rt_write_log(rt, "running: %s filter=[%s] hotkeys=%d -> %s",
-                 run_detail, effective_filter ? effective_filter : "", hotkeys.enabled ? 1 : 0, out_path_u8);
+    char run_detail[224];
+    snprintf(run_detail, sizeof(run_detail), "ak-cap pid=%lu (backend=npcap, linktype=%u, promisc=%d, loopback=%s)",
+             (unsigned long)GetCurrentProcessId(), (unsigned)linktype, used_promisc, sidecar.resolved_kind);
+    rt_write_log(rt, "running: %s loopbackNote=[%s] filter=[%s] hotkeys=%d -> %s",
+                 run_detail, sidecar.init_note, effective_filter ? effective_filter : "", hotkeys.enabled ? 1 : 0, out_path_u8);
     free(effective_filter);
     effective_filter = NULL;
     rt_write_status(rt, "running", run_detail);
 
     if (!quiet) {
-        fprintf(stderr, "Capturing on '%s' (backend=npcap, linktype=%u, promisc=%d)\n", dev_name, (unsigned)linktype, used_promisc);
+        fprintf(stderr, "Capturing on '%s' (backend=npcap, linktype=%u, promisc=%d, loopback=%s)\n",
+                dev_name, (unsigned)linktype, used_promisc, sidecar.resolved_kind);
         fflush(stderr);
     }
 
     InterlockedExchangePointer(&g_active_handle, handle);
     SetConsoleCtrlHandler(on_console_ctrl, TRUE);
 
-    uint8_t *scratch = NULL;
-    size_t scratch_cap = 0;
-    uint64_t written = 0;
-    uint64_t bytes_written = 48;
     ULONGLONG start_tick = GetTickCount64();
     int exit_code = 0;
     char fail_detail[512] = {0};
@@ -2019,9 +2823,17 @@ static int run_npcap_capture(
     while (!InterlockedCompareExchange(&g_stop_requested, 0, 0)) {
         ULONGLONG now_tick = GetTickCount64();
         hotkeys_poll(&hotkeys, now_tick);
+        if (want_sidecar) {
+            loopback_sidecar_poll_proxy(&sidecar, rt, run_detail);
+        }
 
         if (stop_w && file_exists_w(stop_w)) {
-            rt_write_log(rt, "stop requested (pkts=%llu)", (unsigned long long)written);
+            EnterCriticalSection(&writer.lock);
+            uint64_t pkts_now = writer.written;
+            uint64_t lb_now = writer.loopback_written;
+            LeaveCriticalSection(&writer.lock);
+            rt_write_log(rt, "stop requested (pkts=%llu, loopbackPkts=%llu)",
+                         (unsigned long long)pkts_now, (unsigned long long)lb_now);
             break;
         }
         if (duration_ms > 0 && (now_tick - start_tick) >= duration_ms) {
@@ -2031,15 +2843,12 @@ static int run_npcap_capture(
         const uint8_t *pktdata = NULL;
         int rc = api->next_ex(handle, &pkthdr, &pktdata);
         if (rc == 1 && pkthdr && pktdata) {
-            if (!write_pcapng_epb(fp, pkthdr, pktdata, &scratch, &scratch_cap)) {
+            uint64_t ts_us = (uint64_t)(uint32_t)pkthdr->ts.tv_sec * 1000000ULL
+                           + (uint64_t)(uint32_t)pkthdr->ts.tv_usec;
+            if (!pcap_writer_write(&writer, 0U, ts_us, pkthdr->caplen, pkthdr->len, pktdata, false)) {
                 snprintf(fail_detail, sizeof(fail_detail), "写入 pcapng 失败");
                 fprintf(stderr, "ak-cap: write error\n");
                 exit_code = 1;
-                break;
-            }
-            written++;
-            bytes_written += 32ULL + pkthdr->caplen + ((4U - (pkthdr->caplen % 4U)) % 4U);
-            if (max_packets > 0 && written >= max_packets) {
                 break;
             }
         } else if (rc == 0) {
@@ -2058,10 +2867,26 @@ static int run_npcap_capture(
 
     InterlockedExchangePointer(&g_active_handle, NULL);
     SetConsoleCtrlHandler(on_console_ctrl, FALSE);
+    LONG dropped_noise = 0;
+    if (want_sidecar) {
+        dropped_noise = InterlockedCompareExchange(&sidecar.tracker.dropped_noise_flows, 0, 0);
+        loopback_sidecar_stop(&sidecar);
+    }
     hotkeys_cleanup(&hotkeys);
-    fflush(fp);
-    fclose(fp);
+
+    EnterCriticalSection(&writer.lock);
+    bool write_failed = writer.write_failed;
+    uint64_t written = writer.written;
+    uint64_t lb_written = writer.loopback_written;
+    uint64_t bytes_written = writer.bytes_written;
+    LeaveCriticalSection(&writer.lock);
+    pcap_writer_close(&writer, true);
     if (stop_w) DeleteFileW(stop_w);
+
+    if (write_failed && !fail_detail[0]) {
+        snprintf(fail_detail, sizeof(fail_detail), "写入 pcapng 失败");
+        exit_code = 1;
+    }
 
     double mb = (double)bytes_written / (1024.0 * 1024.0);
     if (fail_detail[0]) {
@@ -2070,13 +2895,14 @@ static int run_npcap_capture(
         rt_write_log(rt, "failed: %s", msg);
         rt_write_status(rt, "error", msg);
     } else {
-        char msg[192];
+        char msg[224];
         snprintf(msg, sizeof(msg), "battle.pcapng %.1f MB (%llu pkts, backend=npcap)", mb, (unsigned long long)written);
-        rt_write_log(rt, "done: %s", msg);
+        rt_write_log(rt, "done: %s (loopbackPkts=%llu, droppedNoise=%ld, localProxy=%s)",
+                     msg, (unsigned long long)lb_written, (long)dropped_noise,
+                     rt->local_proxy[0] ? rt->local_proxy : "none");
         rt_write_status(rt, "stopped", msg);
     }
 
-    free(scratch);
     free(out_w);
     free(stop_w);
     api->close(handle);
@@ -2088,14 +2914,16 @@ static int run_npcap_capture(
 
 static void print_usage(void) {
     fprintf(stderr,
-        "ak-cap " AK_CAP_VERSION " - Lightweight Npcap + Windows Native ETW packet capturer for arknights-live\n"
+        "ak-cap " AK_CAP_VERSION " - Lightweight Npcap + Windows Native ETW + Local Proxy Loopback capturer for arknights-live\n"
         "Usage:\n"
         "  ak-cap -D\n"
         "  ak-cap --net-info\n"
         "  ak-cap [-i <index|device|etw:all|etw:ifIndex>] [-f <bpf>] [--ports <spec>]\n"
-        "         [--backend <auto|npcap|etw>] -w <out.pcapng> [-c <count>] [-a duration:<sec>]\n"
-        "         [--stop-file <path>] [--status-file <path>] [--log-file <path>] [--tag <tag>]\n"
-        "         [--hotkey-file <path>] [--fg-flag-file <path>] [--esc-flag-file <path>] [-q]\n"
+        "         [--backend <auto|npcap|etw>] [--loopback <auto|raw|npcap|off>]\n"
+        "         [--proxy-proc <exeName>] [--proxy-pid <pid>] -w <out.pcapng>\n"
+        "         [-c <count>] [-a duration:<sec>] [--stop-file <path>] [--status-file <path>]\n"
+        "         [--log-file <path>] [--tag <tag>] [--hotkey-file <path>]\n"
+        "         [--fg-flag-file <path>] [--esc-flag-file <path>] [-q]\n"
         "  ak-cap --elevate [--parent-hwnd <hwnd>] <child-args...>\n"
         "  ak-cap --is-admin\n"
         "  ak-cap --version\n"
@@ -2147,6 +2975,9 @@ int main(void) {
     const char *filter = NULL;
     const char *ports_spec = NULL;
     const char *backend = "auto";
+    const char *loopback_mode = "auto";
+    const char *proxy_proc = "Arknights.exe";
+    DWORD proxy_pid = 0;
     const char *out_path = NULL;
     const char *stop_file = NULL;
     const char *status_file = NULL;
@@ -2178,6 +3009,14 @@ int main(void) {
             ports_spec = argv[++i];
         } else if (strcmp(a, "--backend") == 0 && i + 1 < wargc) {
             backend = argv[++i];
+        } else if (strcmp(a, "--loopback") == 0 && i + 1 < wargc) {
+            loopback_mode = argv[++i];
+        } else if (strcmp(a, "--no-loopback") == 0) {
+            loopback_mode = "off";
+        } else if (strcmp(a, "--proxy-proc") == 0 && i + 1 < wargc) {
+            proxy_proc = argv[++i];
+        } else if (strcmp(a, "--proxy-pid") == 0 && i + 1 < wargc) {
+            proxy_pid = (DWORD)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(a, "-w") == 0 && i + 1 < wargc) {
             out_path = argv[++i];
         } else if (strcmp(a, "--stop-file") == 0 && i + 1 < wargc) {
@@ -2257,14 +3096,16 @@ int main(void) {
 
     if (want_etw) {
         rc = run_etw_capture(iface ? iface : "etw:all", ports_spec, filter, out_path, stop_file,
-                             hotkey_file, fg_flag_file, esc_flag_file, &rt, max_packets, duration_ms, quiet, "explicit");
+                             hotkey_file, fg_flag_file, esc_flag_file, &rt, max_packets, duration_ms, quiet, "explicit",
+                             loopback_mode, proxy_proc, proxy_pid);
         goto cleanup_rt;
     }
 
     if (!has_npcap) {
         if (!want_npcap_only && has_etw) {
             rc = run_etw_capture("etw:all", ports_spec, filter, out_path, stop_file,
-                                 hotkey_file, fg_flag_file, esc_flag_file, &rt, max_packets, duration_ms, quiet, "npcap_missing");
+                                 hotkey_file, fg_flag_file, esc_flag_file, &rt, max_packets, duration_ms, quiet, "npcap_missing",
+                                 loopback_mode, proxy_proc, proxy_pid);
             goto cleanup_rt;
         }
         fprintf(stderr, "ak-cap: %s\n", load_err);
@@ -2281,7 +3122,8 @@ int main(void) {
     }
 
     rc = run_npcap_capture(&g_pcap, iface, ports_spec, filter, out_path, stop_file, hotkey_file,
-                           fg_flag_file, esc_flag_file, &rt, max_packets, duration_ms, quiet, !want_npcap_only);
+                           fg_flag_file, esc_flag_file, &rt, max_packets, duration_ms, quiet, !want_npcap_only,
+                           loopback_mode, proxy_proc, proxy_pid);
 
 cleanup_rt:
     free(rt.status_w);

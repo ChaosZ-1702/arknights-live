@@ -35,7 +35,8 @@ import { pickAutoGameWindow } from '../main/overlay-geometry';
 import { extractPrematchBanFrames, framesFromPackets, framesFromPcapng } from '../engine/convert';
 import { readPcapng, type PcapPacket } from '../engine/pcapng';
 import { writeRecord } from '../engine/record';
-import { DEFAULT_BATTLE_PORTS, DEFAULT_ROOM_PORTS, formatBattlePorts, l3Of, parseBattlePorts, PortSpec, tcpOf } from '../engine/net';
+import { DEFAULT_BATTLE_PORTS, DEFAULT_ROOM_PORTS, formatBattlePorts, isLoopbackIp, l3Of, parseBattlePorts, PortSpec, tcpOf } from '../engine/net';
+import { ProxyFlowRouter } from '../engine/proxy-flow';
 import { parseRoomBanPool } from '../engine/parsers';
 import { detectSeat } from '../engine/engine';
 import type { Frame } from '../engine/engine';
@@ -143,6 +144,7 @@ export class LiveSession extends EventEmitter {
   private tail: PcapngTail | null = null;
   private flows = new FlowTracker(DEFAULT_BATTLE_PORTS);
   private roomFlows: FlowTracker | null = new FlowTracker(DEFAULT_ROOM_PORTS);
+  private proxyFlows = new ProxyFlowRouter(DEFAULT_BATTLE_PORTS, DEFAULT_ROOM_PORTS);
   private lifecycle = new BattleLifecycleDetector();
   private opts: StartOptions | null = null;
   private continuous = true;
@@ -183,6 +185,10 @@ export class LiveSession extends EventEmitter {
   private loggedFirstBattlePkt = false;
   private loggedFirstRoomPkt = false;
   private loggedFirstFrame = false;
+  private detectedLocalProxy: string | null = null;
+  private detectedLoopbackKind: string | null = null;
+  private warnedProxyLoopbackOff = false;
+  private loggedUnrecognizedProxy = false;
 
   constructor(private readonly captureScript: string, private readonly preferredCapturerExe?: string) {
     super();
@@ -251,6 +257,10 @@ export class LiveSession extends EventEmitter {
     this.loggedFirstBattlePkt = false;
     this.loggedFirstRoomPkt = false;
     this.loggedFirstFrame = false;
+    this.detectedLocalProxy = null;
+    this.detectedLoopbackKind = null;
+    this.warnedProxyLoopbackOff = false;
+    this.loggedUnrecognizedProxy = false;
     this.matchFinalizing = false;
     this.matchFinalizeTask = null;
     this.videoStarting = false;
@@ -394,6 +404,7 @@ export class LiveSession extends EventEmitter {
     const portsSpec = formatBattlePorts(capturePorts);
     this.flows = new FlowTracker(battlePorts);
     this.roomFlows = roomPorts ? new FlowTracker(roomPorts) : null;
+    this.proxyFlows = new ProxyFlowRouter(battlePorts, roomPorts ?? DEFAULT_ROOM_PORTS);
     this.lifecycle = new BattleLifecycleDetector(opts.lifecycle);
     const elevated = typeof checkProcessElevated === 'function' ? await checkProcessElevated(builtinExe) : false;
     this.captureHotkeysReady = false;
@@ -453,6 +464,8 @@ export class LiveSession extends EventEmitter {
         }
       });
       runningDetail = runningSt.detail || '';
+      this.detectedLoopbackKind = runningSt.loopback ?? null;
+      this.detectedLocalProxy = runningSt.localProxy ?? null;
       const actualBackend = /backend=etw\b/i.test(runningDetail)
         ? 'etw'
         : /backend=npcap\b/i.test(runningDetail)
@@ -462,6 +475,8 @@ export class LiveSession extends EventEmitter {
             : 'npcap';
       this.log('info', 'capture running', {
         backend: actualBackend,
+        loopback: this.detectedLoopbackKind,
+        localProxy: this.detectedLocalProxy,
         detail: runningDetail,
         pcap: this.capture.pcapFile,
       });
@@ -593,45 +608,137 @@ export class LiveSession extends EventEmitter {
         const toBattle = this.flows.ports.has(tcp.dport);
         const fromBattle = this.flows.ports.has(tcp.sport);
         if (!toBattle && !fromBattle) {
+          let handledRoomPort = false;
           // 房间服分轨（6000-6009）：仅在 waiting 态抽取赛前 Ban 位帧，完全不触碰战斗服状态机
-          if (isWaiting && this.roomFlows) {
+          if (this.roomFlows) {
             const toRoom = this.roomFlows.ports.has(tcp.dport);
             const fromRoom = this.roomFlows.ports.has(tcp.sport);
             if (toRoom || fromRoom) {
-              const roomCanonical =
-                toRoom && !fromRoom
-                  ? `${tcp.src}:${tcp.sport}->${tcp.dst}:${tcp.dport}`
-                  : `${tcp.dst}:${tcp.dport}->${tcp.src}:${tcp.sport}`;
+              handledRoomPort = true;
+              if (isWaiting) {
+                const roomCanonical =
+                  toRoom && !fromRoom
+                    ? `${tcp.src}:${tcp.sport}->${tcp.dst}:${tcp.dport}`
+                    : `${tcp.dst}:${tcp.dport}->${tcp.src}:${tcp.sport}`;
+                if (!this.loggedFirstRoomPkt) {
+                  this.loggedFirstRoomPkt = true;
+                  this.log('info', 'first room tcp packet', {
+                    linktype: pkt.linktype,
+                    dport: toRoom ? tcp.dport : tcp.sport,
+                    payloadLen: tcp.payload.length,
+                    pcapBytes: this.pcapSizeBytes(),
+                  });
+                }
+                const tmp: Frame[] = [];
+                this.roomFlows.push(
+                  {
+                    ts: pkt.ts,
+                    src: tcp.src,
+                    sport: tcp.sport,
+                    dst: tcp.dst,
+                    dport: tcp.dport,
+                    seq: tcp.seq,
+                    flags: tcp.flags,
+                    payload: tcp.payload,
+                  },
+                  tmp,
+                  roomEvents,
+                );
+                for (const rf of tmp) {
+                  if (rf.dir === 's2c' && rf.msg === 802) {
+                    this.roomFrameBuffer.push({ flow: roomCanonical, frame: rf });
+                  }
+                }
+              }
+            }
+          }
+
+          // 本地代理回环分轨（127.0.0.1 <-> 127.0.0.1，如 UU 加速器 127.0.0.1:1111）：按协议内容自动认流分轨
+          if (!handledRoomPort && isLoopbackIp(tcp.src) && isLoopbackIp(tcp.dst)) {
+            const fwdKey = `${tcp.src}:${tcp.sport}->${tcp.dst}:${tcp.dport}`;
+            const revKey = `${tcp.dst}:${tcp.dport}->${tcp.src}:${tcp.sport}`;
+            if (isWaiting && (this.endedFlowKeys.has(fwdKey) || this.endedFlowKeys.has(revKey))) {
+              const isFreshSyn = (tcp.flags & 0x12) === 0x02;
+              const isClose = (tcp.flags & 0x05) !== 0;
+              if (isFreshSyn) {
+                this.endedFlowKeys.delete(fwdKey);
+                this.endedFlowKeys.delete(revKey);
+              } else {
+                if (isClose) {
+                  this.endedFlowKeys.delete(fwdKey);
+                  this.endedFlowKeys.delete(revKey);
+                }
+                continue;
+              }
+            }
+
+            const res = this.proxyFlows.push(
+              {
+                ts: pkt.ts,
+                src: tcp.src,
+                sport: tcp.sport,
+                dst: tcp.dst,
+                dport: tcp.dport,
+                seq: tcp.seq,
+                flags: tcp.flags,
+                payload: tcp.payload,
+              },
+              pkt,
+            );
+            if (res.classified) {
+              this.log('info', 'local proxy flow classified', res.classified);
+            }
+            if (isWaiting && res.roomFrames.length) {
               if (!this.loggedFirstRoomPkt) {
                 this.loggedFirstRoomPkt = true;
                 this.log('info', 'first room tcp packet', {
                   linktype: pkt.linktype,
-                  dport: toRoom ? tcp.dport : tcp.sport,
+                  viaProxy: true,
+                  flow: res.canonicalFlow,
                   payloadLen: tcp.payload.length,
                   pcapBytes: this.pcapSizeBytes(),
                 });
               }
-              const tmp: Frame[] = [];
-              this.roomFlows.push(
-                {
-                  ts: pkt.ts,
-                  src: tcp.src,
-                  sport: tcp.sport,
-                  dst: tcp.dst,
-                  dport: tcp.dport,
-                  seq: tcp.seq,
-                  flags: tcp.flags,
-                  payload: tcp.payload,
-                },
-                tmp,
-                roomEvents,
-              );
-              for (const rf of tmp) {
-                if (rf.dir === 's2c' && rf.msg === 802) {
-                  this.roomFrameBuffer.push({ flow: roomCanonical, frame: rf });
+              for (const rf of res.roomFrames) {
+                if (rf.frame.dir === 's2c' && rf.frame.msg === 802) {
+                  this.roomFrameBuffer.push(rf);
                 }
               }
             }
+            if (isWaiting && roomEvents && res.roomEvents.length) {
+              roomEvents.push(...res.roomEvents);
+            }
+            if (res.battleEvents.length) {
+              flowEvents.push(...res.battleEvents);
+            }
+            if (res.battleFrames.length) {
+              this.frameBuffer.push(...res.battleFrames);
+            }
+            if (res.battlePackets.length || res.role === 'battle') {
+              hadBattleTraffic = true;
+              if (!this.loggedFirstBattlePkt) {
+                this.loggedFirstBattlePkt = true;
+                this.log('info', 'first battle tcp packet', {
+                  linktype: pkt.linktype,
+                  viaProxy: true,
+                  flow: res.canonicalFlow,
+                  payloadLen: tcp.payload.length,
+                  flags: tcp.flags,
+                  pcapBytes: this.pcapSizeBytes(),
+                });
+              }
+              if (res.canonicalFlow) tickFlows?.add(res.canonicalFlow);
+              for (const bp of res.battlePackets) {
+                if (isWaiting) {
+                  this.waitingPackets.push(bp);
+                  if (bp.pkt.ts > latestWaitingTs) latestWaitingTs = bp.pkt.ts;
+                } else {
+                  this.matchPackets.push(bp.pkt);
+                }
+              }
+            }
+            const totalGaps = this.flows.gaps + this.proxyFlows.gaps;
+            if (totalGaps !== this.status.gaps) this.status.gaps = totalGaps;
           }
           continue;
         }
@@ -689,7 +796,7 @@ export class LiveSession extends EventEmitter {
             this.matchPackets.push(copy);
           }
         }
-        if (this.flows.gaps !== before) this.status.gaps = this.flows.gaps;
+        if (this.flows.gaps !== before) this.status.gaps = this.flows.gaps + this.proxyFlows.gaps;
       }
     } catch {
       /* 文件正在写，下次再来 */
@@ -734,6 +841,20 @@ export class LiveSession extends EventEmitter {
     ) {
       this.lastCaptureHealthAt = now;
       const cst = this.capture.status();
+      if (cst.loopback && !this.detectedLoopbackKind) {
+        this.detectedLoopbackKind = cst.loopback;
+      }
+      if (cst.localProxy && cst.localProxy !== this.detectedLocalProxy) {
+        this.detectedLocalProxy = cst.localProxy;
+        const lbKind = cst.loopback ?? this.detectedLoopbackKind ?? 'unknown';
+        this.log('info', 'local proxy detected', { localProxy: cst.localProxy, loopback: lbKind });
+        if (lbKind === 'off' && !this.warnedProxyLoopbackOff && this.status.phase === 'waiting') {
+          this.warnedProxyLoopbackOff = true;
+          this.emitStatus(
+            `检测到游戏正在走本机代理（${cst.localProxy}），但当前环境回环抓包未就绪，可能无法捕获对局（请查看日志）`,
+          );
+        }
+      }
       if (cst.status === 'error' || cst.status === 'stopped') {
         const detail = cst.detail?.trim() || (cst.status === 'error' ? '抓包进程异常退出' : '抓包进程已意外停止');
         this.captureAbortError = `抓包进程中途退出：${detail}`;
@@ -757,11 +878,27 @@ export class LiveSession extends EventEmitter {
       this.roomFrameBuffer = [];
     }
 
+    if (
+      !this.loggedUnrecognizedProxy &&
+      !this.loggedFirstBattlePkt &&
+      this.status.phase === 'waiting' &&
+      this.proxyFlows.unrecognizedFlowCount > 0
+    ) {
+      // 游戏登录/反作弊等非卫戍二进制长连接也会经由加速器端口，此处仅静默落日志，避免等待期误弹告警；
+      // 若最终整局 0 帧收尾或回环抓包未就绪，仍会在对应路径给出明确提示。
+      this.loggedUnrecognizedProxy = true;
+      this.log('info', 'ignored non-stronghold local proxy stream', {
+        localProxy: this.detectedLocalProxy,
+        loopback: this.detectedLoopbackKind,
+        samples: this.proxyFlows.unrecognizedSamples,
+      });
+    }
+
     const actions = this.lifecycle.ingest({
       frames: batch,
       flowEvents,
       hadBattleTraffic,
-      activeFlowCount: this.flows.activeFlowCount,
+      activeFlowCount: this.flows.activeFlowCount + this.proxyFlows.activeBattleFlowCount,
       now,
     });
 
@@ -783,7 +920,12 @@ export class LiveSession extends EventEmitter {
     }
 
     // waiting 态下没有活跃连接时，丢弃可能来自上一局的残留控制包
-    if (this.lifecycle.phase === 'waiting' && this.flows.activeFlowCount === 0 && this.waitingPackets.length) {
+    if (
+      this.lifecycle.phase === 'waiting' &&
+      this.flows.activeFlowCount === 0 &&
+      this.proxyFlows.activeBattleFlowCount === 0 &&
+      this.waitingPackets.length
+    ) {
       this.waitingPackets = [];
     }
 
@@ -1087,9 +1229,11 @@ export class LiveSession extends EventEmitter {
   ): { file: string; frames: number; gaps: number; seat: number } | null {
     if (!this.opts) return null;
     const battlePorts = this.flows.ports ?? DEFAULT_BATTLE_PORTS;
-    let res = packets.length ? framesFromPackets(packets, battlePorts) : { frames: [] as Frame[], flows: [] as string[], gaps: 0 };
+    let res = packets.length
+      ? framesFromPackets(packets, battlePorts, { includeLoopbackProxy: true })
+      : { frames: [] as Frame[], flows: [] as string[], gaps: 0 };
     if (!res.frames.length && fallbackPcap && fs.existsSync(fallbackPcap) && fs.statSync(fallbackPcap).size > 0) {
-      res = framesFromPcapng(fallbackPcap, battlePorts);
+      res = framesFromPcapng(fallbackPcap, battlePorts, { includeLoopbackProxy: true });
     }
     const { frames, gaps } = res;
     if (!frames.length) return null;
@@ -1169,8 +1313,10 @@ export class LiveSession extends EventEmitter {
       // 记下刚结束这一局使用过的 TCP 连接，回到 waiting 后忽略其结算界面残余心跳；
       // 并且下一局关闭纯心跳中途入局，必须看到真实开局/回合业务帧才开始新局
       for (const fk of this.flows.seenFlowKeys) this.endedFlowKeys.add(fk);
+      for (const fk of this.proxyFlows.seenBattleFlowKeys) this.endedFlowKeys.add(fk);
       this.flows.reset();
       this.roomFlows?.reset();
+      this.proxyFlows.reset();
       this.lifecycle = new BattleLifecycleDetector({ ...this.opts?.lifecycle, allowHeartbeatStart: false });
       this.matchPackets = [];
       this.waitingPackets = [];
@@ -1216,8 +1362,10 @@ export class LiveSession extends EventEmitter {
       const msg = e instanceof Error ? e.message : String(e);
       this.status.error = msg;
       for (const fk of this.flows.seenFlowKeys) this.endedFlowKeys.add(fk);
+      for (const fk of this.proxyFlows.seenBattleFlowKeys) this.endedFlowKeys.add(fk);
       this.flows.reset();
       this.roomFlows?.reset();
+      this.proxyFlows.reset();
       this.lifecycle = new BattleLifecycleDetector({ ...this.opts?.lifecycle, allowHeartbeatStart: false });
       this.matchPackets = [];
       this.waitingPackets = [];
@@ -1333,7 +1481,12 @@ export class LiveSession extends EventEmitter {
         }
         const battlePorts = this.flows.ports ?? DEFAULT_BATTLE_PORTS;
         if (pcap && fs.existsSync(pcap) && fs.statSync(pcap).size > 0) {
-          this.emitStatus(`抓到的战斗包里没有有效战斗帧（端口 ${formatBattlePorts(battlePorts)}）`, 'error');
+          this.emitStatus(
+            this.detectedLocalProxy
+              ? `检测到本机代理（${this.detectedLocalProxy}），但未解出有效战斗帧（请查看日志）`
+              : `抓到的战斗包里没有有效战斗帧（端口 ${formatBattlePorts(battlePorts)}）`,
+            'error',
+          );
         } else {
           this.emitStatus('没有抓到战斗流量，未生成记录', 'error');
         }
@@ -1348,13 +1501,24 @@ export class LiveSession extends EventEmitter {
 
       if (this.savedCount > 0) {
         this.status.record = this.lastSavedFile;
-        this.log('info', 'session stopped', { savedCount: this.savedCount, pcapBytes: this.pcapSizeBytes(), gaps: this.flows.gaps, resets: this.flows.resets });
+        this.log('info', 'session stopped', {
+          savedCount: this.savedCount,
+          pcapBytes: this.pcapSizeBytes(),
+          gaps: this.flows.gaps + this.proxyFlows.gaps,
+          resets: this.flows.resets + this.proxyFlows.resets,
+          localProxy: this.detectedLocalProxy,
+        });
         this.emitStatus(`已停止监听（本次共保存 ${this.savedCount} 局）`, 'saved');
         return this.current;
       }
 
       // 持续监听模式下尚未开局就手动点了停止：属于正常退出，不报红错
-      this.log('info', 'session stopped idle', { pcapBytes: this.pcapSizeBytes(), gaps: this.flows.gaps, resets: this.flows.resets });
+      this.log('info', 'session stopped idle', {
+        pcapBytes: this.pcapSizeBytes(),
+        gaps: this.flows.gaps + this.proxyFlows.gaps,
+        resets: this.flows.resets + this.proxyFlows.resets,
+        localProxy: this.detectedLocalProxy,
+      });
       this.emitStatus('已停止监听', 'idle');
       return this.current;
     } catch (e) {

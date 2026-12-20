@@ -82,6 +82,10 @@ export function formatBattlePorts(spec?: PortSpec): string {
   return parts.join(',');
 }
 
+export function isLoopbackIp(ip: string): boolean {
+  return ip === '127.0.0.1' || ip.startsWith('127.');
+}
+
 export interface TcpSegment {
   src: string;
   dst: string;

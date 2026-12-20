@@ -7,8 +7,19 @@
 
 import * as fs from 'node:fs';
 import { PcapPacket, readPcapng } from './pcapng';
-import { assemble, DEFAULT_BATTLE_PORTS, DEFAULT_ROOM_PORTS, l3Of, parseBattlePorts, PortSpec, tcpOf, timeAt } from './net';
+import {
+  assemble,
+  DEFAULT_BATTLE_PORTS,
+  DEFAULT_ROOM_PORTS,
+  isLoopbackIp,
+  l3Of,
+  parseBattlePorts,
+  PortSpec,
+  tcpOf,
+  timeAt,
+} from './net';
 import { parseRoomBanPool } from './parsers';
+import { ProxyFlowRouter } from './proxy-flow';
 import type { Dir, Frame } from './engine';
 
 interface Seg {
@@ -38,19 +49,69 @@ export interface ConvertResult {
   gaps: number;
 }
 
-/** 从已读取的 pcap 包列表里取出指定战斗服端口上的所有帧，按时间排序。 */
-export function framesFromPackets(packets: readonly PcapPacket[], ports: PortSpec = DEFAULT_BATTLE_PORTS): ConvertResult {
+export interface ConvertOptions {
+  /** 是否同时对 127.0.0.1 回环本地代理流量按协议内容自动分轨；默认在传入默认端口段时开启 */
+  includeLoopbackProxy?: boolean;
+  /** 本地代理内容识别时提取哪一轨（默认 battle；房间服赛前 Ban 位提取用 room） */
+  proxyRole?: 'battle' | 'room';
+}
+
+function isSamePortSet(a: ReadonlySet<number>, b: readonly number[]): boolean {
+  if (a.size !== b.length) return false;
+  for (const p of b) if (!a.has(p)) return false;
+  return true;
+}
+
+/** 从已读取的 pcap 包列表里取出指定战斗服端口（以及可选的本地代理回环流）上的所有帧，按时间排序。 */
+export function framesFromPackets(
+  packets: readonly PcapPacket[],
+  ports: PortSpec = DEFAULT_BATTLE_PORTS,
+  opts?: ConvertOptions,
+): ConvertResult {
   const portSet = parseBattlePorts(ports);
+  const proxyRole = opts?.proxyRole ?? 'battle';
+  const includeLoopbackProxy =
+    opts?.includeLoopbackProxy ??
+    isSamePortSet(portSet, proxyRole === 'room' ? DEFAULT_ROOM_PORTS : DEFAULT_BATTLE_PORTS);
   const flows = new Map<string, { isn: Map<Dir, number>; segs: Map<Dir, Seg[]> }>();
+  const proxyRouter = includeLoopbackProxy ? new ProxyFlowRouter() : null;
+  const proxyFrames: Frame[] = [];
+  const proxyFlowKeys = new Set<string>();
 
   for (const pkt of packets) {
     const ip = l3Of(pkt.linktype, pkt.data);
     const tcp = tcpOf(ip);
     if (!tcp) continue;
-    const toBattle = portSet.has(tcp.dport);
-    const fromBattle = portSet.has(tcp.sport);
-    if (!toBattle && !fromBattle) continue;
-    const c2s = toBattle && !fromBattle;
+    const toPort = portSet.has(tcp.dport);
+    const fromPort = portSet.has(tcp.sport);
+    if (!toPort && !fromPort) {
+      if (proxyRouter && isLoopbackIp(tcp.src) && isLoopbackIp(tcp.dst)) {
+        if (!tcp.payload.length && (tcp.flags & 0x07) === 0) continue;
+        const res = proxyRouter.push({
+          ts: pkt.ts,
+          src: tcp.src,
+          sport: tcp.sport,
+          dst: tcp.dst,
+          dport: tcp.dport,
+          seq: tcp.seq,
+          flags: tcp.flags,
+          payload: tcp.payload,
+        });
+        if (proxyRole === 'battle') {
+          if (res.battleFrames.length) {
+            proxyFrames.push(...res.battleFrames);
+            if (res.canonicalFlow) proxyFlowKeys.add(res.canonicalFlow);
+          }
+        } else if (res.roomFrames.length) {
+          for (const rf of res.roomFrames) {
+            proxyFrames.push(rf.frame);
+            if (rf.flow) proxyFlowKeys.add(rf.flow);
+          }
+        }
+      }
+      continue;
+    }
+    const c2s = toPort && !fromPort;
     // 同一连接的两个方向要归到同一个 key 下（各自一个方向数组）
     const key = c2s
       ? `${tcp.src}:${tcp.sport}->${tcp.dst}:${tcp.dport}`
@@ -82,18 +143,30 @@ export function framesFromPackets(packets: readonly PcapPacket[], ports: PortSpe
     }
   }
 
+  if (proxyFrames.length) {
+    frames.push(...proxyFrames);
+  }
+  if (proxyRouter) {
+    gaps += proxyRouter.gaps;
+  }
+
   // 同一毫秒里 s2c 先于 c2s（服务器先说话），与回放侧一致
   frames.sort((a, b) => a.t - b.t || (a.dir === b.dir ? a.msg - b.msg : a.dir === 's2c' ? -1 : 1));
-  return { frames, flows: [...flows.keys()], gaps };
+  const allFlows = [...flows.keys(), ...proxyFlowKeys];
+  return { frames, flows: allFlows, gaps };
 }
 
-/** 从 pcapng 里取出指定战斗服端口上的所有帧，按时间排序。 */
-export function framesFromPcapng(pcapFile: string, ports: PortSpec = DEFAULT_BATTLE_PORTS): ConvertResult {
-  return framesFromPackets(readPcapng(fs.readFileSync(pcapFile)), ports);
+/** 从 pcapng 里取出指定战斗服端口（及可选本地代理回环流）上的所有帧，按时间排序。 */
+export function framesFromPcapng(
+  pcapFile: string,
+  ports: PortSpec = DEFAULT_BATTLE_PORTS,
+  opts?: ConvertOptions,
+): ConvertResult {
+  return framesFromPackets(readPcapng(fs.readFileSync(pcapFile)), ports, opts);
 }
 
 /**
- * 从房间服端口（默认 6000-6009）提取赛前带 Ban 位的 `s2c:802` 关键帧（按 Ban 内容去重）。
+ * 从房间服端口（默认 6000-6009）与本地代理房间流提取赛前带 Ban 位的 `s2c:802` 关键帧（按 Ban 内容去重）。
  * 若提供 `beforeMs`，仅保留该战斗开局时间之前（5 分钟窗口内）的最近一组赛前 Ban 帧。
  */
 export function extractPrematchBanFrames(
@@ -101,7 +174,7 @@ export function extractPrematchBanFrames(
   roomPorts: PortSpec = DEFAULT_ROOM_PORTS,
   beforeMs?: number,
 ): Frame[] {
-  const res = framesFromPackets(packets, roomPorts);
+  const res = framesFromPackets(packets, roomPorts, { proxyRole: 'room' });
   const out: Frame[] = [];
   let lastSig = '';
   for (const f of res.frames) {

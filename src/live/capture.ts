@@ -42,6 +42,8 @@ export interface CaptureStatus {
   detail: string;
   pcap: string | null;
   updatedAt: string | null;
+  loopback?: 'npcap' | 'raw' | 'off' | 'primary' | null;
+  localProxy?: string | null;
 }
 
 const VIRTUAL_RE =
@@ -488,6 +490,12 @@ export interface StartCaptureOptions {
   elevated?: boolean;
   /** 触发 UAC 时的父窗口 HWND（十进制/十六进制），让 UAC 稳稳弹在主窗正前方 */
   parentHwnd?: string;
+  /** 本地代理回环旁路模式（仅内置 ak-cap.exe 有效，默认 auto） */
+  loopback?: 'auto' | 'raw' | 'npcap' | 'off';
+  /** 本地代理追踪的游戏进程名（默认 Arknights.exe） */
+  proxyProc?: string;
+  /** 本地代理追踪的指定 PID（主要用于自动化测试或自定义进程） */
+  proxyPid?: number;
 }
 
 /** 解码 Windows 子进程输出：优先按严格 UTF-8 解码，遇到中文系统默认 GBK/CP936 字节流自动回退 gb18030，避免报错乱码。 */
@@ -623,6 +631,9 @@ export class LiveCapture {
         this.fgFlagFile,
         '--esc-flag-file',
         this.escFlagFile,
+        ...(this.opts.loopback ? ['--loopback', this.opts.loopback] : []),
+        ...(this.opts.proxyProc ? ['--proxy-proc', this.opts.proxyProc] : []),
+        ...(this.opts.proxyPid && this.opts.proxyPid > 0 ? ['--proxy-pid', String(this.opts.proxyPid)] : []),
       ];
       if (this.directMode) {
         child = spawn(capExe, capArgs, {
@@ -716,7 +727,19 @@ export class LiveCapture {
     try {
       const raw = fs.readFileSync(this.statusFile, 'utf8').replace(/^\uFEFF/, '');
       const j = JSON.parse(raw);
-      return { status: j.status ?? 'unknown', detail: j.detail ?? '', pcap: j.pcap ?? null, updatedAt: j.updatedAt ?? null };
+      const lb =
+        j.loopback === 'npcap' || j.loopback === 'raw' || j.loopback === 'off' || j.loopback === 'primary'
+          ? j.loopback
+          : null;
+      const localProxy = typeof j.localProxy === 'string' && j.localProxy.trim() ? j.localProxy.trim() : null;
+      return {
+        status: j.status ?? 'unknown',
+        detail: j.detail ?? '',
+        pcap: j.pcap ?? null,
+        updatedAt: j.updatedAt ?? null,
+        ...(lb ? { loopback: lb } : {}),
+        ...(localProxy ? { localProxy } : {}),
+      };
     } catch {
       return { status: 'unknown', detail: '', pcap: null, updatedAt: null };
     }
