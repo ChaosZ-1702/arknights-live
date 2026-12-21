@@ -11,7 +11,7 @@ on:
         required: false
         default: ""
       base_manifest_tag:
-        description: "可选：指定基线 Release tag 以下载其 app-manifest.json 生成差异补丁（留空生成通用 core+sim 补丁）"
+        description: "可选：指定基线 Release tag 以下载其 app-manifest.json 生成差异补丁（留空生成含全部资源的通用补丁）"
         required: false
         default: ""
       include_nsis:
@@ -257,6 +257,22 @@ jobs:
           $manifestSrc = "$unpacked\resources\app-manifest.json"
           if (-not (Test-Path $portableZip)) { throw "缺少便携完整包：$portableZip" }
           if (-not (Test-Path $patchZip)) { throw "缺少增量补丁包：$patchZip" }
+
+          # 通用补丁必须覆盖所有资源，基于 0.2.7 的差异补丁还须修复漏发头像。
+          $basePath = "release\_base\app-manifest.json"
+          $base = if (Test-Path $basePath) { Get-Content $basePath -Raw | ConvertFrom-Json -AsHashtable }
+          $current = Get-Content $manifestSrc -Raw | ConvertFrom-Json -AsHashtable
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($patchZip)
+          try {
+            foreach ($file in $current.files.Keys) {
+              if ($file -notlike 'assets/*') { continue }
+              $repair = $base.appVersion -eq '0.2.7' -and $file -like 'assets/operator-avatars/*'
+              if ($base -and !$repair -and $base.files[$file].sha256 -eq $current.files[$file].sha256) { continue }
+              if (!$zip.GetEntry("resources/$file")) { throw "增量补丁缺少资源：$file" }
+            }
+          } finally {
+            $zip.Dispose()
+          }
 
           Copy-Item $portableZip -Destination $outDir
           Copy-Item $patchZip -Destination $outDir

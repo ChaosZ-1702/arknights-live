@@ -168,8 +168,10 @@ function buildPatch(opts = {}) {
         selected.add(rel);
         simCount += 1;
       }
-    } else if (layer === 'assets' && baseFiles) {
-      if (!baseFiles[rel] || baseFiles[rel].sha256 !== meta.sha256) {
+    } else if (layer === 'assets' && !opts.codeOnly) {
+      // v0.2.7 通用补丁写入了完整清单，却漏发了新增头像，不能信任该版本的头像记录。
+      const repairAvatars = baseManifest?.appVersion === '0.2.7' && rel.startsWith('assets/operator-avatars/');
+      if (!baseFiles || repairAvatars || baseFiles[rel]?.sha256 !== meta.sha256) {
         selected.add(rel);
         assetCount += 1;
       }
@@ -182,6 +184,7 @@ function buildPatch(opts = {}) {
       if (curManifest.files[rel]) continue;
       const layer = classifyLayer(rel);
       if (layer === 'sim' && !includeSim) continue;
+      if (layer === 'assets' && opts.codeOnly) continue;
       removedFiles.push(rel);
     }
     removedFiles.sort();
@@ -209,7 +212,7 @@ function buildPatch(opts = {}) {
   // 写入补丁元数据 patch-meta.json
   const patchMeta = {
     schemaVersion: 1,
-    kind: opts.codeOnly ? 'code-only' : (baseManifest ? 'diff' : 'core+sim'),
+    kind: opts.codeOnly ? 'code-only' : (baseManifest ? 'diff' : 'core+sim+assets'),
     fromVersion: baseManifest?.appVersion ?? null,
     toVersion: curManifest.appVersion,
     requiredElectronVersion: curManifest.electronVersion,
