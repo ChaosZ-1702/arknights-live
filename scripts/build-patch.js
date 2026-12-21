@@ -151,6 +151,11 @@ function buildPatch(opts = {}) {
     }
   }
 
+  // 通用补丁保留完整 core 和 sim，资源按最早支持的完整包做累计差分。
+  const assetBase = require('./patch-assets.json');
+  if (!baseManifest && !opts.codeOnly && curManifest.electronVersion !== assetBase.electronVersion) {
+    throw new Error('Electron 底座已变化，请更新 scripts/patch-assets.json 并分发完整包');
+  }
   const selected = new Set();
   const baseFiles = baseManifest?.files || null;
   let coreCount = 0;
@@ -169,9 +174,10 @@ function buildPatch(opts = {}) {
         simCount += 1;
       }
     } else if (layer === 'assets' && !opts.codeOnly) {
-      // v0.2.7 通用补丁写入了完整清单，却漏发了新增头像，不能信任该版本的头像记录。
-      const repairAvatars = baseManifest?.appVersion === '0.2.7' && rel.startsWith('assets/operator-avatars/');
-      if (!baseFiles || repairAvatars || baseFiles[rel]?.sha256 !== meta.sha256) {
+      // v0.2.7 的补丁写了完整清单却漏发新增资源，不能只信该版本的清单。
+      const cumulative = assetBase.sha256[rel] !== meta.sha256;
+      const changed = baseFiles ? baseFiles[rel]?.sha256 !== meta.sha256 : cumulative;
+      if (changed || (baseManifest?.appVersion === '0.2.7' && cumulative)) {
         selected.add(rel);
         assetCount += 1;
       }
@@ -213,6 +219,7 @@ function buildPatch(opts = {}) {
   const patchMeta = {
     schemaVersion: 1,
     kind: opts.codeOnly ? 'code-only' : (baseManifest ? 'diff' : 'core+sim+assets'),
+    assetBaseVersion: opts.codeOnly ? null : (baseManifest?.appVersion ?? assetBase.appVersion),
     fromVersion: baseManifest?.appVersion ?? null,
     toVersion: curManifest.appVersion,
     requiredElectronVersion: curManifest.electronVersion,

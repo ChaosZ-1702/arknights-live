@@ -39,6 +39,8 @@
 - 通过 `scripts/sync-sim-engine.mjs` 从开源模拟器 [Stronghold-Protocol](https://github.com/sganggs/Stronghold-Protocol) 精简提取最小无头纯 JS 推演内核与三期数据（`vendor/stronghold-sim/`，零 npm 运行时依赖，多线程 Worker 池并行跑多组随机种子），下载便携包即可开箱使用，亦支持通过 `SP_ROOT` 环境变量指向外部本地模拟器目录。
 
 ### 4. 免安装便携分发与轻量增量补丁
+
+默认补丁支持从 v0.2.1 起的同底座版本跨版升级。发布流程会拦截超过 5 MiB 的补丁。资源基线 `scripts/patch-assets.json` 提取自 v0.2.1 发布清单中所有 `assets/` 文件的 SHA-256。更换 Electron 底座时需用新完整包的清单重新生成基线。
 - 采用 `asar: false` 平铺目录与文件级 SHA-256 清单（`app-manifest.json`）：
   - 首次使用下载完整便携包 `arknights-live-<ver>-win-x64.zip` 解压即用；
   - 同底座小版本升级只需下载体积仅几 MB 的 `arknights-live-<ver>-patch-win-x64.zip` 解压覆盖根目录，个人对局记录与配置独立存于 `%APPDATA%\arknights-live`，绝不被覆盖。
@@ -128,7 +130,7 @@ npm run build:native
 # 打包 Windows 产物
 npm run pack:dir          # 免安装目录：release/win-unpacked/arknights-live.exe
 npm run pack:zip          # 便携压缩包：release/arknights-live-<ver>-win-x64.zip
-npm run pack:patch        # 生成基于 app-manifest.json 的轻量增量补丁包
+npm run pack:patch        # 完整代码和模拟器，加上相对 v0.2.1 的累计资源差异
 npm run release           # 或直接双击根目录 pack-release.bat 进入交互式打包向导
 ```
 
