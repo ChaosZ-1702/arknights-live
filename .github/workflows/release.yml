@@ -143,6 +143,7 @@ jobs:
           $tests = @(
             'scripts/test-paths.js',
             'scripts/test-sim-fallback.js',
+            'scripts/test-layer-caps.mjs',
             'scripts/test-etw.js',
             'scripts/test-local-proxy.js',
             'scripts/test-logger.js',
