@@ -216,13 +216,20 @@ export function BoardView(props: Props) {
           class={`st-unit ${unit.star ? 'is-gold' : ''} ${teammate ? 'is-teammate' : ''}`}
           title={title}
         >
-          {unit.av && (
+          {unit.av ? (
             <img
               class="st-unit-av"
               src={`${assetsBase}/operator-avatars/${unit.av}.png`}
               alt={unit.n}
               draggable={false}
+              onError={(ev) => {
+                (ev.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
             />
+          ) : (
+            <span style={{ fontSize: '10px', fontWeight: 700, color: '#e2e8f0', textAlign: 'center', lineHeight: 1.15, padding: '0 2px' }}>
+              {unit.n.slice(0, 3)}
+            </span>
           )}
           {unit.star && <span class="st-unit-elite">★</span>}
           {unit.eqn?.length > 0 && (

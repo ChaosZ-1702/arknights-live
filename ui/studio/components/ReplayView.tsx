@@ -767,6 +767,9 @@ export function ReplayView(props: Props) {
                               src={`${assetsBase}/operator-avatars/${unit.av}.png`}
                               alt={unit.n}
                               draggable={false}
+                              onError={(ev) => {
+                                (ev.currentTarget as HTMLImageElement).style.display = 'none';
+                              }}
                             />
                           )}
                           {unit.star && <span class="st-unit-elite">★</span>}
@@ -822,13 +825,22 @@ export function ReplayView(props: Props) {
                       {cell && (
                         <>
                           <span class="st-shop-pr">{cell.p}</span>
-                          {cell.kind === 'char' && cell.av ? (
-                            <img
-                              class="st-shop-face"
-                              src={`${assetsBase}/operator-avatars/${cell.av}.png`}
-                              alt={cell.n}
-                              draggable={false}
-                            />
+                          {cell.kind === 'char' ? (
+                            cell.av ? (
+                              <img
+                                class="st-shop-face"
+                                src={`${assetsBase}/operator-avatars/${cell.av}.png`}
+                                alt={cell.n}
+                                draggable={false}
+                                onError={(ev) => {
+                                  (ev.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              <span class="st-shop-face" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', color: '#cbd5e1' }}>
+                                {cell.n.slice(0, 3)}
+                              </span>
+                            )
                           ) : (
                             <img
                               class="st-shop-face item"
@@ -948,6 +960,11 @@ export function ReplayView(props: Props) {
                     {liveLayers && state && <LiveLayers state={state} result={displaySimResult} studio assetsBase={assetsBase} />}
                     {displaySimResult ? (
                       <>
+                        {sim?.status === 'error' && sim.error && (
+                          <div class="st-sim-empty" style={{ color: '#fecdd3', padding: '4px 0' }} title={sim.error}>
+                            追加采样失败（仍显示上次结果）：{sim.error}
+                          </div>
+                        )}
                         <div class="st-sim-meta">
                           <span>
                             {displaySimResult.seeds}遍 · 击杀 {displaySimResult.meanKills}/{displaySimResult.scheduledCount} · 均耗{' '}
@@ -1035,6 +1052,9 @@ export function ReplayView(props: Props) {
                                       class={`st-sim-av ${u.elite ? 'elite' : ''}`}
                                       src={`${assetsBase}/operator-avatars/${av}.png`}
                                       alt={u.name}
+                                      onError={(ev) => {
+                                        (ev.currentTarget as HTMLImageElement).style.display = 'none';
+                                      }}
                                     />
                                   ) : (
                                     <span class="st-sim-av" />
