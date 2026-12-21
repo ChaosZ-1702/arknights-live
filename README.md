@@ -109,7 +109,7 @@ arknights-live/
 ### 环境要求（Windows x64）
 - **Node.js 22+**（本地推荐 Node 22 LTS 或 Node 24；GitHub Actions 发布工作流使用 Node 24，Electron 45 内置 Node 24）
 - **C 编译器（源码编译内置原生工具必需）**：MinGW-w64 `gcc` 或 MSVC `cl`，用于执行 `npm run build:native` 编译 `native/ak-cap` 与 `native/ak-win`（若仅开发 UI/引擎而不重编原生工具，可直接运行 `npm run build && npm run app`）
-- **Npcap 驱动**：仅实时监听抓包时需要；离线开发与回放调试不需要
+- **Npcap 驱动**为可选项。免驱动监听约 90 秒仍未获取对局数据时，若已进入对局，可检查网卡或切换到 Npcap。尚未开局时可以继续等待。
 
 ### 常用命令
 
@@ -161,6 +161,7 @@ npm run sanitize -- records/<match>.jsonl records/<match>_share.jsonl --anonymiz
 
 # 核心自动化测试（零外部录包依赖，干净克隆可直接运行，需先 npm run build && npm run build:native）
 npm test
+npm run test:etw  # 在有 gcc 或 MSVC cl 的 Windows 终端中离线验证无线帧和开局识别
 node scripts/test-battle-ports.js
 node scripts/test-decisions.js
 

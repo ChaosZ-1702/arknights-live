@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
 import type { LiveEngine, SimSnapshot, ViewState } from '../engine/engine';
+import type { LogSink } from './logger';
 
 export interface SimPreferences {
   enabled: boolean;
@@ -494,6 +495,9 @@ function snapshotSig(s: SimSnapshot, seeds: number): string {
 export interface SimServiceOptions {
   hostScript: string;
   spRoot: string;
+  builtinRoot?: string;
+  onFallback?: (root: string) => void;
+  onLog?: LogSink;
   prefsFile: string;
   nodeExecPath?: string;
   sharedHost?: SimWorkerHostClient;
@@ -502,7 +506,7 @@ export interface SimServiceOptions {
   onChange: (state: SimViewState) => void;
 }
 
-type HostOptions = Pick<SimServiceOptions, 'hostScript' | 'spRoot' | 'nodeExecPath'>;
+type HostOptions = Pick<SimServiceOptions, 'hostScript' | 'spRoot' | 'nodeExecPath' | 'builtinRoot' | 'onFallback' | 'onLog'>;
 interface SimJob {
   id: number;
   priority: 'high' | 'low';
@@ -523,7 +527,9 @@ export class SimWorkerHostClient {
   private active: { job: SimJob; wireId: number } | null = null;
   private queue: SimJob[] = [];
 
-  constructor(private readonly opts: HostOptions) {}
+  private root: string;
+
+  constructor(private readonly opts: HostOptions) { this.root = opts.spRoot; }
 
   get ready(): boolean { return this.childReady; }
 
@@ -574,18 +580,28 @@ export class SimWorkerHostClient {
     const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
     delete env.ELECTRON_NO_ATTACH_CONSOLE;
 
-    const child = spawn(execPath, [this.opts.hostScript, '--sp-root', this.opts.spRoot], {
+    const root = this.root;
+    const builtin = this.opts.builtinRoot;
+    const canFallback = builtin && path.relative(root, builtin) !== '' &&
+      fs.existsSync(path.join(builtin, 'server', 'data.js'));
+    const child = spawn(execPath, [this.opts.hostScript, '--sp-root', root], {
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
     this.child = child;
     this.childReady = false;
+    this.opts.onLog?.('info', 'worker starting', { root, pid: child.pid });
     const killOnExit = () => {
       try { if (!child.killed) child.kill(); } catch { /* ignore */ }
     };
     process.once('exit', killOnExit);
-    child.once('close', () => process.removeListener('exit', killOnExit));
+    const startupTimer = setTimeout(() => fail('推演引擎启动超时'), 30000);
+    startupTimer.unref();
+    child.once('close', () => {
+      clearTimeout(startupTimer);
+      process.removeListener('exit', killOnExit);
+    });
 
     const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
     rl.on('line', line => {
@@ -593,11 +609,25 @@ export class SimWorkerHostClient {
       let msg;
       try { msg = JSON.parse(line); } catch { return; }
       if (msg?.type === 'ready') {
+        clearTimeout(startupTimer);
         this.childReady = true;
+        this.opts.onLog?.('info', 'worker ready', { root, poolSize: msg.poolSize });
         return;
       }
+      if (msg?.type === 'error' && msg.id == null) return fail(String(msg.error || '推演引擎加载失败'));
       if (!this.active || msg?.id !== this.active.wireId || (msg.type !== 'result' && msg.type !== 'error')) return;
       const { job } = this.active;
+      if (msg.type === 'error') {
+        if (canFallback) return fail(String(msg.error || '外部引擎模拟失败'));
+        this.opts.onLog?.('error', 'simulation failed', {
+          root, round: job.snapshot.round, gameVersion: job.snapshot.gameVersion,
+          error: String(msg.error).slice(0, 1500),
+        });
+      } else if (msg.result?.errors) {
+        this.opts.onLog?.('warn', 'simulation sample errors', {
+          root, round: job.snapshot.round, errors: msg.result.errors, seeds: job.seeds,
+        });
+      }
       this.active = null;
       this.childCrashCount = 0;
       if (msg.type === 'result') job.result(msg.result, msg.raw);
@@ -606,23 +636,42 @@ export class SimWorkerHostClient {
     });
 
     let stderrBuf = '';
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderrBuf = (stderrBuf + chunk.toString('utf8')).slice(-600);
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      stderrBuf = (stderrBuf + chunk).slice(0, 2000);
     });
     const fail = (reason: string) => {
       if (this.child !== child) return;
+      clearTimeout(startupTimer);
+      const job = this.active?.job;
+      this.opts.onLog?.('error', 'worker failed', {
+        root, ready: this.childReady, round: job?.snapshot.round, gameVersion: job?.snapshot.gameVersion,
+        reason: reason.slice(0, 2000),
+      });
       this.child = null;
       this.childReady = false;
-      this.childCrashCount++;
-      const job = this.active?.job;
       this.active = null;
       killOnExit();
+      // Only retry a still-active job. The builtin host cannot fall back again.
+      if (canFallback && builtin) {
+        this.root = builtin;
+        this.childCrashCount = 0;
+        this.opts.onLog?.('warn', 'falling back to builtin engine', { from: root, to: builtin });
+        this.opts.onFallback?.(builtin);
+        if (job) this.queue.unshift(job);
+        this.pump();
+        return;
+      }
+      this.childCrashCount++;
+      if (this.childCrashCount === 3) {
+        this.opts.onLog?.('error', 'worker restart limit reached', { root, round: job?.snapshot.round });
+      }
       job?.error(reason);
       this.pump();
     };
     child.on('error', err => fail('启动模拟后台失败：' + err.message));
     child.stdin.on('error', err => fail('模拟后台通信失败：' + err.message));
-    child.on('exit', code => fail(stderrBuf.trim() || '模拟后台异常退出 (code ' + code + ')'));
+    child.on('close', code => fail(stderrBuf.trim() || '模拟后台异常退出 (code ' + code + ')'));
   }
 
   private sendToChild(payload: object): void {
@@ -747,10 +796,15 @@ export class SimService {
   private clearResults(preserveCache = false): void {
     this.clearDebounce();
     this.cancelInflight();
+    this.invalidateEngineResults(preserveCache);
+    this.pendingBattleStart = null;
+  }
+
+  /** 外部引擎失败时保留排队任务，避免合并不同引擎的采样结果。 */
+  invalidateEngineResults(preserveCache = false): void {
     this.lastDoneSig = '';
     this.acc = null;
     if (!preserveCache) this.resultCache.clear();
-    this.pendingBattleStart = null;
   }
 
   private getCached(sig: string): CachedSimulation | undefined {
