@@ -12,7 +12,7 @@
 </div>
 
 > **安全与非商业同人声明**
-> - **纯只读旁路工具**：本工具仅通过 Npcap 对网络流量进行**旁路被动嗅探**与本地状态还原，**不注入游戏进程、不读取/修改游戏内存、不修改系统 `hosts`、不安装根证书、不拦截 HTTPS、不执行任何自动操作或脚本挂机**。抓包进程异常或关闭不会影响游戏正常连接与延迟。（源码/开发态另含完全可选的森空岛只读战绩查询模块，默认不启用且常规用户发行版已剥离。）
+> - **纯只读旁路工具**：本工具仅通过 Windows 原生免驱动 ETW（`ndiscap.sys`）或 Npcap 对网络流量进行**旁路被动嗅探**与本地状态还原，**不注入游戏进程、不读取/修改游戏内存、不修改系统 `hosts`、不安装根证书、不拦截 HTTPS、不执行任何自动操作或脚本挂机**。抓包进程异常或关闭不会影响游戏正常连接与延迟。（源码/开发态另含完全可选的森空岛只读战绩查询模块，默认不启用且常规用户发行版已剥离。）
 > - **内置隐私脱敏**：落盘 `.jsonl` 对局记录时自动清空认证握手帧（`c2s:5`）中的 UID / 对局 ID / 会话 Token，剔除无关社交帧（点赞/表情），并对记录头来源路径做去目录化处理；如需公开分享录包或提交 Issue，可使用 `npm run sanitize -- <in.jsonl> <out.jsonl> --anonymize` 进一步匿名化 `300/802` 中的玩家 UID、昵称与 `#编号`。
 > - **版权归属**：本项目为免费、非商业的玩家自制同人工具，与上海鹰角网络科技有限公司（Hypergryph）无关联。《明日方舟》游戏美术资源与静态游戏数据著作权归上海鹰角网络科技有限公司所有，来源与权属详见 [ASSETS.md](./ASSETS.md)。源代码以 [GPL-3.0-or-later](./LICENSE) 许可开源。
 
@@ -65,8 +65,8 @@
 ## 工作原理与架构
 
 ```text
-  游戏网络流量（TCP 6000-6009 房间服 / 6100-6109 战斗服）
-        │  纯旁路被动嗅探（Npcap + 24 KB ak-cap.exe）
+  游戏网络流量（TCP 6000-6009 房间服 / 6100-6109 战斗服，含本地代理回环自动旁路）
+        │  纯旁路被动嗅探（Npcap / Windows 原生免驱动 ETW + ak-cap.exe）
         ▼
   PcapngTail ──► FlowTracker（TCP 序号重组）──► BattleLifecycleDetector
         │                                                │
@@ -84,7 +84,7 @@
 arknights-live/
 ├── src/
 │   ├── engine/              # 纯 TS 核心状态机（无 Electron 依赖）：pcapng / TCP 重组 / 协议解析 / 盟约 / 战斗与复盘
-│   ├── live/                # 实机监听会话、Npcap/dumpcap 提权桥接、窗口追踪、录像编码
+│   ├── live/                # 实机监听会话、Npcap / ETW 提权桥接、窗口追踪、录像编码
 │   ├── main/                # Electron 主进程、三窗调度（Studio/Overlay/Rail）、推演服务、路径管理、可选森空岛只读客户端
 │   └── tools/               # pcapng → jsonl 离线转换、静态表导出与自检 CLI
 ├── ui/
@@ -93,7 +93,7 @@ arknights-live/
 │   ├── rail/                # 游戏外侧窄侧栏
 │   └── shared/              # 跨窗口共享组件、透视投影与路线求解器
 ├── native/
-│   ├── ak-cap/              # 轻量 Npcap 被动抓包器 C 源码（动态加载 wpcap.dll，编译 ~24 KB）
+│   ├── ak-cap/              # 轻量被动抓包器 C 源码（Npcap 优先 + Windows 原生 ETW 兜底 + 代理回环）
 │   └── ak-win/              # Win32 窗口枚举、WGC/GDI 抓帧与 GDI+ 编码 C 源码（编译 ~35 KB）
 ├── vendor/stronghold-sim/   # 从 Stronghold-Protocol 提取的最小无头 30Hz 推演内核（GPL-3.0）
 ├── data/                    # 多版本离线静态游戏表（默认最新 + data/versions/<ver>/）

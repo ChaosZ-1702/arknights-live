@@ -1205,18 +1205,30 @@ typedef struct {
     volatile LONG dropped_noise_flows;
 } ak_proxy_tracker_t;
 
+static void copy_wide_trunc(wchar_t *dst, size_t cap, const wchar_t *src) {
+    if (!dst || cap == 0) return;
+    size_t i = 0;
+    if (src) {
+        while (i + 1 < cap && src[i] != L'\0') {
+            dst[i] = src[i];
+            i++;
+        }
+    }
+    dst[i] = L'\0';
+}
+
 static void proxy_tracker_init(ak_proxy_tracker_t *t, const char *proc_name_u8, DWORD pinned_pid) {
     memset(t, 0, sizeof(*t));
     t->pinned_pid = pinned_pid;
     if (proc_name_u8 && proc_name_u8[0]) {
         wchar_t *w = utf8_to_wide(proc_name_u8);
         if (w) {
-            wcsncpy(t->proc_name_w, w, (sizeof(t->proc_name_w) / sizeof(t->proc_name_w[0])) - 1);
+            copy_wide_trunc(t->proc_name_w, sizeof(t->proc_name_w) / sizeof(t->proc_name_w[0]), w);
             free(w);
         }
     }
     if (!t->proc_name_w[0]) {
-        wcsncpy(t->proc_name_w, L"Arknights.exe", (sizeof(t->proc_name_w) / sizeof(t->proc_name_w[0])) - 1);
+        copy_wide_trunc(t->proc_name_w, sizeof(t->proc_name_w) / sizeof(t->proc_name_w[0]), L"Arknights.exe");
     }
 }
 
