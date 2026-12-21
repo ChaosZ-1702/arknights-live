@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { SimWorkerHostClient } = require('../dist/main/sim-service');
+const { SimService, SimWorkerHostClient } = require('../dist/main/sim-service');
 
 const builtinRoot = path.resolve(__dirname, '../vendor/stronghold-sim');
 const hostScript = path.resolve(__dirname, 'sim-worker-host.mjs');
@@ -65,4 +65,224 @@ async function test() {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
-test().catch(e => { console.error(e); process.exitCode = 1; });
+
+async function testSimServiceErrorIsolationAndThrottle() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-sim-err-'));
+  let now = 100_000;
+  let nextWireId = 1;
+  let behavior = 'ok';
+  const calls = [];
+  const states = [];
+  const fakeHost = {
+    ready: true,
+    nextId: () => nextWireId++,
+    cancel: () => {},
+    dispose: () => {},
+    run: (job) => {
+      calls.push({ round: job.snapshot.round, seat: job.snapshot.seat, x: job.snapshot.board[0]?.x, seeds: job.seeds, seedOffset: job.seedOffset });
+      const mode = typeof behavior === 'function' ? behavior(job) : behavior;
+      queueMicrotask(() => {
+        if (mode === 'error') {
+          job.error('模拟推演异常');
+          return;
+        }
+        const leaks = typeof mode === 'number' ? mode : 0;
+        const result = {
+          round: job.snapshot.round,
+          currentRound: job.snapshot.currentRound,
+          isFutureWave: job.snapshot.isFutureWave,
+          seat: job.snapshot.seat,
+          isSelf: job.snapshot.isSelf,
+          seeds: job.seeds,
+          errors: 0,
+          scheduledCount: 2,
+          leakProb: leaks > 0 ? 1 : 0,
+          meanLeaks: leaks,
+          minLeaks: leaks,
+          maxLeaks: leaks,
+          meanKills: 2 - leaks,
+          meanTime: 10,
+          topLeaked: [],
+          unitStats: [],
+          layerGains: [],
+          actualBattle: null,
+        };
+        const raw = {
+          seeds: job.seeds,
+          leaksList: Array(job.seeds).fill(leaks),
+          killsSum: (2 - leaks) * job.seeds,
+          timeSum: 10 * job.seeds,
+          leakCounts: {},
+          leakRuns: {},
+          unitDmg: {},
+          unitKills: {},
+          unitDead: {},
+          layerSums: {},
+        };
+        job.result(result, raw);
+      });
+    },
+  };
+
+  let curRound = 1;
+  let curBoardX = 2;
+  let viewingSeat = 1;
+  const makeSnap = (seat = viewingSeat) => ({
+    ...snapshot,
+    round: curRound,
+    currentRound: curRound,
+    seat,
+    isSelf: seat === 1,
+    board: [{ uid: 1, chessId: 'chess_char_1_18_a', x: curBoardX, y: 9, dir: 1, items: [] }],
+    bench: [],
+    bonds: [],
+    summons: [],
+    cmdUses: [],
+    pickedBuffChoices: [],
+  });
+  const fakeEngine = {
+    seatUsed: 1,
+    get current() {
+      return {
+        round: curRound,
+        phase: 'prep',
+        mapId: 'act3autochess_m03',
+        mySeat: 1,
+        viewingSeat,
+        players: [{ seat: 1 }, { seat: 2 }],
+        battle: null,
+      };
+    },
+    buildSimSnapshot: (opts) => makeSnap(opts?.seat ?? viewingSeat),
+  };
+
+  const svc = new SimService({
+    hostScript,
+    spRoot: builtinRoot,
+    prefsFile: path.join(tmp, 'sim-prefs.json'),
+    sharedHost: fakeHost,
+    writePrefs: false,
+    now: () => now,
+    errorRetryBackoffMs: [10_000, 30_000],
+    onChange: (st) => states.push(st),
+  });
+
+  const flush = () => new Promise((r) => setTimeout(r, 15));
+  try {
+    // 1) 阵容 A 成功算出 0 漏
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(svc.current.status, 'ready');
+    assert.equal(svc.current.result?.meanLeaks, 0);
+    assert.equal(svc.current.stale, false);
+
+    // 2) 同一阵容 A 追加采样失败：保留 A 的有效结果并标 error，手动重试后恢复并追加采样
+    behavior = 'error';
+    svc.runManual(fakeEngine, { force: true });
+    await flush();
+    assert.equal(svc.current.status, 'error');
+    assert.equal(svc.current.result?.meanLeaks, 0, '同一阵容追加采样失败应保留当前阵容已有结果');
+    assert.equal(svc.current.stale, false);
+    assert.match(svc.current.error, /模拟推演异常/);
+
+    behavior = 0;
+    svc.runManual(fakeEngine, { force: true });
+    await flush();
+    assert.equal(svc.current.status, 'ready');
+    assert.equal(svc.current.result?.seeds, 20, '追加采样重试成功后应累加样本');
+    assert.equal(svc.current.error, '');
+
+    // 3) 换阵到 B 后推演失败：必须清空 A 的旧 0 漏结果，不得误导玩家
+    curBoardX = 3;
+    behavior = 'error';
+    states.length = 0;
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    assert.equal(states[0]?.status, 'running');
+    assert.equal(states[0]?.stale, true, '换阵计算期间可暂留旧值并标记 stale');
+    await flush();
+    assert.equal(svc.current.status, 'error');
+    assert.equal(svc.current.result, null, '换阵重算失败后必须隐藏旧阵容预测');
+    assert.equal(svc.current.stale, false);
+    assert.match(svc.current.error, /模拟推演异常/);
+
+    // 4) 同阵容 B 持续报错 + 60ms 心跳轰炸：应按退避限频，第 3 次失败后停止自动重试
+    const callsAfterFirstFail = calls.length;
+    for (let i = 0; i < 15; i++) {
+      now += 60;
+      svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    }
+    await flush();
+    assert.equal(calls.length, callsAfterFirstFail, '退避窗口内相同失败阵容不得自动重算');
+
+    // 跨过第 1 段退避（10s）后允许 1 次自动重试；再失败则进入第 2 段退避（30s）
+    now += 10_000;
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(calls.length, callsAfterFirstFail + 1, '超过 10s 退避后允许第 1 次自动重试');
+
+    now += 15_000;
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(calls.length, callsAfterFirstFail + 1, '第 2 段 30s 退避内不得重算');
+
+    now += 20_000;
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(calls.length, callsAfterFirstFail + 2, '超过 30s 退避后允许最后 1 次自动重试');
+
+    now += 100_000;
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(calls.length, callsAfterFirstFail + 2, '连续失败达到上限后停止自动重试');
+
+    // 5) 手动重试立即绕过退避并恢复新预测
+    behavior = 2;
+    svc.runManual(fakeEngine, { force: true });
+    await flush();
+    assert.equal(svc.current.status, 'ready');
+    assert.equal(svc.current.result?.meanLeaks, 2);
+    assert.equal(svc.current.error, '');
+
+    // 6) 切换队友视角失败时清空旧结果，重试成功恢复；换阵/进入下一回合立即清除退避
+    viewingSeat = 2;
+    behavior = 'error';
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(svc.current.status, 'error');
+    assert.equal(svc.current.seat, 2);
+    assert.equal(svc.current.isSelf, false);
+    assert.equal(svc.current.result, null, '切换队友视角失败不得残留自己或旧预测');
+
+    behavior = 1;
+    svc.runManual(fakeEngine, { seat: 2, force: true });
+    await flush();
+    assert.equal(svc.current.status, 'ready');
+    assert.equal(svc.current.result?.seat, 2);
+    assert.equal(svc.current.result?.meanLeaks, 1);
+
+    // 换阵与切回合均立即解除失败退避
+    viewingSeat = 1;
+    curBoardX = 4;
+    behavior = 'error';
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(svc.current.status, 'error');
+
+    curRound = 2;
+    behavior = 0;
+    svc.onEngineUpdate(fakeEngine, fakeEngine.current, { listening: true, playing: false, immediate: true });
+    await flush();
+    assert.equal(svc.current.status, 'ready');
+    assert.equal(svc.current.round, 2);
+    assert.equal(svc.current.result?.meanLeaks, 0);
+
+    console.log('PASS lineup-change error isolation, append-error preservation, teammate failure, and retry backoff');
+  } finally {
+    svc.dispose();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+test()
+  .then(() => testSimServiceErrorIsolationAndThrottle())
+  .catch(e => { console.error(e); process.exitCode = 1; });

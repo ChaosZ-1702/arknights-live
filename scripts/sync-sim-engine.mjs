@@ -164,17 +164,20 @@ function applyLivePatches(outDir) {
     fs.writeFileSync(file, src.replace(target, replacement), 'utf8');
   };
 
-  // 坚雷的固定加成与基础上限分开保留，供 regulation.js 结算。
-  patchOnce(
-    'server/sim/content/garrisons/battle.js',
-    "  // a 规程 指令 may raise the per-battle cap (unit.commandLayerCapBonus, bandCommands.js)\n  const cap = S.num(bb.max_add_count_per_battle, 0) > 0\n    ? S.num(bb.max_add_count_per_battle) + S.num(unit.commandLayerCapBonus) : Infinity;",
-    "  // Modified by arknights-live (2026): percentage boosts scale only the original cap.\n  const baseCap = S.num(bb.max_add_count_per_battle, 0);\n  const commandBonus = S.num(unit.commandLayerCapBonus);\n  const cap = baseCap > 0 ? baseCap + commandBonus : Infinity;",
-  );
-  patchOnce(
-    'server/sim/content/garrisons/battle.js',
-    "    unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,",
-    "    unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,\n    _capBase: baseCap, _capAdd: commandBonus,",
-  );
+  // 若上游源码尚未将坚雷固定加成与基础上限分开保留，则补齐本地修正（供 regulation.js 结算）。
+  const battleJs = path.join(outDir, 'server/sim/content/garrisons/battle.js');
+  if (!fs.readFileSync(battleJs, 'utf8').includes('_capBase: baseCap, _capAdd: commandBonus')) {
+    patchOnce(
+      'server/sim/content/garrisons/battle.js',
+      "  // a 规程 指令 may raise the per-battle cap (unit.commandLayerCapBonus, bandCommands.js)\n  const cap = S.num(bb.max_add_count_per_battle, 0) > 0\n    ? S.num(bb.max_add_count_per_battle) + S.num(unit.commandLayerCapBonus) : Infinity;",
+      "  // Modified by arknights-live (2026): percentage boosts scale only the original cap.\n  const baseCap = S.num(bb.max_add_count_per_battle, 0);\n  const commandBonus = S.num(unit.commandLayerCapBonus);\n  const cap = baseCap > 0 ? baseCap + commandBonus : Infinity;",
+    );
+    patchOnce(
+      'server/sim/content/garrisons/battle.js',
+      "    unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,",
+      "    unit, g, gid: g.garrisonId, key: g.effectKey, bb, bbStr: g.bbStr || {}, grantedBy,\n    _capBase: baseCap, _capAdd: commandBonus,",
+    );
+  }
 
   patchOnce(
     'server/sim/battle/economy.js',

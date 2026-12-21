@@ -503,6 +503,10 @@ export interface SimServiceOptions {
   sharedHost?: SimWorkerHostClient;
   priority?: 'high' | 'low';
   writePrefs?: boolean;
+  /** 可选时钟注入（供单测控制失败退避时间）。 */
+  now?: () => number;
+  /** 同签名连续失败后的自动重试退避序列（毫秒）；超过序列长度后停止自动重试，仅允许手动重试/换阵/切回合恢复。 */
+  errorRetryBackoffMs?: number[];
   onChange: (state: SimViewState) => void;
 }
 
@@ -704,6 +708,8 @@ export class SimWorkerHostClient {
   }
 }
 
+const DEFAULT_ERROR_RETRY_BACKOFF_MS = [10_000, 30_000];
+
 export class SimService {
   private prefs: SimPreferences;
   private available: boolean;
@@ -717,6 +723,9 @@ export class SimService {
   private inflightSeedOffset = 0;
   private pendingSig = '';
   private lastDoneSig = '';
+  private failedSig = '';
+  private failedCount = 0;
+  private failedNextAutoAt = 0;
   private acc: SimAccumulator | null = null;
   private readonly resultCache = new Map<string, CachedSimulation>();
   private lastListening = false;
@@ -803,8 +812,28 @@ export class SimService {
   /** 外部引擎失败时保留排队任务，避免合并不同引擎的采样结果。 */
   invalidateEngineResults(preserveCache = false): void {
     this.lastDoneSig = '';
+    this.clearFailureState();
     this.acc = null;
     if (!preserveCache) this.resultCache.clear();
+  }
+
+  private nowMs(): number {
+    return this.opts.now ? this.opts.now() : Date.now();
+  }
+
+  private clearFailureState(): void {
+    this.failedSig = '';
+    this.failedCount = 0;
+    this.failedNextAutoAt = 0;
+  }
+
+  private shouldThrottleAutoRun(sig: string): boolean {
+    if (!this.failedSig) return false;
+    if (sig !== this.failedSig) {
+      this.clearFailureState();
+      return false;
+    }
+    return this.nowMs() < this.failedNextAutoAt;
   }
 
   private getCached(sig: string): CachedSimulation | undefined {
@@ -830,6 +859,7 @@ export class SimService {
     if (!entry) return false;
     this.clearDebounce();
     this.cancelInflight();
+    this.clearFailureState();
     this.lastDoneSig = sig;
     this.acc = entry.acc;
     this.emitReady(this.enrich(entry.result, view));
@@ -972,6 +1002,7 @@ export class SimService {
       this.pendingBattleStart = null;
       this.clearDebounce();
       this.cancelInflight();
+      this.clearFailureState();
       if (this.state.status !== 'idle' || this.state.reason) this.emitState(this.makeBaseState('idle'));
       return;
     }
@@ -1035,6 +1066,7 @@ export class SimService {
       }
       this.clearDebounce();
       if (sig === this.inflightSig || this.emitCached(sig, view)) return;
+      if (this.shouldThrottleAutoRun(sig)) return;
       this.scheduleRun(snap, sig, this.prefs.seeds, 0);
       return;
     }
@@ -1097,6 +1129,10 @@ export class SimService {
       return;
     }
     if (this.emitCached(sig, view)) return;
+    if (this.shouldThrottleAutoRun(sig)) {
+      this.clearDebounce();
+      return;
+    }
 
     const delayMs = ctx.listening ? 420 : 180;
     this.scheduleRun(snap, sig, this.prefs.seeds, delayMs);
@@ -1144,6 +1180,7 @@ export class SimService {
 
     const seeds = req.seeds ? Math.max(4, Math.min(30, Math.round(req.seeds))) : this.prefs.seeds;
     const sig = snapshotSig(snap, seeds);
+    this.clearFailureState();
     if (!req.force && this.emitCached(sig, view)) return this.current;
     // 返回先前视角时，沿用该签名自己的采样游标和原始计数。
     let batch = seeds;
@@ -1259,10 +1296,12 @@ export class SimService {
     const append = this.inflightAppend;
     const seedOffset = this.inflightSeedOffset;
     this.lastDoneSig = doneSig;
+    this.clearFailureState();
     this.inflightId = null;
     this.inflightSig = '';
     this.inflightAppend = false;
     this.inflightSeedOffset = 0;
+    this.inflightManual = false;
 
     let finalResult = result;
     if (raw && Array.isArray(raw.leaksList) && raw.leaksList.length > 0) {
@@ -1311,12 +1350,43 @@ export class SimService {
 
   private onChildError(id: number | undefined, error: string): void {
     if (id != null && id !== this.inflightId) return;
+    const failedSig = this.inflightSig;
+    const wasAppend = this.inflightAppend;
     this.inflightId = null;
     this.inflightSig = '';
+    this.inflightAppend = false;
+    this.inflightSeedOffset = 0;
+    this.inflightManual = false;
+
+    if (failedSig) {
+      const nextCount = this.failedSig === failedSig ? this.failedCount + 1 : 1;
+      this.failedSig = failedSig;
+      this.failedCount = nextCount;
+      const backoffs = this.opts.errorRetryBackoffMs ?? DEFAULT_ERROR_RETRY_BACKOFF_MS;
+      const waitMs = nextCount <= backoffs.length ? backoffs[nextCount - 1] : Infinity;
+      this.failedNextAutoAt = Number.isFinite(waitMs) ? this.nowMs() + waitMs : Infinity;
+    }
+
+    // 仅「同一阵容追加采样」失败时保留当前阵容已算出的有效结果；
+    // 换阵、切换队友视角或首次推演失败时清空旧阵容结果，避免误导玩家。
+    const keepCurrentResult = Boolean(
+      wasAppend &&
+      failedSig &&
+      failedSig === this.lastDoneSig &&
+      this.state.result &&
+      this.state.result.round === this.state.round &&
+      this.state.result.seat === this.state.seat &&
+      this.state.result.isFutureWave === this.state.isFutureWave,
+    );
+    if (!keepCurrentResult) {
+      this.lastDoneSig = '';
+      this.acc = null;
+    }
     this.emitState({
       ...this.state,
       status: 'error',
       reason: '',
+      result: keepCurrentResult ? this.state.result : null,
       stale: false,
       error,
     });
