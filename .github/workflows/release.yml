@@ -267,6 +267,7 @@ jobs:
           $basePath = "release\_base\app-manifest.json"
           $base = if (Test-Path $basePath) { Get-Content $basePath -Raw | ConvertFrom-Json -AsHashtable }
           $current = Get-Content $manifestSrc -Raw | ConvertFrom-Json -AsHashtable
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead($patchZip)
           try {
             foreach ($file in $current.files.Keys) {
