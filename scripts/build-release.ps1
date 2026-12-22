@@ -336,15 +336,20 @@ try {
 
     $capExe = Join-Path $Root 'bin\ak-cap.exe'
     $winExe = Join-Path $Root 'bin\ak-win.exe'
+    $updaterExe = Join-Path $Root 'bin\ak-updater.exe'
     if (-not (Test-Path $capExe)) {
         throw '缺少 bin\ak-cap.exe（请确认本机已安装 gcc/MinGW 或已保留预编译的 bin\ak-cap.exe）'
     }
     if (-not (Test-Path $winExe)) {
         throw '缺少 bin\ak-win.exe（请确认本机已安装 gcc/MinGW 或已保留预编译的 bin\ak-win.exe）'
     }
+    if (-not (Test-Path $updaterExe)) {
+        throw '缺少 bin\ak-updater.exe（请确认本机已安装 gcc/MinGW 或已保留预编译的 bin\ak-updater.exe）'
+    }
     $capKb = [math]::Round((Get-Item $capExe).Length / 1KB, 1)
     $winKb = [math]::Round((Get-Item $winExe).Length / 1KB, 1)
-    Write-Host ("  [OK] dist/ 编译完成，bin\ak-cap.exe ({0} KB) 与 bin\ak-win.exe ({1} KB) 就绪" -f $capKb, $winKb) -ForegroundColor Green
+    $updKb = [math]::Round((Get-Item $updaterExe).Length / 1KB, 1)
+    Write-Host ("  [OK] dist/ 编译完成，bin\ak-cap.exe ({0} KB)、bin\ak-win.exe ({1} KB) 与 bin\ak-updater.exe ({2} KB) 就绪" -f $capKb, $winKb, $updKb) -ForegroundColor Green
 
     # ------------------------------------------------------------------
     # 第 4 步：打包前自动化自检测试
@@ -425,6 +430,7 @@ try {
         'resources\app-manifest.json',
         'resources\bin\ak-cap.exe',
         'resources\bin\ak-win.exe',
+        'resources\bin\ak-updater.exe',
         'resources\scripts\sim-worker-host.mjs',
         'resources\vendor\stronghold-sim\server\data.js',
         'resources\LICENSE',

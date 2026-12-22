@@ -40,7 +40,10 @@ export interface AppPaths {
   simWorkerHostScript: string;
   capturerExe: string;
   winHelperExe: string;
+  updaterExe: string;
+  manifestFile: string;
   writableRoot: string;
+  updatesDir: string;
   recordsDir: string;
   exportsDir: string;
   logsDir: string;
@@ -115,6 +118,7 @@ export function resolveAppPaths(input: ResolveAppPathsInput): AppPaths {
   const recordsDir = envRecordsDir ? path.resolve(envRecordsDir) : path.join(writableRoot, 'records');
   const exportsDir = path.join(writableRoot, 'exports');
   const logsDir = path.join(writableRoot, 'logs');
+  const updatesDir = path.join(envDataDir ? writableRoot : userDataDir, 'updates');
   const selftestDir = isPackaged ? path.join(userDataDir, 'selftest') : path.join(appRoot, 'shots', 'selftest');
 
   const scriptsDir = path.join(runtimeRoot, 'scripts');
@@ -143,7 +147,10 @@ export function resolveAppPaths(input: ResolveAppPathsInput): AppPaths {
     simWorkerHostScript: path.join(scriptsDir, 'sim-worker-host.mjs'),
     capturerExe: path.join(runtimeRoot, 'bin', 'ak-cap.exe'),
     winHelperExe: path.join(runtimeRoot, 'bin', 'ak-win.exe'),
+    updaterExe: path.join(runtimeRoot, 'bin', 'ak-updater.exe'),
+    manifestFile: path.join(runtimeRoot, 'app-manifest.json'),
     writableRoot,
+    updatesDir,
     recordsDir,
     exportsDir,
     logsDir,
