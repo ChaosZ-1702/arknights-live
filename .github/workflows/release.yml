@@ -153,7 +153,8 @@ jobs:
             'scripts/test-window-discovery.js',
             'scripts/test-capturer.js',
             'scripts/test-privacy.js',
-            'scripts/test-overlay-infra.mjs'
+            'scripts/test-overlay-infra.mjs',
+            'scripts/test-publish-quark.mjs'
           )
           foreach ($t in $tests) {
             Write-Host "=== Running $t ==="
@@ -305,6 +306,8 @@ jobs:
 
       - name: Generate Release Notes
         shell: pwsh
+        env:
+          QUARK_SHARE_URL: ${{ vars.QUARK_SHARE_URL }}
         run: |
           $ErrorActionPreference = 'Stop'
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -366,13 +369,15 @@ jobs:
           }
 
           $checksumText = (Get-Content -Path (Join-Path $outDir "SHA256SUMS.txt") -Raw -Encoding UTF8).Trim()
+          $quarkShareUrl = "$env:QUARK_SHARE_URL".Trim()
+          $quarkLine = if ($quarkShareUrl) { "`n- **国内高速镜像（夸克网盘，免梯子）**：[$quarkShareUrl]($quarkShareUrl)（进入 ``v$ver`` 目录下载）" } else { "" }
 
           $notes = @"
           ## Arknights Live $tag
 
           - **构建通道**：$channelText（Windows x64）
           - **Electron 运行时**：``$electronVer``
-          - **内置推演核心**：Stronghold-Protocol ``$simCommit``$(if ($simDate) { " ($simDate)" })
+          - **内置推演核心**：Stronghold-Protocol ``$simCommit``$(if ($simDate) { " ($simDate)" })$quarkLine
 
           ### 交付文件说明
 
@@ -441,4 +446,28 @@ jobs:
             Write-Host "Creating GitHub Release $tag..."
             gh @createArgs @assets
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Upload release assets to Quark Pan (optional, non-blocking)
+        if: ${{ steps.meta.outputs.draft != 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        env:
+          QUARK_COOKIE: ${{ secrets.QUARK_COOKIE }}
+          QUARK_TARGET_DIR: ${{ vars.QUARK_TARGET_DIR }}
+          QUARK_SHARE_URL: ${{ vars.QUARK_SHARE_URL }}
+          QUARK_CREATE_SHARE: ${{ vars.QUARK_CREATE_SHARE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:QUARK_COOKIE)) {
+            Write-Host "Skip Quark Pan upload: secret QUARK_COOKIE is not configured."
+            exit 0
+          }
+          $ver = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          Write-Host "Uploading release/upload artifacts for v$ver to Quark Pan..."
+          node scripts/publish-quark.mjs --dir release/upload --version $ver
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::warning::夸克网盘自动推送失败（可能是 Cookie 过期或 GitHub Runner 海外 IP 触发风控），已忽略并不影响 GitHub Release。可在本地运行：npm run publish:quark -- --tag $tag"
+            exit $LASTEXITCODE
           }

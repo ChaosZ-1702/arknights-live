@@ -19,6 +19,7 @@ Thumbs.db
 .env.local
 .env.release
 .env.release.*
+!.env.release.example
 AGENTS.md
 .git-backup-*/
 __pycache__/
