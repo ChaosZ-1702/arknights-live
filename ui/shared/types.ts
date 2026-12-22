@@ -70,7 +70,8 @@ export interface OverlayPreferences {
   enabled: boolean;
   railEnabled: boolean;
   themeOverride: ThemeOverride;
-  opacity: number;
+  /** 面板底色的不透明度（0~1）；null 用各面板的原始设计值。 */
+  panelOpacity: number | null;
   disabledWidgets: Partial<Record<WidgetId, boolean>>;
   positionOverrides: Partial<Record<OverlayPhase, Partial<Record<WidgetId, { x: number; y: number }>>>>;
   scaleOverrides: Partial<Record<OverlayPhase, Partial<Record<WidgetId, number>>>>;

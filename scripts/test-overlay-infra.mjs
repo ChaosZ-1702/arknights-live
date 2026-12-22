@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const { isFullscreenClient, computeRailPlacement, RAIL_MIN_WIDTH } = require(path.join(root, 'dist/main/overlay-geometry.js'));
 const { OverlayController } = require(path.join(root, 'dist/main/overlay-window.js'));
-const { DEFAULT_OVERLAY_PREFERENCES, normalizeOverlayPreferences: normalizeMainPrefs } = require(path.join(root, 'dist/main/overlay-prefs.js'));
+const { DEFAULT_OVERLAY_PREFERENCES, loadOverlayPreferences, normalizeOverlayPreferences: normalizeMainPrefs } = require(path.join(root, 'dist/main/overlay-prefs.js'));
 const { resolveBuildFeatures } = require(path.join(root, 'dist/main/features.js'));
 
 // Node 22.17 需启用 NODE_OPTIONS=--experimental-strip-types，Node 24 默认支持。
@@ -316,12 +316,18 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   };
   ctrl.setPreferences({
     themeOverride: 'hud',
-    opacity: 0.85,
+    panelOpacity: 0,
     readyBoardQuad: customReadyQuad,
     scaleOverrides: { prep: { enemy: 0.8 }, boss_combat: { boss_damage: 0.85 } },
   });
   assert.equal(ctrl.getPreferences().themeOverride, 'hybrid', '悬浮窗风格应固定为 A/B 混合');
-  assert.equal(ctrl.getPreferences().opacity, 0.85);
+  assert.equal(ctrl.getPreferences().panelOpacity, 0, '0 是有效值，不得被夹到更高');
+  ctrl.setPreferences({ panelOpacity: 7 });
+  assert.equal(ctrl.getPreferences().panelOpacity, 1);
+  ctrl.setPreferences({ railEnabled: true });
+  assert.equal(ctrl.getPreferences().panelOpacity, 1, '其他设置不影响不透明度');
+  ctrl.setPreferences({ panelOpacity: null });
+  assert.equal(ctrl.getPreferences().panelOpacity, null);
   assert.deepEqual(ctrl.getPreferences().readyBoardQuad, customReadyQuad);
   assert.deepEqual(ctrl.getPreferences().scaleOverrides, { prep: { enemy: 0.8 }, boss_combat: { boss_damage: 0.85 } });
   // 单独复位某个挂件缩放（移除键）后不得残留旧值
@@ -1232,6 +1238,7 @@ test('boss-damage-shared-coords (REQ-029): Boss 作战期 / R15 休整滞留 / �
     },
   };
   for (const [label, fn] of [['ui', phaseMod.normalizeOverlayPreferences], ['main', normalizeMainPrefs]]) {
+    assert.deepEqual([0, 0.5, 1, 7, null, 'x'].map((v) => fn({ panelOpacity: v }).panelOpacity), [0, 0.5, 1, 1, null, null], `${label}: 底色不透明度`);
     const migrated = fn(legacyRaw);
     assert.deepEqual(migrated.positionOverrides.boss_combat?.boss_damage, { x: 11, y: 26 }, `${label} 应迁移旧 boss_prep.boss_damage 坐标`);
     assert.equal(migrated.positionOverrides.boss_prep?.boss_damage, undefined, `${label} 迁移后应清理旧 boss_prep.boss_damage`);
@@ -1239,6 +1246,23 @@ test('boss-damage-shared-coords (REQ-029): Boss 作战期 / R15 休整滞留 / �
     assert.equal(migrated.scaleOverrides.boss_combat?.boss_damage, 0.78, `${label} 应迁移旧 boss_prep.boss_damage 缩放`);
     assert.equal(migrated.scaleOverrides.boss_prep?.boss_damage, undefined);
     assert.equal(migrated.scaleOverrides.boss_prep?.boss_predict, 0.9);
+  }
+});
+
+test('overlay-opacity-migration: 旧版 opacity 没调过的保持原始设计，调过的折算到底色', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-ov-opacity-'));
+  const file = path.join(tmpDir, 'overlay-prefs.json');
+  const load = (raw) => {
+    fs.writeFileSync(file, JSON.stringify(raw));
+    return loadOverlayPreferences(file).panelOpacity;
+  };
+  try {
+    assert.equal(load({ opacity: 1 }), null);
+    assert.equal(load({ opacity: 0.6 }), 0.51);
+    assert.equal(load({ opacity: 0.6, panelOpacity: null }), null);
+    assert.equal(load({ panelOpacity: 0 }), 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 

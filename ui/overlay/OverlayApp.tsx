@@ -767,7 +767,9 @@ export function OverlayApp() {
     <div
       class={`ov-stage ${status.unlocked ? 'ov-unlocked' : ''}`}
       style={{
-        opacity: prefs.opacity,
+        ...(prefs.panelOpacity == null ? {} : { '--ov-panel-alpha': String(prefs.panelOpacity) }),
+        // 底色很淡时靠文字阴影保证可读（HUD 卡片自带，其余继承这里）
+        ...(prefs.panelOpacity != null && prefs.panelOpacity < 0.7 ? { textShadow: 'var(--hud-text-shadow)' } : {}),
         '--ov-auto-scale': String(autoScale),
         ...(isPreview
           ? {

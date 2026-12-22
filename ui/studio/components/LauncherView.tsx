@@ -97,6 +97,7 @@ export function LauncherView(props: Props) {
     onRecordContextMenu,
   } = props;
 
+  const panelOpacity = overlayPrefs?.panelOpacity ?? null;
   const [search, setSearch] = useState('');
   // 推演与录像设置默认展开
   const [settingsOpen, setSettingsOpen] = useState(true);
@@ -331,19 +332,25 @@ export function LauncherView(props: Props) {
             </label>
             <div class="st-opacity-ctl">
               <span style={{ fontSize: '11px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                透明度 {Math.round((overlayPrefs?.opacity ?? 1) * 100)}%
+                不透明度 {panelOpacity == null ? '默认' : `${Math.round(panelOpacity * 100)}%`}
               </span>
               <input
                 type="range"
-                min={50}
+                min={0}
                 max={100}
-                step={2}
-                value={Math.round((overlayPrefs?.opacity ?? 1) * 100)}
+                step={5}
+                title="0 只留文字、图标和边框，100 完全不透明"
+                value={Math.round((panelOpacity ?? 0.85) * 100)}
                 style={{ width: '82px', accentColor: '#f59e0b' }}
                 onInput={(e) =>
-                  onOverlayPrefsPatch({ opacity: Number((e.target as HTMLInputElement).value) / 100 })
+                  onOverlayPrefsPatch({ panelOpacity: Number((e.target as HTMLInputElement).value) / 100 })
                 }
               />
+              {panelOpacity != null && (
+                <button class="st-link" onClick={() => onOverlayPrefsPatch({ panelOpacity: null })}>
+                  恢复默认
+                </button>
+              )}
               {devFeatures && (
                 <button
                   class="st-link"
