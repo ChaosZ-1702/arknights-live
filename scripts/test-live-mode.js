@@ -7,10 +7,14 @@ const { LiveEngine, detectSeat } = require('../dist/engine/engine');
 const { loadChessData } = require('../dist/engine/chess');
 const { readRecord } = require('../dist/engine/record');
 const { parsePlayerContents } = require('../dist/engine/parsers');
-const { resolveRecord } = require('./record-helper');
+const {
+  listAllTestRecords,
+  resolveFixtureRecord,
+  tryResolvePrivateRecord,
+} = require('./record-helper');
 const root = path.resolve(__dirname, '..');
-const latest = resolveRecord('2026-11-24_15-56-16');
-const past = resolveRecord('2026-11-23_22-34-14');
+const latest = tryResolvePrivateRecord('2026-11-24_15-56-16') || resolveFixtureRecord('fixture-v3_1-multi-early-stop.jsonl');
+const past = tryResolvePrivateRecord('2026-11-23_22-34-14') || resolveFixtureRecord('fixture-v3_1-multi-full.jsonl');
 const { frames } = readRecord(latest);
 const data = loadChessData(root);
 assert(!frames.some(f => f.msg === 306));
@@ -45,8 +49,10 @@ for (let end = 0; end < 65; end++) assert.equal(parsePlayerContents(receipt.data
 console.log('PASS first-round seat, board, covenants, commands and counted roster without any 306');
 
 let liveBoundaries = 0;
-for (const file of fs.readdirSync(path.join(root, 'records')).filter(f => f.endsWith('.jsonl'))) {
-  const sample = readRecord(path.join(root, 'records', file));
+const allRecords = listAllTestRecords();
+for (const meta of allRecords) {
+  const file = meta.name + '.jsonl';
+  const sample = readRecord(meta.file);
   const live = new LiveEngine(loadChessData(root), 4, false);
   const replay = new LiveEngine(loadChessData(root), detectSeat(sample.frames), true);
   for (const f of sample.frames) {
@@ -57,14 +63,14 @@ for (const file of fs.readdirSync(path.join(root, 'records')).filter(f => f.ends
     liveBoundaries++;
   }
 }
-console.log('PASS live/replay parity across six records: ' + liveBoundaries + ' team snapshots');
+console.log(`PASS live/replay parity across ${allRecords.length} records: ${liveBoundaries} team snapshots`);
 
 function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function loadMocked(relative, mocks, globals = {}) {
   const file = path.join(root, relative), local = createRequire(file), module = { exports: {} };
   const wrapper = vm.runInNewContext('(function(require,module,exports,__dirname){' + fs.readFileSync(file, 'utf8') + '\n})', {
-    console, Buffer, process: { platform: process.platform, env: {}, argv: [] }, setTimeout, clearTimeout,
+    console, Buffer, process: { platform: process.platform, arch: process.arch, versions: process.versions, env: {}, argv: [], on() {}, once() {}, off() {} }, setTimeout, clearTimeout,
     setInterval, clearInterval, ...globals,
   }, { filename: file });
   wrapper(name => Object.hasOwn(mocks, name) ? mocks[name] : local(name), module, module.exports, path.dirname(file));
@@ -77,6 +83,8 @@ class FakeSession extends EventEmitter {
   constructor() { super(); this.current = { phase: 'idle', frames: 0, dir: null }; this.startGate = deferred(); this.stopGate = deferred(); this.stopCalls = 0; sessions.push(this); }
   status(phase) { this.current = { ...this.current, phase, message: phase }; this.emit('status', this.current); }
   hasElevatedHotkeys() { return false; }
+  captureLogFile() { return null; }
+  setForegroundCapture() {}
   setEscapeCapture() {}
   start() { this.status('starting'); return this.startGate.promise.then(() => { this.status('waiting'); return this.current; }); }
   stop() { this.stopCalls++; this.status('finishing'); return this.stopGate.promise; }
@@ -94,13 +102,14 @@ class FakeWindow extends EventEmitter {
     this.loaded = '';
     this.webContents = {
       isDestroyed: () => false,
+      on: () => {},
       send: (topic, payload) => messages.push({ topic, payload: structuredClone(payload) }),
     };
   }
   setMenu() {}
   loadFile(f) { this.loaded = f; }
   on() {}
-  show() {} focus() {} showInactive() {} hide() {} restore() {} destroy() {}
+  show() {} focus() {} showInactive() {} hide() {} minimize() {} close() {} restore() {} destroy() {}
   isDestroyed() { return false; }
   isMaximized() { return false; }
   isMinimized() { return false; }
@@ -133,13 +142,24 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
       screen: { getPrimaryDisplay: () => ({ workArea: { x:0, y:0, width: 1320, height: 960 } }), getDisplayMatching: () => ({workArea:{x:0,y:0,width:1320,height:960}}) },
       globalShortcut: { register() {}, isRegistered: () => false, unregister() {}, unregisterAll() {} }, ipcMain: { handle: (name, cb) => ipc.set(name, cb), on() {} }, shell: {},
       dialog: { showSaveDialog: () => saveDialog.promise } },
-    '../live/session': { LiveSession: FakeSession }, '../live/windows': {}, '../live/capture': {}, '../live/video': {},
+    '../live/session': { LiveSession: FakeSession }, '../live/windows': {},
+    '../live/capture': {
+      findCapturer: () => null,
+      npcapPresent: () => false,
+      etwAvailable: () => true,
+      checkProcessElevated: async () => false,
+    },
+    '../live/video': {},
     '../live/window-watch': {},
     './overlay-window': {
       OverlayController: class {
         constructor() { this.active = false; }
         getPreferences() { return { enabled: true, railEnabled: true }; }
+        getStatus() { return { active: this.active }; }
+        getTargetWindow() { return null; }
         isActive() { return this.active; }
+        isPreviewMode() { return false; }
+        isForegroundActive() { return false; }
         isEscapeCaptureActive() { return false; }
         start(hwnd) { this.active = true; overlayStarts.push(hwnd ?? null); return { attached: false, mode: 'windowed' }; }
         stop() { this.active = false; }
@@ -148,7 +168,22 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
         dispose() {}
       },
     },
-    './sim-service': { SimService: class { get current() { return null; } get preferences() { return { enabled: false, seeds: 10 }; } setPreferences(c) { return c; } reset() {} recordBattleResult() {} setViewTarget() { return null; } noteBattleStart() {} onEngineUpdate() {} runManual() { return null; } dispose() {} } },
+    './sim-service': {
+      SimWorkerHostClient: class { dispose() {} },
+      SimService: class {
+        get current() { return null; }
+        get preferences() { return { enabled: false, seeds: 10 }; }
+        setPreferences(c) { return c; }
+        setDeferAuto() {}
+        reset() {}
+        recordBattleResult() {}
+        setViewTarget() { return null; }
+        noteBattleStart() {}
+        onEngineUpdate() {}
+        runManual() { return null; }
+        dispose() {}
+      },
+    },
   }, { setInterval: () => 1, clearInterval() {} });
   await settle();
   // 启动即进入精简启动页（~452×700），待点击「开始使用」后随监听启动悬浮跟随，且可无痛切换回放大窗与精简面板。
@@ -167,10 +202,11 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
   assert.equal(overlayStarts.length, 1, 'Overlay follow must start together with live:start');
   const firstSession = sessions.at(-1);
   assert(last().listening); assert.equal(last().info, null); assert.equal(last().state.mySeat, null);
-  assert.equal(last().marks.length, 0); assert.equal(last().history.length, 0);
+  assert.equal(last().marks.length, 0);
+  const lastReset = messages.filter(m => m.topic === 'frame' && m.payload.reset).at(-1)?.payload;
+  assert(lastReset && Array.isArray(lastReset.history) && lastReset.history.length === 0);
   for (const phase of ['starting', 'waiting', 'playing', 'finishing']) {
     firstSession.status(phase);
-    assert.throws(() => invoke('record:open', past), /监听期间/);
     const before = JSON.stringify(last());
     for (const [name, arg] of [['play'], ['pause'], ['step'], ['speed', 8], ['seek', 1000], ['seekAt', frames[0].t], ['restart'], ['skipbattle', false]])
       invoke('replay:' + name, arg);
@@ -198,7 +234,10 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
   firstSession.emit('frames', frames.filter(f => f.t - frames[0].t <= 39387));
   assert.equal(last().state.board.length, 2);
   firstSession.complete(latest);
-  assert(!last().listening); assert.equal(last().live.phase, 'saved'); assert.equal(last().info.seat, 4);
+  assert(!last().listening); assert.equal(last().live.phase, 'saved');
+  assert(messages.some(m => m.topic === 'live:saved'), '收尾保存应向 Studio 发送 live:saved 通知');
+  invoke('record:open', latest);
+  assert.equal(last().info.seat, 4);
   invoke('replay:seek', 39387); assert.equal(last().state.board.length, 2);
 
   invoke('live:start', { hwnd: 'test' }); const failed = sessions.at(-1);
@@ -221,7 +260,7 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
   firstSession.emit('frames', frames); firstSession.status('error'); firstSession.complete(past);
   assert.equal(JSON.stringify(last()), before, '旧会话迟到事件不能覆盖新监听');
   active.complete(); assert(!last().listening); invoke('record:open', latest);
-  console.log('PASS replay → live, all IPC locks, saved replay, startup failure, stop during startup, empty capture and stale callbacks');
+  console.log('PASS replay → live, dual-pipeline isolation, saved replay, startup failure, stop during startup, empty capture and stale callbacks');
 
   // 真实 LiveSession 收尾逻辑：并发停止必须等待同一次资源关闭。
   const { LiveSession } = loadMocked('dist/live/session.js', {

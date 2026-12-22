@@ -139,6 +139,7 @@ function item(file, label) {
 }
 const { readRecord } = require('../dist/engine/record.js');
 const { parseGamePhase } = require('../dist/engine/parsers.js');
+const { resolveFixtureRecord } = require('./record-helper.js');
 function battle(frame, round) {
   if (frame.msg !== 302 || frame.dir !== 's2c') return false;
   const phase = parseGamePhase(frame.data);
@@ -150,8 +151,8 @@ try {
   fs.mkdirSync(captureDir, { recursive: true });
   fs.writeFileSync(pcap, 'test');
   const a = path.join(records, 'a.jsonl'), b = path.join(records, 'b.jsonl');
-  fs.copyFileSync(path.join(root, 'records', '2026-12-05_17-49-21_大嘴莫布_莱谢卡维奥灵_通关.jsonl'), a);
-  fs.copyFileSync(path.join(root, 'records', '2026-11-26_21-17-00_苏苏洛_叙精奥_通关.jsonl'), b);
+  fs.copyFileSync(resolveFixtureRecord('fixture-v3_1_1-multi-full.jsonl'), a);
+  fs.copyFileSync(resolveFixtureRecord('fixture-v3_1-multi-full.jsonl'), b);
   const { frames } = readRecord(a);
   const batch = frames.slice(0, frames.findIndex(f => battle(f, 2)) + 1);
   const at5 = frames.find(f => battle(f, 5)).t;

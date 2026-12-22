@@ -11,10 +11,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const { isFullscreenClient, computeRailPlacement, RAIL_MIN_WIDTH } = require(path.join(root, 'dist/main/overlay-geometry.js'));
 const { OverlayController } = require(path.join(root, 'dist/main/overlay-window.js'));
@@ -31,6 +32,10 @@ const { LiveEngine } = require(path.join(root, 'dist/engine/engine.js'));
 const { DamageTracker } = require(path.join(root, 'dist/engine/combat.js'));
 const { loadChessData } = require(path.join(root, 'dist/engine/chess.js'));
 const { readRecord } = require(path.join(root, 'dist/engine/record.js'));
+const {
+  resolveFixtureRecord,
+  tryResolvePrivateRecord,
+} = require(path.join(root, 'scripts/record-helper.js'));
 
 let passed = 0;
 function test(name, fn) {
@@ -641,8 +646,7 @@ test('routes-solver: 原版 grid.js 流场对齐（m01/m11 垂直、m04 斜走�
 });
 
 test('LiveEngine decision + predictedLayers: 真实录包 R3 两波悬赏 span=2 与实时休整进/出叠层预测', () => {
-  const recPath = path.join(root, 'records', '2026-12-09_21-13-16_卡莱莎_卡屈灵突_通关.jsonl');
-  if (!fs.existsSync(recPath)) return;
+  const recPath = tryResolvePrivateRecord('2026-12-09_21-13-16') || resolveFixtureRecord('fixture-v3_1_1-multi-full.jsonl');
   const data = loadChessData(root);
   const rec = readRecord(recPath);
   const eng = new LiveEngine(data, rec.header.seat, true);
@@ -672,73 +676,104 @@ test('LiveEngine decision + predictedLayers: 真实录包 R3 两波悬赏 span=2
   assert.ok(sawPrepStartPred || sawPrepEndPred, '应能区分输出休整进入/结束预计叠层');
 
   // 单人模式 3 选 1 悬赏决策（R3 生效两回合）同样必须触发 decision 且带 span >= 2 + R4 波次计划
-  const singlePath = path.join(root, 'records', '2026-12-12_21-31-23_歌利亚_R3止步.jsonl');
-  if (fs.existsSync(singlePath)) {
-    const sRec = readRecord(singlePath);
-    const sEng = new LiveEngine(data, sRec.header.seat, true);
-    let sTwoWave = false;
-    let sHasR4 = false;
-    for (const f of sRec.frames) {
-      sEng.push(f);
-      const st = sEng.current;
-      if (st.round === 3 && phaseMod.resolveOverlayPhase(st) === 'decision') {
-        if (st.decision?.kind === 'bounty' && st.decision.options.length === 3 && st.decision.options.some((o) => (o.span ?? 1) >= 2)) {
-          sTwoWave = true;
-          sHasR4 = st.wavePlan.some((w) => w.round === 4 && w.enemies.length > 0);
+  const singlePath = tryResolvePrivateRecord('2026-12-12_21-31-23') || resolveFixtureRecord('fixture-v3_1_1-single-full.jsonl');
+  const sRec = readRecord(singlePath);
+  const sEng = new LiveEngine(data, sRec.header.seat, true);
+  let sTwoWave = false;
+  let sHasR4 = false;
+  for (const f of sRec.frames) {
+    sEng.push(f);
+    const st = sEng.current;
+    if (st.round === 3 && phaseMod.resolveOverlayPhase(st) === 'decision') {
+      if (st.decision?.kind === 'bounty' && st.decision.options.length === 3 && st.decision.options.some((o) => (o.span ?? 1) >= 2)) {
+        sTwoWave = true;
+        sHasR4 = st.wavePlan.some((w) => w.round === 4 && w.enemies.length > 0);
+      }
+    }
+  }
+  assert.equal(sTwoWave, true, '单人 R3 悬赏决策（3 选 1）必须识别为 bounty 且 span >= 2');
+  assert.equal(sHasR4, true, '单人 R3 悬赏决策必须能查到下波 R4 敌情用于双波并排展示');
+});
+
+test('CovenantAttributor liveBattleDelta: 战斗中 c2s:339 逐帧实时递增，进协防/下回合无缝落账不跳变', () => {
+  const privRec = tryResolvePrivateRecord('2026-12-09_21-13-16');
+  const data = loadChessData(root);
+  if (privRec) {
+    const rec = readRecord(privRec);
+    const eng = new LiveEngine(data, rec.header.seat, true);
+    const r9Timeline = [];
+    let r9AssistVal = null;
+    let r9AssistLiveLeft = null;
+    for (const f of rec.frames) {
+      eng.push(f);
+      const st = eng.current;
+      if (st.round === 9 && st.phase === 'battle') {
+        const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
+        if (b) {
+          const eff = b.roundDelta + (b.liveBattleDelta ?? 0);
+          if (r9Timeline.length === 0 || r9Timeline.at(-1) !== eff) r9Timeline.push(eff);
+        }
+      } else if (st.round === 9 && st.phase === 'assist' && r9AssistVal === null) {
+        const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
+        if (b) {
+          r9AssistVal = b.roundDelta;
+          r9AssistLiveLeft = b.liveBattleDelta ?? 0;
         }
       }
     }
-    assert.equal(sTwoWave, true, '单人 R3 悬赏决策（3 选 1）必须识别为 bounty 且 span >= 2');
-    assert.equal(sHasR4, true, '单人 R3 悬赏决策必须能查到下波 R4 敌情用于双波并排展示');
-  }
-});
+    assert.ok(r9Timeline.length >= 5, `R9 战斗期不屈叠层应逐次实时递增多步，实际轨迹: ${JSON.stringify(r9Timeline)}`);
+    assert.equal(r9Timeline.at(-1), r9AssistVal, `R9 战中最终实时叠层(${r9Timeline.at(-1)})应与进协防落账(${r9AssistVal})无缝一致`);
+    assert.equal(r9AssistLiveLeft, 0, '进协防落账后 liveBattleDelta 应归零防止重复计算');
 
-test('CovenantAttributor liveBattleDelta: R9 战斗中 c2s:339 逐帧实时递增，进协防后无缝落账不跳变', () => {
-  const recPath = path.join(root, 'records', '2026-12-09_21-13-16_卡莱莎_卡屈灵突_通关.jsonl');
-  if (!fs.existsSync(recPath)) return;
-  const data = loadChessData(root);
-  const rec = readRecord(recPath);
-  const eng = new LiveEngine(data, rec.header.seat, true);
-  const r9Timeline = [];
-  let r9AssistVal = null;
-  let r9AssistLiveLeft = null;
-  for (const f of rec.frames) {
-    eng.push(f);
-    const st = eng.current;
-    if (st.round === 9 && st.phase === 'battle') {
-      const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
-      if (b) {
-        const eff = b.roundDelta + (b.liveBattleDelta ?? 0);
-        if (r9Timeline.length === 0 || r9Timeline.at(-1) !== eff) r9Timeline.push(eff);
-      }
-    } else if (st.round === 9 && st.phase === 'assist' && r9AssistVal === null) {
-      const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
-      if (b) {
-        r9AssistVal = b.roundDelta;
-        r9AssistLiveLeft = b.liveBattleDelta ?? 0;
+    // 切入 R10 休整瞬间，R9 最终叠层必须完整保留在 prevRound / prevRoundDelta 中不被清零丢失
+    let r10PrevRound = null;
+    let r10PrevBuqu = null;
+    const eng2 = new LiveEngine(data, rec.header.seat, true);
+    for (const f of rec.frames) {
+      eng2.push(f);
+      const st = eng2.current;
+      if (st.round === 10 && st.phase === 'prep' && r10PrevRound === null) {
+        r10PrevRound = st.covenantAttribution?.prevRound ?? null;
+        const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
+        r10PrevBuqu = b?.prevRoundDelta ?? 0;
+        break;
       }
     }
-  }
-  assert.ok(r9Timeline.length >= 5, `R9 战斗期不屈叠层应逐次实时递增多步，实际轨迹: ${JSON.stringify(r9Timeline)}`);
-  assert.equal(r9Timeline.at(-1), r9AssistVal, `R9 战中最终实时叠层(${r9Timeline.at(-1)})应与进协防落账(${r9AssistVal})无缝一致`);
-  assert.equal(r9AssistLiveLeft, 0, '进协防落账后 liveBattleDelta 应归零防止重复计算');
-
-  // 切入 R10 休整瞬间，R9 最终叠层必须完整保留在 prevRound / prevRoundDelta 中不被清零丢失
-  let r10PrevRound = null;
-  let r10PrevBuqu = null;
-  const eng2 = new LiveEngine(data, rec.header.seat, true);
-  for (const f of rec.frames) {
-    eng2.push(f);
-    const st = eng2.current;
-    if (st.round === 10 && st.phase === 'prep' && r10PrevRound === null) {
-      r10PrevRound = st.covenantAttribution?.prevRound ?? null;
-      const b = st.covenantAttribution?.bonds.find((x) => x.name === '不屈');
-      r10PrevBuqu = b?.prevRoundDelta ?? 0;
-      break;
+    assert.equal(r10PrevRound, 9, '切入 R10 时 prevRound 应保留为 9');
+    assert.equal(r10PrevBuqu, r9AssistVal, `切入 R10 时上回合不屈叠层(${r10PrevBuqu})应完整保留为 ${r9AssistVal}`);
+  } else {
+    const rec = readRecord(resolveFixtureRecord('fixture-v3_1_1-multi-full.jsonl'));
+    const eng = new LiveEngine(data, rec.header.seat, true);
+    const battleLivePeaks = new Map(); // round -> Map<bondId, maxEff>
+    const settledChecks = [];
+    for (const f of rec.frames) {
+      eng.push(f);
+      const st = eng.current;
+      const bonds = st.covenantAttribution?.bonds || [];
+      if (st.phase === 'battle' && st.round >= 1 && st.round <= 13) {
+        for (const b of bonds) {
+          if ((b.liveBattleDelta ?? 0) > 0) {
+            if (!battleLivePeaks.has(st.round)) battleLivePeaks.set(st.round, new Map());
+            const m = battleLivePeaks.get(st.round);
+            const eff = b.roundDelta + b.liveBattleDelta;
+            m.set(b.bondId, Math.max(m.get(b.bondId) ?? 0, eff));
+          }
+        }
+      } else if (st.phase === 'prep' && st.covenantAttribution?.prevRound != null) {
+        const prevR = st.covenantAttribution.prevRound;
+        const peaks = battleLivePeaks.get(prevR);
+        if (peaks && !settledChecks.includes(prevR)) {
+          for (const [bid, peakEff] of peaks.entries()) {
+            const b = bonds.find((x) => x.bondId === bid);
+            assert.ok(b && (b.prevRoundDelta ?? 0) >= peakEff, `R${prevR}→R${st.round} ${bid} prevRoundDelta 应保留战中叠层`);
+            assert.equal(b.liveBattleDelta ?? 0, 0, '休整期 liveBattleDelta 应已归零');
+          }
+          settledChecks.push(prevR);
+        }
+      }
     }
+    assert.ok(settledChecks.length >= 2, `公开样例应验证至少 2 个回合战中实时叠层无缝落账，实际 ${settledChecks.length}`);
   }
-  assert.equal(r10PrevRound, 9, '切入 R10 时 prevRound 应保留为 9');
-  assert.equal(r10PrevBuqu, r9AssistVal, `切入 R10 时上回合不屈叠层(${r10PrevBuqu})应完整保留为 ${r9AssistVal}`);
 });
 
 test('enemy-expand: R1 自动弹完整敌情，未手动收起时 R2 仅展示当前+下回合，且跨回合/跨局不残留', () => {
@@ -816,8 +851,8 @@ test('enemy-expand: R1 自动弹完整敌情，未手动收起时 R2 仅展示�
   assert.equal(isEnemyPlanExpanded(nextMatch, r2Prep), false, '新对局 R2 休整应仅展示当前+下回合');
 
   // 8) 真实录包全流程验证（R1 休整展开 → R1 作战收起 → R2 休整收起为当前+下回合）
-  const recPath = path.join(root, 'records', '2026-12-12_21-43-24_百炼嘉维尔_卡屈突灵_通关.jsonl');
-  if (fs.existsSync(recPath)) {
+  const recPath = tryResolvePrivateRecord('2026-12-12_21-43-24') || resolveFixtureRecord('fixture-v3_1_1-multi-full.jsonl');
+  {
     const data = loadChessData(root);
     const rec = readRecord(recPath);
     const eng = new LiveEngine(data, rec.header.seat, true);
@@ -1042,8 +1077,8 @@ test('ready-board-projection: 准备态/观战态棋盘偏移推导、射影不�
   assert.equal(eng.current.prepReady, false, '进入战斗后应自动复位 prepReady');
 
   // 5) 真实录包全流程验证（准备→取消准备→再准备→开战复位）
-  const recPath = path.join(root, 'records', '2026-12-09_21-13-16_卡莱莎_卡屈灵突_通关.jsonl');
-  if (fs.existsSync(recPath)) {
+  const recPath = tryResolvePrivateRecord('2026-12-09_21-13-16') || resolveFixtureRecord('fixture-v3_1_1-multi-full.jsonl');
+  {
     const rec = readRecord(recPath);
     const liveEng = new LiveEngine(data, rec.header.seat, true);
     let readyTransitions = 0;
