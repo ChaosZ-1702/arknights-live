@@ -105,6 +105,7 @@ export interface AttributionRulesData {
   canGiveBondItems: number[];
   stackItems: Record<string, StackItemRule>;
   deputyBond: { bondId: string; tier1: number; tier2: number; tier2Count: number };
+  investBond?: { bondId: string; tiers: Array<{ minStack: number; count: number }> };
   bands: Record<string, BandStackRule>;
   allyBuffs: Record<string, AllyBuffRule>;
   sellPrices: Record<string, { normal: number; golden: number }>;

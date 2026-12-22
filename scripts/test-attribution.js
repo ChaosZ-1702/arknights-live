@@ -386,4 +386,103 @@ assert(totalBoss > 900, `Boss 战层数应被明标，实际 ${totalBoss}`);
   assert.equal(snapGuard.bonds.find((b) => b.bondId === 'deputShip')?.residualStacks, 4, '不满足最高层可达边界的差额必须保留为残差');
 }
 
+// 重点断言 8：投资人盟约（investShip）对 SERVER_GAIN 的 2× / 3× 倍增归因与预计叠层
+{
+  // 8a) 真实录包 2026-12-20_22-22-12 歌利亚：投资人 <100 层 2× 与 >=100 层 3×（铃兰 + 忍冬/锡人 + 伊桑卖赠忍冬 + R14->R15）
+  const attrGol = [...byName.entries()].find(([n]) => n.includes('2026-12-20_22-22-12'))?.[1];
+  assert(attrGol, '应找到 2026-12-20_22-22-12 录包');
+  assert.equal(attrGol.totalResidual, 0, '歌利亚投资人局应严格 0 残差');
+  const sira = attrGol.bonds.find((b) => b.bondId === 'siracusaShip');
+  assert(sira && sira.total === 429 && sira.residualStacks === 0 && sira.bossStacks === 0);
+  assert.equal(sira.sources.find((s) => s.name === '铃兰')?.stacks, 192, '铃兰 2×(R9–R12) + 3×双铃兰(R14–R15) 应归因 192');
+  assert.equal(sira.sources.find((s) => s.name === '忍冬')?.stacks, 66, '忍冬 2×买/合 + 3×伊桑卖赠应归因 66');
+  const swift = attrGol.bonds.find((b) => b.bondId === 'swiftShip');
+  assert(swift && swift.total === 294 && swift.residualStacks === 0 && swift.bossStacks === 0);
+  const kjerag = attrGol.bonds.find((b) => b.bondId === 'kjeragShip');
+  assert(kjerag && kjerag.total === 158 && kjerag.residualStacks === 0 && kjerag.bossStacks === 0);
+  assert.equal(kjerag.sources.find((s) => s.name === '铃兰')?.stacks, 144);
+  const invest = attrGol.bonds.find((b) => b.bondId === 'investShip');
+  assert(invest && invest.total === 106 && invest.residualStacks === 0);
+  assert.equal(invest.sources.find((s) => s.name === '铃兰')?.stacks, 16);
+  assert.equal(invest.sources.find((s) => s.name === '锡人')?.stacks, 20);
+
+  // 8b) 合成校验：previewPredictedLayers + 306 伊桑赠卡 3× + 投资人干员 3 合 1 跌破门槛回落 1×
+  const siraId = latest.bonds.get('siracusaShip').identifier;
+  const swiftId = latest.bonds.get('swiftShip').identifier;
+  const invId = latest.bonds.get('investShip').identifier;
+  const uSuz = { id: 175, chess: 110, name: '铃兰', av: 'char_358_lisa', golden: false, lv: 5, x: 4, y: 3, dn: 1, equipChesses: [] };
+  const uVul = { id: 135, chess: 106, name: '忍冬', av: 'char_4026_vulpis', golden: false, lv: 3, x: 4, y: 4, dn: 1, equipChesses: [] };
+  const uTin1 = { id: 134, chess: 182, name: '锡人', av: 'char_4151_tinman', golden: false, lv: 2, equipChesses: [] };
+  const uTin2 = { id: 250, chess: 182, name: '锡人', av: 'char_4151_tinman', golden: false, lv: 2, equipChesses: [] };
+  const uTinG = { id: 272, chess: 183, name: '锡人', av: 'char_4151_tinman', golden: true, lv: 2, equipChesses: [] };
+  const mkInvTable = (invActive, invCount, invStack, siraStack, swiftStack) => ({
+    rows: [
+      { identifier: siraId, active: true, count: 3, charCount: 3, tier: 1, stackCount: siraStack, maxCount: 3 },
+      { identifier: swiftId, active: true, count: 2, charCount: 2, tier: 1, stackCount: swiftStack, maxCount: 2 },
+      { identifier: invId, active: invActive, count: invCount, charCount: invCount, tier: invActive ? 1 : 0, stackCount: invStack, maxCount: 3 },
+    ],
+  });
+
+  const attrInv = new CovenantAttributor(latest);
+  const rosterBase = { board: [uSuz, uVul], bench: [uTin1, uTin2], itemChesses: new Map() };
+  attrInv.onBondSync({
+    source: '302',
+    table: mkInvTable(true, 3, 58, 40, 20),
+    round: 12,
+    prevPhase: 'prep',
+    nextPhase: 'prep',
+    prevRoster: null,
+    nextRoster: rosterBase,
+  });
+  // 预计叠层：投资人 <100 层 -> 铃兰触发忍冬(+6) × 2 = +12
+  const pred2x = attrInv.previewPredictedLayers(rosterBase, new Map(mkInvTable(true, 3, 58, 40, 20).rows.map((r) => [r.identifier, r])));
+  assert.equal(pred2x.prepStart.find((p) => p.bondId === 'siracusaShip')?.layers, 12, '投资人 2× 时预计铃兰休整开始应为 +12');
+  const pred3x = attrInv.previewPredictedLayers(rosterBase, new Map(mkInvTable(true, 3, 100, 40, 20).rows.map((r) => [r.identifier, r])));
+  assert.equal(pred3x.prepStart.find((p) => p.bondId === 'siracusaShip')?.layers, 18, '投资人达 100 层 3× 时预计铃兰休整开始应为 +18');
+
+  // 锡人 3 合 1 升精锐时 charCount=3 跌破门槛，应按 1× 精确归因 +8（0 残差）
+  const rosterMerged = { board: [uSuz, uVul], bench: [uTinG], itemChesses: new Map() };
+  attrInv.onBondSync({
+    source: '354',
+    table: mkInvTable(true, 3, 66, 40, 20),
+    round: 12,
+    prevPhase: 'prep',
+    nextPhase: 'prep',
+    prevRoster: rosterBase,
+    nextRoster: rosterMerged,
+  });
+  assert.equal(attrInv.snapshot().totalResidual, 0, '投资人干员 3 合 1 跌破门槛应 0 残差');
+
+  // 达 100 层后通过 306（伊桑卖出赠卡）获得普通忍冬，应按 3× 精确归因 +18（0 残差）
+  attrInv.onBondSync({
+    source: '302',
+    table: mkInvTable(true, 3, 106, 40, 20),
+    round: 14,
+    prevPhase: 'prep',
+    nextPhase: 'prep',
+    prevRoster: rosterMerged,
+    nextRoster: rosterMerged,
+  });
+  const uVul2 = { id: 364, chess: 106, name: '忍冬', av: 'char_4026_vulpis', golden: false, lv: 3, equipChesses: [] };
+  attrInv.onBondSync({
+    source: '306',
+    table: mkInvTable(true, 3, 106, 58, 38),
+    round: 14,
+    prevPhase: 'prep',
+    nextPhase: 'prep',
+    prevRoster: rosterMerged,
+    nextRoster: { board: [uSuz, uVul], bench: [uTinG, uVul2], itemChesses: new Map() },
+  });
+  const snap3x = attrInv.snapshot();
+  assert.equal(snap3x.bonds.find((b) => b.bondId === 'siracusaShip')?.sources.find((s) => s.name === '忍冬')?.stacks, 18);
+  assert.equal(snap3x.bonds.find((b) => b.bondId === 'siracusaShip')?.residualStacks, 0);
+}
+
+// 重点断言 9：战后多弹性转化候选共享临时层数池（2026-12-20_19-53-35 R10 乌啾 + 折桠★ 共享 8 层临时乌萨斯）
+{
+  const attrUrsus = [...byName.entries()].find(([n]) => n.includes('2026-12-20_19-53-35'))?.[1];
+  assert(attrUrsus, '应找到 2026-12-20_19-53-35 录包');
+  assert.equal(attrUrsus.totalResidual, 0, '怒潮凛冬乌萨斯局应严格 0 残差');
+}
+
 console.log(`PASS test-attribution: ${records.length} 局全部守恒，累计 ${totalTracked} 层（验证精确 ${totalVerified} 层 + Boss 战 ${totalBoss} 层，残差 ${totalResidual} 层）`);
