@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DUCK_ENEMY_IDS = new Set([
   'enemy_2001_duckmi_2', 'enemy_2002_bearmi_2', 'enemy_2034_sythef_2', 'enemy_2085_skzjxd_2',
@@ -29,7 +29,7 @@ export function versionToSpId(ver) {
 export function resolveSpRoot(explicitSpRoot = '') {
   if (explicitSpRoot) return path.resolve(explicitSpRoot);
   if (process.env.SP_ROOT) return path.resolve(process.env.SP_ROOT);
-  const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  const here = path.dirname(fileURLToPath(import.meta.url));
   const cands = [
     path.resolve(here, '..', 'vendor', 'stronghold-sim'),
     path.resolve(here, '..', '..', 'Stronghold-Protocol'),
