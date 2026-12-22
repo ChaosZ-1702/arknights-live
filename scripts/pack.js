@@ -131,7 +131,9 @@ if (majorNode < 20 && !process.env.AK_PACK_REEXEC && fs.existsSync(electronExe))
       // 截断写入触发 UNKNOWN/EBUSY；已在下方对 app-builder-lib 的 editWindowsResources 包装自动重试。
     },
   };
-  if (!forceDownload && fs.existsSync(electronExe)) {
+  if (!forceDownload && process.env.AK_ELECTRON_WIN_DIST) {
+    config.electronDist = path.resolve(process.env.AK_ELECTRON_WIN_DIST);
+  } else if (!forceDownload && process.platform === 'win32' && fs.existsSync(electronExe)) {
     config.electronDist = electronDist;
   }
 
