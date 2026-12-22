@@ -27,7 +27,7 @@ import { WindowGrabber } from '../live/windows';
 import { VideoRecorder } from '../live/video';
 import { watchWindow } from '../live/window-watch';
 import { OverlayController } from './overlay-window';
-import { pickAutoGameWindow } from './overlay-geometry';
+import { pickAutoGameWindow, summarizeWindowDiagnostics } from './overlay-geometry';
 import type { ReviewWindow } from './review-window';
 import type { SklandClient } from './skland';
 import { buildMatchReview, suggestRecordName, summarizeLocalHistory, type MatchReview } from '../engine/review';
@@ -1047,7 +1047,7 @@ app.whenReady().then(() => {
   ipcMain.handle('overlay:prefs:get', () => overlayController?.getPreferences() ?? null);
   ipcMain.handle('overlay:prefs:set', (_e, patch: unknown) => overlayController?.setPreferences(patch) ?? null);
   ipcMain.handle('overlay:layout:reset', () => overlayController?.resetLayout() ?? null);
-  ipcMain.handle('overlay:start', (_e, hwnd?: string) => overlayController?.start(hwnd) ?? null);
+  ipcMain.handle('overlay:start', (_e, hwnd?: string, title?: string) => overlayController?.start(hwnd, title) ?? null);
   ipcMain.handle('window:minimize-to-tray', () => {
     hideMainToTray();
   });
@@ -1402,11 +1402,15 @@ app.whenReady().then(() => {
       });
     }
     const autoWin = pickAutoGameWindow(windows);
-    const gameWins = windows
-      .filter((w) => /明日方舟|arknights|unitywndclass/i.test(`${w.title} ${w.className}`))
-      .slice(0, 6)
-      .map((w) => ({ hwnd: w.hwnd, cls: w.className, title: w.title }));
-    const winSig = JSON.stringify({ npcapReady, etwReady, capturer: cap?.kind ?? null, picked: autoWin?.hwnd ?? null, gameWins });
+    const diag = summarizeWindowDiagnostics(windows);
+    const winSig = JSON.stringify({
+      npcapReady,
+      etwReady,
+      capturer: cap?.kind ?? null,
+      picked: autoWin?.hwnd ?? null,
+      candidates: diag.candidates,
+      unmatched: autoWin ? [] : diag.unmatched,
+    });
     if (winSig !== lastWinLogSig) {
       lastWinLogSig = winSig;
       appLogger.info('live', 'enumerate windows', {
@@ -1415,8 +1419,17 @@ app.whenReady().then(() => {
         etwReady,
         defaultBackend,
         capturer: cap?.kind ?? null,
-        autoPicked: autoWin ? { hwnd: autoWin.hwnd, cls: autoWin.className, title: autoWin.title } : null,
-        candidates: gameWins,
+        autoPicked: autoWin
+          ? {
+              hwnd: autoWin.hwnd,
+              cls: autoWin.className,
+              title: autoWin.title,
+              ...(autoWin.processName ? { proc: autoWin.processName } : {}),
+              ...(autoWin.displayClass ? { disp: autoWin.displayClass } : {}),
+            }
+          : null,
+        candidates: diag.candidates,
+        ...(!autoWin && diag.unmatched.length ? { unmatched: diag.unmatched } : {}),
       });
     }
     return {
@@ -1513,7 +1526,7 @@ app.whenReady().then(() => {
     // start 会重发悬浮窗缓存，先将离线预览的帧和推演一起换掉。
     resetLiveEngine();
     broadcastLive(true, true);
-    if (!isAutomatedShot) overlayController?.start(opts.hwnd);
+    if (!isAutomatedShot) overlayController?.start(opts.hwnd, opts.title);
     liveTimer = setInterval(() => broadcastLive(), 60);
     session.on('prematch', ({ frames: pmFrames }: { frames?: Frame[] }) => {
       if (live !== session || !Array.isArray(pmFrames) || !pmFrames.length) return;

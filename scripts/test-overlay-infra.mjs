@@ -451,15 +451,47 @@ await testAsync('OverlayController: 先开软件后进游戏——启动器/过�
   // D) 手动指定句柄时，不越权自动改绑到其他窗口
   ctrl.stop();
   watchers.clear();
-  ctrl.start('100');
+  ctrl.start('100', '自定义 MuMu');
   await flush();
   assert.equal(ctrl.getTargetWindow()?.hwnd, '100');
+  assert.equal(ctrl.getTargetWindow()?.title, '自定义 MuMu');
   watchers.get('100').onSample({
     exists: true, visible: true, minimized: false, foreground: '300',
     x: 100, y: 100, width: 1280, height: 720,
   });
   await flush();
   assert.equal(ctrl.getTargetWindow()?.hwnd, '100', '用户显式手选窗口时不得被自动换绑');
+
+  // E) MuMu 模拟器自动吸附：顶栏外框用于 SideRail 贴边，内嵌 nemuwin client 区域用于 Overlay 精准对齐，多开切前台自动换绑
+  ctrl.stop();
+  watchers.clear();
+  visibleWindows = [
+    { hwnd: '462500', title: 'MuMu安卓设备', className: 'Qt5156QWindowIcon', processName: 'MuMuNxDevice.exe', displayClass: 'nemuwin' },
+    { hwnd: '462501', title: '小号设备', className: 'Qt5156QWindowIcon', processName: 'MuMuNxDevice.exe', displayClass: 'nemuwin' },
+  ];
+  ctrl.start();
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '462500', '自动模式应直接吸附 MuMu安卓设备');
+  watchers.get('462500').onSample({
+    exists: true, visible: true, minimized: false, foreground: '462500',
+    x: 200, y: 60, width: 1542, height: 907,
+    client: { x: 203, y: 100, width: 1536, height: 864 },
+  });
+  const [mumuOv, mumuRail] = created;
+  assert.equal(mumuOv.isVisible(), true);
+  assert.equal(mumuRail.isVisible(), true);
+  assert.deepEqual(mumuOv._bounds, { x: 203, y: 100, width: 1536, height: 864 }, 'Overlay 应精准贴合去掉 MuMu 顶栏后的 16:9 安卓画面');
+  assert.equal(mumuRail._bounds.x, 200 + 1542 + 4, 'SideRail 应紧贴 MuMu 外框右侧');
+  assert.equal(mumuRail._bounds.y, 60, 'SideRail 顶边应与 MuMu 外框对齐');
+
+  // 切到第二个 MuMu 实例前台时自动无缝换绑
+  watchers.get('462500').onSample({
+    exists: true, visible: true, minimized: false, foreground: '462501',
+    x: 200, y: 60, width: 1542, height: 907,
+    client: { x: 203, y: 100, width: 1536, height: 864 },
+  });
+  await flush();
+  assert.equal(ctrl.getTargetWindow()?.hwnd, '462501', '切到另一 MuMu 实例前台时应自动换绑');
 
   ctrl.dispose();
   fs.rmSync(tmpDir, { recursive: true, force: true });
