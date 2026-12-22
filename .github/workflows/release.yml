@@ -478,7 +478,7 @@ jobs:
           }
 
       - name: Publish online incremental update feed to COS & R2 (optional, non-blocking)
-        if: ${{ steps.meta.outputs.draft != 'true' && steps.meta.outputs.dev_build != 'true' }}
+        if: ${{ steps.meta.outputs.draft != 'true' && steps.meta.outputs.dev_build != 'true' && steps.meta.outputs.prerelease != 'true' }}
         continue-on-error: true
         shell: pwsh
         env:

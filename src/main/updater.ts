@@ -3,7 +3,7 @@
  *
  * 职责边界：
  *   - 零外部 npm 依赖，仅使用 Node 内置 fetch / crypto / zlib / child_process；
- *   - 负责检查 latest.json、SemVer 与 Electron 底座校验、清单差异计算、多源容错下载、
+ *   - 负责检查 latest.json、SemVer 与 Electron 底座校验、清单差异计算、多源容错流式下载、
  *     逐文件 SHA-256 强校验、本地 staging 与 plan.txt 生成、监听对局防打断保护、以及拉起 ak-updater.exe；
  *   - 与 Electron BrowserWindow / UI 解耦，便于单测全链路覆盖与 v0.3 新界面无冲突接线。
  */
@@ -19,6 +19,12 @@ export const DEFAULT_UPDATE_LATEST_URLS = [
   DEFAULT_UPDATE_LATEST_URL,
   'https://arknights-live-1312864400.cos.ap-shanghai.myqcloud.com/stable/latest.json',
 ];
+
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+const WIN32_RESERVED_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 10_000;
 
 export interface AppManifestFileEntry {
   size: number;
@@ -148,7 +154,7 @@ export interface ApplyUpdateResult {
   runnerExe?: string;
 }
 
-// ── 纯工具函数（SemVer / 路径安全 / CRC32 / 内置 ZIP 解压）───────────────────
+// ── 纯工具函数（SemVer / URL 协议 / 路径安全 / CRC32 / 内置 ZIP 解压）─────────
 
 interface ParsedSemver {
   major: number;
@@ -199,14 +205,30 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+export function isAllowedUpdateUrl(raw: string): boolean {
+  if (typeof raw !== 'string' || !raw.trim()) return false;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol === 'https:') return true;
+    if (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '[::1]')) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function isSafeRelPath(rel: string): boolean {
   if (typeof rel !== 'string' || !rel || rel.length > 512) return false;
-  if (rel.startsWith('/') || rel.startsWith('\\') || rel.includes(':') || /[\x00-\x1f]/.test(rel)) {
+  if (rel.startsWith('/') || rel.startsWith('\\') || /[<>:"|?*\x00-\x1f]/.test(rel)) {
     return false;
   }
   const parts = rel.split(/[\\/]/);
   for (const seg of parts) {
     if (!seg || seg === '.' || seg === '..') return false;
+    if (seg.endsWith('.') || seg.endsWith(' ')) return false;
+    if (WIN32_RESERVED_NAME_RE.test(seg)) return false;
   }
   return true;
 }
@@ -236,33 +258,54 @@ function crc32Buffer(buf: Buffer): number {
 }
 
 /**
- * 纯 Node ZIP 解包器（兼容 build-patch.js 产出的 STORE/DEFLATE + UTF-8 文件名 ZIP，附带 CRC32 与路径穿越校验）。
+ * 纯 Node ZIP 解包器（兼容 build-patch.js 产出的 STORE/DEFLATE + UTF-8 文件名 ZIP，
+ * 附带 EOCD 注释边界校验、ZIP64/加密/重名拒绝、单文件与总解压上限防炸弹、CRC32 与路径穿越校验）。
  */
-export function extractZipEntries(zipBuf: Buffer): Map<string, Buffer> {
+export function extractZipEntries(
+  zipBuf: Buffer,
+  limits: { maxEntryBytes?: number; maxTotalBytes?: number; maxEntries?: number } = {},
+): Map<string, Buffer> {
+  const maxEntryBytes = limits.maxEntryBytes ?? MAX_ZIP_ENTRY_BYTES;
+  const maxTotalBytes = limits.maxTotalBytes ?? MAX_ZIP_TOTAL_BYTES;
+  const maxEntries = limits.maxEntries ?? MAX_ZIP_ENTRIES;
+
   if (zipBuf.length < 22) throw new Error('ZIP 文件损坏（长度不足）');
   let eocdOffset = -1;
   const minOffset = Math.max(0, zipBuf.length - 65557);
   for (let i = zipBuf.length - 22; i >= minOffset; i--) {
     if (zipBuf.readUInt32LE(i) === 0x06054b50) {
-      eocdOffset = i;
-      break;
+      const commentLen = zipBuf.readUInt16LE(i + 20);
+      if (i + 22 + commentLen === zipBuf.length) {
+        eocdOffset = i;
+        break;
+      }
     }
   }
-  if (eocdOffset < 0) throw new Error('ZIP 文件缺少中央目录结束记录（EOCD）');
+  if (eocdOffset < 0) throw new Error('ZIP 文件缺少合法中央目录结束记录（EOCD）');
 
   const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
   const centralSize = zipBuf.readUInt32LE(eocdOffset + 12);
   const centralOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+  if (totalEntries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
+    throw new Error('不支持 ZIP64 格式压缩包');
+  }
+  if (totalEntries > maxEntries) {
+    throw new Error(`ZIP 条目数超限 (${totalEntries} > ${maxEntries})`);
+  }
   if (centralOffset + centralSize > eocdOffset) {
     throw new Error('ZIP 中央目录越界');
   }
 
   const out = new Map<string, Buffer>();
+  const seenLower = new Set<string>();
+  let cumulativeBytes = 0;
   let cursor = centralOffset;
+
   for (let i = 0; i < totalEntries; i++) {
     if (cursor + 46 > centralOffset + centralSize) throw new Error('ZIP 中央目录项截断');
     if (zipBuf.readUInt32LE(cursor) !== 0x02014b50) throw new Error('ZIP 中央目录签名无效');
 
+    const flags = zipBuf.readUInt16LE(cursor + 8);
     const method = zipBuf.readUInt16LE(cursor + 10);
     const expectedCrc = zipBuf.readUInt32LE(cursor + 16);
     const compSize = zipBuf.readUInt32LE(cursor + 20);
@@ -272,12 +315,35 @@ export function extractZipEntries(zipBuf: Buffer): Map<string, Buffer> {
     const commentLen = zipBuf.readUInt16LE(cursor + 32);
     const localOffset = zipBuf.readUInt32LE(cursor + 42);
 
+    const entryEnd = cursor + 46 + nameLen + extraLen + commentLen;
+    if (entryEnd > centralOffset + centralSize) {
+      throw new Error('ZIP 中央目录文件名或扩展区越界');
+    }
+
     const rawName = zipBuf.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8').replace(/\\/g, '/');
-    cursor += 46 + nameLen + extraLen + commentLen;
+    cursor = entryEnd;
 
     if (rawName.endsWith('/')) continue;
+    if ((flags & 0x0001) !== 0) {
+      throw new Error(`不支持加密 ZIP 条目: ${rawName}`);
+    }
+    if (compSize === 0xffffffff || uncompSize === 0xffffffff || localOffset === 0xffffffff) {
+      throw new Error(`不支持 ZIP64 条目: ${rawName}`);
+    }
     if (!isSafeRelPath(rawName)) {
       throw new Error(`ZIP 包含非法路径条目: ${rawName}`);
+    }
+    const lowerName = rawName.toLowerCase();
+    if (seenLower.has(lowerName)) {
+      throw new Error(`ZIP 包含重复或大小写冲突条目: ${rawName}`);
+    }
+    seenLower.add(lowerName);
+
+    if (uncompSize > maxEntryBytes) {
+      throw new Error(`ZIP 单文件解压体积超限 (${rawName}: ${uncompSize} > ${maxEntryBytes})`);
+    }
+    if (cumulativeBytes + uncompSize > maxTotalBytes) {
+      throw new Error(`ZIP 累计解压体积超限 (> ${maxTotalBytes})`);
     }
 
     if (localOffset + 30 > zipBuf.length || zipBuf.readUInt32LE(localOffset) !== 0x04034b50) {
@@ -292,9 +358,10 @@ export function extractZipEntries(zipBuf: Buffer): Map<string, Buffer> {
     const compSlice = zipBuf.subarray(dataStart, dataEnd);
     let data: Buffer;
     if (method === 0) {
+      if (compSize !== uncompSize) throw new Error(`ZIP STORE 条目长度不一致: ${rawName}`);
       data = Buffer.from(compSlice);
     } else if (method === 8) {
-      data = zlib.inflateRawSync(compSlice);
+      data = zlib.inflateRawSync(compSlice, { maxOutputLength: Math.min(uncompSize, maxEntryBytes) });
     } else {
       throw new Error(`ZIP 不支持的压缩方式 (${method}): ${rawName}`);
     }
@@ -304,33 +371,58 @@ export function extractZipEntries(zipBuf: Buffer): Map<string, Buffer> {
     if (crc32Buffer(data) !== expectedCrc) {
       throw new Error(`ZIP CRC32 校验失败: ${rawName}`);
     }
+    cumulativeBytes += data.length;
     out.set(rawName, data);
   }
   return out;
+}
+
+export function sanitizePortableZip(raw: UpdateFeed['portableZip']): UpdateFeed['portableZip'] | undefined {
+  if (!raw || !isAllowedUpdateUrl(raw.url)) return undefined;
+  const fallbackUrl = raw.fallbackUrl && isAllowedUpdateUrl(raw.fallbackUrl) ? raw.fallbackUrl.trim() : undefined;
+  return {
+    url: raw.url.trim(),
+    ...(fallbackUrl ? { fallbackUrl } : {}),
+    ...(typeof raw.size === 'number' && Number.isFinite(raw.size) ? { size: raw.size } : {}),
+    ...(typeof raw.sha256 === 'string' && SHA256_HEX_RE.test(raw.sha256) ? { sha256: raw.sha256.toLowerCase() } : {}),
+  };
 }
 
 export function normalizeFeedSources(feed: UpdateFeed): UpdateSource[] {
   const list: UpdateSource[] = [];
   if (Array.isArray(feed.sources)) {
     for (const s of feed.sources) {
-      if (s && s.id && s.manifestUrl && s.filesBaseUrl) {
+      if (
+        s &&
+        s.id &&
+        isAllowedUpdateUrl(s.manifestUrl) &&
+        isAllowedUpdateUrl(s.filesBaseUrl)
+      ) {
+        const patchZipUrl = s.patchZipUrl && isAllowedUpdateUrl(s.patchZipUrl) ? String(s.patchZipUrl).trim() : undefined;
         list.push({
           id: String(s.id),
           label: String(s.label || s.id),
           manifestUrl: String(s.manifestUrl).trim(),
           filesBaseUrl: String(s.filesBaseUrl).trim().replace(/\/+$/, ''),
-          ...(s.patchZipUrl ? { patchZipUrl: String(s.patchZipUrl).trim() } : {}),
+          ...(patchZipUrl ? { patchZipUrl } : {}),
         });
       }
     }
   }
-  if (list.length === 0 && feed.manifestUrl && feed.filesBaseUrl) {
+  if (
+    list.length === 0 &&
+    feed.manifestUrl &&
+    feed.filesBaseUrl &&
+    isAllowedUpdateUrl(feed.manifestUrl) &&
+    isAllowedUpdateUrl(feed.filesBaseUrl)
+  ) {
+    const patchZipUrl = feed.patchZip?.url && isAllowedUpdateUrl(feed.patchZip.url) ? String(feed.patchZip.url).trim() : undefined;
     list.push({
       id: 'default',
       label: '默认更新源',
       manifestUrl: String(feed.manifestUrl).trim(),
       filesBaseUrl: String(feed.filesBaseUrl).trim().replace(/\/+$/, ''),
-      ...(feed.patchZip?.url ? { patchZipUrl: String(feed.patchZip.url).trim() } : {}),
+      ...(patchZipUrl ? { patchZipUrl } : {}),
     });
   }
   return list;
@@ -344,13 +436,19 @@ export function computeManifestDiff(
   const localFiles = localManifest?.files || {};
   const remoteFiles = remoteManifest.files || {};
   const changed: ManifestDiffItem[] = [];
+  const seenRemoteLower = new Set<string>();
   let changedBytes = 0;
 
   for (const [rel, meta] of Object.entries(remoteFiles)) {
     if (!isSafeRelPath(rel)) {
       throw new Error(`远端清单包含非法路径: ${rel}`);
     }
-    if (!meta || typeof meta.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(meta.sha256)) {
+    const lower = rel.toLowerCase();
+    if (seenRemoteLower.has(lower)) {
+      throw new Error(`远端清单包含 Windows 大小写冲突路径: ${rel}`);
+    }
+    seenRemoteLower.add(lower);
+    if (!meta || typeof meta.sha256 !== 'string' || !SHA256_HEX_RE.test(meta.sha256)) {
       throw new Error(`远端清单缺少有效 sha256: ${rel}`);
     }
     const localEntry = localFiles[rel];
@@ -372,6 +470,13 @@ export function computeManifestDiff(
   removed.sort();
 
   return { changed, removed, changedBytes };
+}
+
+function assertSingleLineValue(label: string, val: string): string {
+  if (/[\r\n\0]/.test(val)) {
+    throw new Error(`更新计划字段 ${label} 包含非法换行或空字符`);
+  }
+  return val;
 }
 
 export function formatUpdatePlan(opts: {
@@ -399,24 +504,40 @@ export function formatUpdatePlan(opts: {
     ...(opts.retryDelayMs ? [`RETRY_DELAY_MS=${opts.retryDelayMs}`] : []),
     `RESTART_ON_FAIL=${opts.restartOnFail ? '1' : '0'}`,
     `CLEANUP_STAGE=${opts.cleanupStage === false ? '0' : '1'}`,
-    `RESOURCES_DIR=${path.resolve(opts.resourcesDir)}`,
-    `STAGE_DIR=${path.resolve(opts.stageDir)}`,
-    `BACKUP_DIR=${path.resolve(opts.backupDir)}`,
+    `RESOURCES_DIR=${assertSingleLineValue('RESOURCES_DIR', path.resolve(opts.resourcesDir))}`,
+    `STAGE_DIR=${assertSingleLineValue('STAGE_DIR', path.resolve(opts.stageDir))}`,
+    `BACKUP_DIR=${assertSingleLineValue('BACKUP_DIR', path.resolve(opts.backupDir))}`,
   ];
-  if (opts.restartExe) lines.push(`RESTART_EXE=${path.resolve(opts.restartExe)}`);
+  if (opts.restartExe) lines.push(`RESTART_EXE=${assertSingleLineValue('RESTART_EXE', path.resolve(opts.restartExe))}`);
   for (const arg of opts.restartArgs || []) {
-    if (arg) lines.push(`RESTART_ARG=${arg}`);
+    if (arg) lines.push(`RESTART_ARG=${assertSingleLineValue('RESTART_ARG', arg)}`);
   }
-  if (opts.logFile) lines.push(`LOG_FILE=${path.resolve(opts.logFile)}`);
-  if (opts.statusFile) lines.push(`STATUS_FILE=${path.resolve(opts.statusFile)}`);
+  if (opts.logFile) lines.push(`LOG_FILE=${assertSingleLineValue('LOG_FILE', path.resolve(opts.logFile))}`);
+  if (opts.statusFile) lines.push(`STATUS_FILE=${assertSingleLineValue('STATUS_FILE', path.resolve(opts.statusFile))}`);
 
-  for (const rel of opts.applyFiles) {
-    if (!isSafeRelPath(rel)) throw new Error(`更新计划包含非法 APPLY 路径: ${rel}`);
-    lines.push(`APPLY=${rel.replace(/\\/g, '/')}`);
-  }
+  // 严格先 REMOVE、再普通 APPLY、最后 APPLY=app-manifest.json：
+  // 1) 在 Windows 大小写不敏感 NTFS 上，避免仅改大小写重命名时后面的 REMOVE 误删刚写入的新文件；
+  // 2) 确保 app-manifest.json 始终作为最后一步事务提交标记写入。
   for (const rel of opts.removeFiles) {
     if (!isSafeRelPath(rel)) throw new Error(`更新计划包含非法 REMOVE 路径: ${rel}`);
-    lines.push(`REMOVE=${rel.replace(/\\/g, '/')}`);
+    lines.push(`REMOVE=${assertSingleLineValue('REMOVE', rel.replace(/\\/g, '/'))}`);
+  }
+  const normalApply: string[] = [];
+  let hasManifestApply = false;
+  for (const rel of opts.applyFiles) {
+    if (!isSafeRelPath(rel)) throw new Error(`更新计划包含非法 APPLY 路径: ${rel}`);
+    const norm = rel.replace(/\\/g, '/');
+    if (norm.toLowerCase() === 'app-manifest.json') {
+      hasManifestApply = true;
+    } else {
+      normalApply.push(norm);
+    }
+  }
+  for (const rel of normalApply) {
+    lines.push(`APPLY=${assertSingleLineValue('APPLY', rel)}`);
+  }
+  if (hasManifestApply) {
+    lines.push('APPLY=app-manifest.json');
   }
   return `${lines.join('\n')}\n`;
 }
@@ -445,6 +566,9 @@ export class UpdaterService extends EventEmitter {
   private sources: UpdateSource[] = [];
   private preferredSourceIdx = 0;
   private downloadAbort: AbortController | null = null;
+  private downloadCancelledByUser = false;
+  private inFlightCheck: Promise<UpdateState> | null = null;
+  private inFlightDownload: Promise<UpdateState> | null = null;
 
   constructor(options: UpdaterServiceOptions) {
     super();
@@ -454,12 +578,13 @@ export class UpdaterService extends EventEmitter {
     this.timeoutMs = options.timeoutMs ?? 25_000;
     this.concurrency = Math.max(1, options.concurrency ?? 4);
     const envUrl = process.env.AK_UPDATE_URL?.trim();
-    this.latestUrls =
+    const rawLatestUrls =
       options.latestUrls && options.latestUrls.length > 0
         ? options.latestUrls
         : envUrl
           ? [envUrl]
           : [...DEFAULT_UPDATE_LATEST_URLS];
+    this.latestUrls = rawLatestUrls.filter((u) => isAllowedUpdateUrl(u));
 
     this.state = {
       status: 'idle',
@@ -508,8 +633,9 @@ export class UpdaterService extends EventEmitter {
     signal?: AbortSignal,
     onChunk?: (chunkBytes: number) => void,
   ): Promise<Buffer> {
+    if (signal?.aborted) throw new Error('已取消更新下载');
     const connectTimeoutMs = Math.min(this.timeoutMs, 15_000);
-    const idleTimeoutMs = Math.max(this.timeoutMs, 20_000);
+    const idleTimeoutMs = this.timeoutMs;
     const ac = new AbortController();
     let timer = setTimeout(() => ac.abort(new Error(`连接超时 (${connectTimeoutMs}ms)`)), connectTimeoutMs);
     const resetIdle = () => {
@@ -518,9 +644,11 @@ export class UpdaterService extends EventEmitter {
     };
     const onOuterAbort = () => ac.abort(signal?.reason);
     signal?.addEventListener('abort', onOuterAbort, { once: true });
+    let activeReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     try {
       const res = await this.fetchFn(url, { method: 'GET', signal: ac.signal });
       if (!res.ok) {
+        await res.body?.cancel().catch(() => {});
         throw new Error(`HTTP ${res.status}`);
       }
       if (!res.body || typeof res.body.getReader !== 'function') {
@@ -531,6 +659,7 @@ export class UpdaterService extends EventEmitter {
       }
       resetIdle();
       const reader = res.body.getReader();
+      activeReader = reader;
       const chunks: Buffer[] = [];
       let total = 0;
       while (true) {
@@ -542,7 +671,14 @@ export class UpdaterService extends EventEmitter {
         total += piece.length;
         onChunk?.(piece.length);
       }
+      activeReader = null;
       return Buffer.concat(chunks, total);
+    } catch (err) {
+      if (activeReader) {
+        await activeReader.cancel().catch(() => {});
+        activeReader = null;
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onOuterAbort);
@@ -554,10 +690,13 @@ export class UpdaterService extends EventEmitter {
    */
   private async fetchFromSources(
     buildUrl: (src: UpdateSource) => string | null,
-    expectedSha256?: string,
+    expectedSha256: string,
     signal?: AbortSignal,
     onProgressBytes?: (receivedBytes: number) => void,
   ): Promise<{ buf: Buffer; source: UpdateSource }> {
+    if (!SHA256_HEX_RE.test(expectedSha256)) {
+      throw new Error('缺少合法的 SHA-256 校验值');
+    }
     if (this.sources.length === 0) throw new Error('更新源列表为空');
     const errors: string[] = [];
     const total = this.sources.length;
@@ -568,20 +707,19 @@ export class UpdaterService extends EventEmitter {
       const idx = (startIdx + offset) % total;
       const src = this.sources[idx];
       const url = buildUrl(src);
-      if (!url) continue;
+      if (!url || !isAllowedUpdateUrl(url)) continue;
       let received = 0;
       try {
         const buf = await this.fetchBuffer(url, signal, (n) => {
           received += n;
           onProgressBytes?.(received);
         });
-        if (expectedSha256) {
-          const actual = sha256Buffer(buf);
-          if (actual !== expectedSha256.toLowerCase()) {
-            throw new Error(`SHA-256 校验失败 (got ${actual.slice(0, 10)}...)`);
-          }
+        const actual = sha256Buffer(buf);
+        if (actual !== expectedSha256.toLowerCase()) {
+          throw new Error(`SHA-256 校验失败 (got ${actual.slice(0, 10)}...)`);
         }
-        if (idx !== this.preferredSourceIdx) {
+        // 仅当本次确实从当前优选源出发发生回退时才更新 preferredSourceIdx，避免并发慢请求把已切好的源翻回去
+        if (offset > 0 && startIdx === this.preferredSourceIdx) {
           this.preferredSourceIdx = idx;
           this.setState({ activeSourceId: src.id, activeSourceLabel: src.label });
         } else if (!this.state.activeSourceId) {
@@ -599,13 +737,23 @@ export class UpdaterService extends EventEmitter {
   }
 
   private async fetchLatestFeed(): Promise<UpdateFeed> {
+    if (this.latestUrls.length === 0) {
+      throw new Error('未配置合法的 HTTPS 更新入口 URL');
+    }
     const errors: string[] = [];
     for (const url of this.latestUrls) {
       try {
         const buf = await this.fetchBuffer(url);
         const feed = JSON.parse(buf.toString('utf8')) as UpdateFeed;
-        if (!feed || feed.schemaVersion !== 1 || !feed.version || !feed.electronVersion) {
-          throw new Error('latest.json 格式不合法');
+        if (
+          !feed ||
+          feed.schemaVersion !== 1 ||
+          !feed.version ||
+          !feed.electronVersion ||
+          typeof feed.manifestSha256 !== 'string' ||
+          !SHA256_HEX_RE.test(feed.manifestSha256)
+        ) {
+          throw new Error('latest.json 格式不合法或缺少有效 manifestSha256');
         }
         return feed;
       } catch (err) {
@@ -619,14 +767,27 @@ export class UpdaterService extends EventEmitter {
    * 1. 检查更新：比对版本与 Electron 底座，拉取远端清单并计算精确差异。
    */
   async checkForUpdates(): Promise<UpdateState> {
+    if (this.inFlightCheck) return this.inFlightCheck;
     if (this.state.status === 'downloading' || this.state.status === 'applying') {
       return this.getState();
     }
+
+    const task = this.doCheckForUpdates();
+    this.inFlightCheck = task;
+    try {
+      return await task;
+    } finally {
+      if (this.inFlightCheck === task) this.inFlightCheck = null;
+    }
+  }
+
+  private async doCheckForUpdates(): Promise<UpdateState> {
     this.setState({
       status: 'checking',
       error: undefined,
       deferredReason: undefined,
       fullRequiredReason: undefined,
+      stagedPlanPath: undefined,
     });
 
     try {
@@ -637,6 +798,7 @@ export class UpdaterService extends EventEmitter {
 
       const checkedAt = new Date().toISOString();
       const notes = Array.isArray(feed.releaseNotes) ? feed.releaseNotes.map(String) : [];
+      const portableZip = sanitizePortableZip(feed.portableZip);
       const cmp = compareSemver(feed.version, this.opts.currentVersion);
       if (cmp <= 0) {
         return this.setState({
@@ -645,7 +807,7 @@ export class UpdaterService extends EventEmitter {
           targetElectronVersion: feed.electronVersion,
           publishedAt: feed.publishedAt,
           releaseNotes: notes,
-          portableZip: feed.portableZip,
+          portableZip,
           checkedAt,
         });
       }
@@ -658,7 +820,7 @@ export class UpdaterService extends EventEmitter {
           targetElectronVersion: feed.electronVersion,
           publishedAt: feed.publishedAt,
           releaseNotes: notes,
-          portableZip: feed.portableZip,
+          portableZip,
           fullRequiredReason: `新版 Electron 运行时已由 ${this.opts.electronVersion} 升级至 ${feed.electronVersion}，需要下载完整便携包更新`,
           checkedAt,
         });
@@ -670,7 +832,7 @@ export class UpdaterService extends EventEmitter {
           targetElectronVersion: feed.electronVersion,
           publishedAt: feed.publishedAt,
           releaseNotes: notes,
-          portableZip: feed.portableZip,
+          portableZip,
           fullRequiredReason: `当前版本 v${this.opts.currentVersion} 低于在线增量更新最低基线 v${feed.minAutoUpdateVersion}，请先下载完整便携包升级一次`,
           checkedAt,
         });
@@ -710,7 +872,7 @@ export class UpdaterService extends EventEmitter {
         bytesDone: 0,
         percent: 0,
         removedCount: diff.removed.length,
-        portableZip: feed.portableZip,
+        portableZip,
         checkedAt,
       });
     } catch (err) {
@@ -725,14 +887,19 @@ export class UpdaterService extends EventEmitter {
   }
 
   private shouldUsePatchZip(feed: UpdateFeed, diff: ManifestDiff): boolean {
-    if (!feed.patchZip || !feed.patchZip.sha256 || !feed.patchZip.size) return false;
-    const hasPatchUrl = this.sources.some((s) => Boolean(s.patchZipUrl)) || Boolean(feed.patchZip.url);
+    if (!feed.patchZip || !SHA256_HEX_RE.test(feed.patchZip.sha256 || '') || !(feed.patchZip.size > 0)) {
+      return false;
+    }
+    const hasPatchUrl =
+      this.sources.some((s) => Boolean(s.patchZipUrl)) ||
+      Boolean(feed.patchZip.url && isAllowedUpdateUrl(feed.patchZip.url));
     if (!hasPatchUrl) return false;
     return diff.changed.length > 35 && feed.patchZip.size < diff.changedBytes * 0.85;
   }
 
   cancelDownload(): void {
     if (this.downloadAbort) {
+      this.downloadCancelledByUser = true;
       this.downloadAbort.abort(new Error('用户取消下载'));
       this.downloadAbort = null;
     }
@@ -743,9 +910,22 @@ export class UpdaterService extends EventEmitter {
    *    并落盘至 staging 目录和生成 ak-updater.exe 所需 plan.txt。
    */
   async downloadUpdate(): Promise<UpdateState> {
+    if (this.inFlightDownload) return this.inFlightDownload;
+    if (this.state.status === 'applying') return this.getState();
     if (this.state.status === 'ready' && this.state.stagedPlanPath && fs.existsSync(this.state.stagedPlanPath)) {
       return this.getState();
     }
+
+    const task = this.doDownloadUpdate();
+    this.inFlightDownload = task;
+    try {
+      return await task;
+    } finally {
+      if (this.inFlightDownload === task) this.inFlightDownload = null;
+    }
+  }
+
+  private async doDownloadUpdate(): Promise<UpdateState> {
     if (!this.latestFeed || !this.remoteManifest || !this.remoteManifestBuf || !this.pendingDiff) {
       const checked = await this.checkForUpdates();
       if (checked.status !== 'available') return checked;
@@ -758,6 +938,7 @@ export class UpdaterService extends EventEmitter {
 
     const ac = new AbortController();
     this.downloadAbort = ac;
+    this.downloadCancelledByUser = false;
 
     const verDirName = `v${feed.version}`;
     const stagingRoot = path.join(this.opts.updatesDir, 'staging', verDirName);
@@ -783,6 +964,7 @@ export class UpdaterService extends EventEmitter {
       bytesDone: 0,
       percent: 0,
       error: undefined,
+      stagedPlanPath: undefined,
     });
 
     const writeStagedFile = (rel: string, data: Buffer) => {
@@ -797,18 +979,19 @@ export class UpdaterService extends EventEmitter {
       if (usePatchZip && feed.patchZip) {
         let lastEmitAt = 0;
         const { buf: zipBuf } = await this.fetchFromSources(
-          (s) => s.patchZipUrl || feed.patchZip?.url || null,
+          (s) => s.patchZipUrl || (feed.patchZip?.url && isAllowedUpdateUrl(feed.patchZip.url) ? feed.patchZip.url : null),
           feed.patchZip.sha256,
           ac.signal,
           (received) => {
             const now = Date.now();
             if (now - lastEmitAt >= 120) {
               lastEmitAt = now;
-              const pct = Math.min(95, Math.round((received / Math.max(1, totalBytes)) * 95));
+              const pct = Math.min(85, Math.round((received / Math.max(1, totalBytes)) * 85));
               this.setState({ bytesDone: received, percent: pct });
             }
           },
         );
+        if (ac.signal.aborted) throw new Error('已取消更新下载');
         bytesDone = zipBuf.length;
         const zipEntries = extractZipEntries(zipBuf);
         const stillMissing: ManifestDiffItem[] = [];
@@ -826,12 +1009,13 @@ export class UpdaterService extends EventEmitter {
         this.setState({
           filesDone,
           bytesDone,
-          percent: remaining.length === 0 ? 99 : Math.min(90, Math.round((filesDone / Math.max(1, totalFiles)) * 90)),
+          percent: remaining.length === 0 ? 99 : 85,
         });
       }
 
       if (remaining.length > 0) {
-        // 按 sha256 去重下载，同一哈希多个路径只下一次
+        const backfillTotal = remaining.length;
+        let backfillDone = 0;
         const byHash = new Map<string, ManifestDiffItem[]>();
         for (const item of remaining) {
           const arr = byHash.get(item.sha256);
@@ -852,19 +1036,25 @@ export class UpdaterService extends EventEmitter {
                 hash,
                 ac.signal,
               );
+              if (ac.signal.aborted) throw new Error('已取消更新下载');
               for (const it of items) {
                 writeStagedFile(it.rel, buf);
                 filesDone++;
+                backfillDone++;
                 if (!usePatchZip) bytesDone += buf.length;
               }
-              const pct = Math.min(99, Math.round((bytesDone / Math.max(1, totalBytes)) * 100));
+              const pct = usePatchZip
+                ? Math.min(99, 85 + Math.round((backfillDone / Math.max(1, backfillTotal)) * 14))
+                : Math.min(99, Math.round((bytesDone / Math.max(1, totalBytes)) * 100));
               this.setState({ filesDone, bytesDone, percent: pct });
             }
           }),
         );
       }
 
-      // 写入已校验的 app-manifest.json，作为更新计划的最后一个 APPLY 文件
+      if (ac.signal.aborted) throw new Error('已取消更新下载');
+
+      // 写入已校验的 app-manifest.json，并由 formatUpdatePlan 保证其作为最后一步 APPLY
       writeStagedFile('app-manifest.json', remoteManifestBuf);
 
       const applyFiles = [...diff.changed.map((c) => c.rel), 'app-manifest.json'];
@@ -896,8 +1086,21 @@ export class UpdaterService extends EventEmitter {
         stagedPlanPath: planPath,
       });
     } catch (err) {
+      const wasCancelled = this.downloadCancelledByUser || ac.signal.aborted;
       this.downloadAbort = null;
+      this.downloadCancelledByUser = false;
       fs.rmSync(stagingRoot, { recursive: true, force: true });
+      if (wasCancelled) {
+        this.log('info', '用户取消了更新下载');
+        return this.setState({
+          status: 'available',
+          filesDone: 0,
+          bytesDone: 0,
+          percent: 0,
+          stagedPlanPath: undefined,
+          error: undefined,
+        });
+      }
       const msg = err instanceof Error ? err.message : String(err);
       this.log('error', '下载更新失败', { error: msg });
       return this.setState({
@@ -907,10 +1110,27 @@ export class UpdaterService extends EventEmitter {
     }
   }
 
+  private pruneOldRunners(): void {
+    try {
+      if (!fs.existsSync(this.opts.updatesDir)) return;
+      for (const name of fs.readdirSync(this.opts.updatesDir)) {
+        if (/^ak-updater-runner(?:-\d+(?:-\d+)?)?\.exe$/i.test(name)) {
+          try {
+            fs.unlinkSync(path.join(this.opts.updatesDir, name));
+          } catch {
+            /* 若旧 runner 仍在退出占用则跳过 */
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
   /**
    * 3. 应用已暂存更新并重启：
    *    - 若当前正在监听对局，拒绝强退并返回 deferred 提示；
-   *    - 将 bin/ak-updater.exe 复制到 updatesDir/ak-updater-runner.exe 后再启动，支持更新器自身热替换。
+   *    - 将 bin/ak-updater.exe 复制为唯一命名的 runner 后再启动，支持更新器自身热替换并避开文件锁冲突。
    */
   applyAndRestart(): ApplyUpdateResult {
     if (this.state.status !== 'ready' || !this.state.stagedPlanPath || !fs.existsSync(this.state.stagedPlanPath)) {
@@ -930,23 +1150,49 @@ export class UpdaterService extends EventEmitter {
       return { ok: false, reason };
     }
 
-    fs.mkdirSync(this.opts.updatesDir, { recursive: true });
-    const runnerExe = path.join(this.opts.updatesDir, 'ak-updater-runner.exe');
-    fs.copyFileSync(this.opts.updaterExe, runnerExe);
+    let runnerExe = '';
+    try {
+      fs.mkdirSync(this.opts.updatesDir, { recursive: true });
+      this.pruneOldRunners();
+      runnerExe = path.join(this.opts.updatesDir, `ak-updater-runner-${Date.now()}-${process.pid}.exe`);
+      fs.copyFileSync(this.opts.updaterExe, runnerExe);
+    } catch (err) {
+      const reason = `准备更新执行器失败: ${err instanceof Error ? err.message : String(err)}`;
+      this.log('error', reason);
+      this.setState({ status: 'error', error: reason });
+      return { ok: false, reason };
+    }
 
-    const child = this.spawnFn(runnerExe, ['--plan', this.state.stagedPlanPath], {
-      detached: true,
-      windowsHide: true,
-      stdio: 'ignore',
-    });
-    if (typeof child.unref === 'function') child.unref();
+    try {
+      const child = this.spawnFn(runnerExe, ['--plan', this.state.stagedPlanPath], {
+        detached: true,
+        windowsHide: true,
+        stdio: 'ignore',
+      });
+      if (child && typeof child.once === 'function') {
+        child.once('error', (err) => {
+          this.log('error', '更新执行器启动异常', { error: String(err) });
+        });
+      }
+      if (this.spawnFn === spawn && !child?.pid) {
+        const reason = '启动内置更新程序失败（未获得子进程 PID）';
+        this.setState({ status: 'error', error: reason });
+        return { ok: false, reason };
+      }
+      if (child && typeof child.unref === 'function') child.unref();
 
-    this.setState({ status: 'applying', deferredReason: undefined });
-    this.opts.quitApp?.();
-    return {
-      ok: true,
-      planPath: this.state.stagedPlanPath,
-      runnerExe,
-    };
+      this.setState({ status: 'applying', deferredReason: undefined });
+      this.opts.quitApp?.();
+      return {
+        ok: true,
+        planPath: this.state.stagedPlanPath,
+        runnerExe,
+      };
+    } catch (err) {
+      const reason = `启动内置更新程序失败: ${err instanceof Error ? err.message : String(err)}`;
+      this.log('error', reason);
+      this.setState({ status: 'error', error: reason });
+      return { ok: false, reason };
+    }
   }
 }

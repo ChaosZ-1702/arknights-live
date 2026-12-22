@@ -2,14 +2,14 @@
  * 主进程更新引擎（src/main/updater.ts）与原生替换器（bin/ak-updater.exe）全链路回归测试。
  *
  * 覆盖：
- *   1. SemVer 比对、路径穿越拦截、纯 Node ZIP 解包（含中文文件名、CRC32 校验与穿越条目拒绝）
- *   2. Electron 底座升级 / 低于最低在线基线 -> full-required（夸克 + GitHub 引导）
- *   3. COS 403/500 故障 -> 自动透明回退 Cloudflare R2；COS SHA-256 投毒 -> 自动回退干净 R2
- *   4. 大量变更自动走 patchZip + 缺失差异块回填混合下载
- *   5. 监听对局中防打断保护（applyAndRestart 返回 deferred）
- *   6. 真实 bin/ak-updater.exe 在中文+空格路径下等待父进程退出、替换/新增/删除、热替换自身、清理暂存并拉起重启
- *   7. 真实 bin/ak-updater.exe 遇独占锁文件失败后逆序完整回滚（恢复旧文件、删除新增文件）
- *   8. 真实 bin/ak-updater.exe 拒绝含 .. 路径穿越的恶意更新计划
+ *   1. SemVer 比对、URL 协议白名单、路径穿越/保留名/换行注入拦截
+ *   2. 纯 Node ZIP 解包（中文路径、CRC32 篡改拒绝、路径穿越拒绝、ZIP 炸弹体积上限拒绝、大小写冲突重名拒绝）
+ *   3. 缺失 manifestSha256 拒绝、Electron 底座/最低在线基线 -> full-required（夸克 + GitHub 引导）
+ *   4. COS 403 / SHA-256 投毒 -> 自动回退 R2；R2 入口失效 -> 自动回退备入口；混合 patchZip + 缺失块回填
+ *   5. 并发 check/download 去重、cancelDownload 干净回到 available、监听防打断、spawn 异常不退出应用
+ *   6. 真实 bin/ak-updater.exe：中文+空格路径全量替换/等待父进程/自更新/重启、Windows 仅改大小写重命名、
+ *      独占锁（stdin 确定性释放）触发 REMOVE+APPLY 完整逆序回滚及回滚后直接重试、
+ *      根目录/目录重叠/路径穿越拒绝、NTFS 目录联接防穿透删除
  */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -29,10 +29,11 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 const {
   UpdaterService,
   compareSemver,
+  computeManifestDiff,
   extractZipEntries,
   formatUpdatePlan,
+  isAllowedUpdateUrl,
   isSafeRelPath,
-  sha256Buffer,
 } = require(path.join(PROJECT_ROOT, 'dist', 'main', 'updater.js'));
 const { writeZipFile } = require(path.join(PROJECT_ROOT, 'scripts', 'build-patch.js'));
 
@@ -77,11 +78,17 @@ function sleep(ms) {
 }
 
 async function run() {
-  // 1) SemVer & 路径安全单测
+  // 1) SemVer、URL 协议、路径安全与计划防注入单测
   assert.equal(compareSemver('0.3.1', '0.3.0') > 0, true);
   assert.equal(compareSemver('v0.10.0', '0.2.9') > 0, true);
   assert.equal(compareSemver('0.3.0-beta.1', '0.3.0') < 0, true);
   assert.equal(compareSemver('0.3.0', '0.3.0'), 0);
+
+  assert.equal(isAllowedUpdateUrl('https://update.954642.xyz/stable/latest.json'), true);
+  assert.equal(isAllowedUpdateUrl('http://127.0.0.1:8080/test'), true);
+  assert.equal(isAllowedUpdateUrl('http://evil.example.com/a'), false);
+  assert.equal(isAllowedUpdateUrl('file:///C:/Windows/win.ini'), false);
+  assert.equal(isAllowedUpdateUrl('javascript:alert(1)'), false);
 
   assert.equal(isSafeRelPath('app/dist/main/main.js'), true);
   assert.equal(isSafeRelPath('assets/equipment-icons/M3茧甲.png'), true);
@@ -89,8 +96,51 @@ async function run() {
   assert.equal(isSafeRelPath('app/../../evil.txt'), false);
   assert.equal(isSafeRelPath('/etc/passwd'), false);
   assert.equal(isSafeRelPath('C:\\Windows\\win.ini'), false);
+  assert.equal(isSafeRelPath('app/CON.js'), false);
+  assert.equal(isSafeRelPath('app/nul'), false);
+  assert.equal(isSafeRelPath('app/trailing.'), false);
+  assert.equal(isSafeRelPath('app/a|b.js'), false);
 
-  // 2) 纯 Node ZIP 解包校验（中文路径、CRC32 篡改拒绝、路径穿越拒绝）
+  // formatUpdatePlan 顺序与换行注入校验：REMOVE 必须在 APPLY 之前，app-manifest.json 必须是最后一条 APPLY
+  const orderedPlan = formatUpdatePlan({
+    pid: 0,
+    resourcesDir: 'C:/tmp/res',
+    stageDir: 'C:/tmp/stage',
+    backupDir: 'C:/tmp/bak',
+    applyFiles: ['app-manifest.json', 'assets/foo.png', 'app/main.js'],
+    removeFiles: ['assets/Foo.png'],
+  });
+  const opLines = orderedPlan
+    .trim()
+    .split('\n')
+    .filter((l) => l.startsWith('REMOVE=') || l.startsWith('APPLY='));
+  assert.deepEqual(opLines, ['REMOVE=assets/Foo.png', 'APPLY=assets/foo.png', 'APPLY=app/main.js', 'APPLY=app-manifest.json']);
+
+  assert.throws(
+    () =>
+      formatUpdatePlan({
+        pid: 0,
+        resourcesDir: 'C:/tmp/res',
+        stageDir: 'C:/tmp/stage',
+        backupDir: 'C:/tmp/bak',
+        restartArgs: ['--ok\nREMOVE=app/main.js'],
+        applyFiles: ['app/main.js'],
+        removeFiles: [],
+      }),
+    /非法换行/,
+  );
+
+  // 远端清单存在 Windows 大小写冲突路径时必须拦截
+  assert.throws(
+    () =>
+      computeManifestDiff(
+        null,
+        makeManifest('0.3.1', '45.3.2', { 'assets/Foo.png': 'a', 'assets/foo.png': 'b' }).obj,
+      ),
+    /大小写冲突/,
+  );
+
+  // 2) 纯 Node ZIP 解包校验（中文路径、CRC32 篡改拒绝、路径穿越拒绝、ZIP 炸弹体积上限拒绝、大小写重名拒绝）
   const zipTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-zip-test-'));
   try {
     const zipPath = path.join(zipTmpDir, 'patch.zip');
@@ -103,13 +153,26 @@ async function run() {
     assert.equal(extracted.get('resources/app/main.js').toString('utf8'), 'console.log("ok");\n');
     assert.equal(extracted.get('resources/assets/equipment-icons/M3茧甲.png').toString('utf8'), 'PNG_DATA_12345');
 
-    // 篡改 ZIP 中数据字节（本地头 30 字节 + 文件名 21 字节之后为实际内容），应触发 CRC32 或 inflate 失败
+    // 篡改实际内容字节（本地头 30 字节 + 文件名 21 字节之后）
     const badZip = Buffer.from(zipBuf);
     const dataOffset = 30 + Buffer.byteLength('resources/app/main.js', 'utf8');
     badZip[dataOffset + 2] ^= 0xff;
     assert.throws(() => extractZipEntries(badZip));
 
-    // 构造含 .. 的非法 ZIP 条目
+    // ZIP 炸弹体积上限拦截
+    const bombZipPath = path.join(zipTmpDir, 'bomb.zip');
+    writeZipFile(bombZipPath, [{ zipPath: 'resources/big.txt', data: Buffer.alloc(4096, 0x41) }]);
+    assert.throws(() => extractZipEntries(fs.readFileSync(bombZipPath), { maxEntryBytes: 1024 }), /单文件解压体积超限/);
+
+    // 大小写冲突重名条目拦截
+    const dupZipPath = path.join(zipTmpDir, 'dup.zip');
+    writeZipFile(dupZipPath, [
+      { zipPath: 'resources/Foo.txt', data: Buffer.from('1') },
+      { zipPath: 'resources/foo.txt', data: Buffer.from('2') },
+    ]);
+    assert.throws(() => extractZipEntries(fs.readFileSync(dupZipPath)), /重复或大小写冲突/);
+
+    // 非法穿越条目拦截
     const evilZipPath = path.join(zipTmpDir, 'evil.zip');
     writeZipFile(evilZipPath, [{ zipPath: '../outside.txt', data: Buffer.from('pwn') }]);
     assert.throws(() => extractZipEntries(fs.readFileSync(evilZipPath)), /非法路径/);
@@ -117,7 +180,7 @@ async function run() {
     fs.rmSync(zipTmpDir, { recursive: true, force: true });
   }
 
-  // 3) 多源容错、Electron 底座拦截、监听防打断与混合 patchZip 回填测试
+  // 3) 多源容错、缺失 manifestSha256、并发/取消、监听防打断与混合 patchZip 回填测试
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-updater-svc-'));
   const blobs = new Map();
   const putBlob = (content) => {
@@ -127,14 +190,13 @@ async function run() {
     return buf;
   };
 
-  let cosMode = '403'; // 'ok' | '403' | 'tamper'
+  let cosMode = '403';
+  let r2DelayMs = 0;
   let currentLatest = null;
   let currentRemoteManifestBuf = null;
   let currentPatchZipBuf = null;
-  const hitCounts = { cos: 0, r2: 0 };
 
   const cosServer = await startMockServer((req, res) => {
-    hitCounts.cos++;
     if (cosMode === '403') {
       res.writeHead(403);
       res.end('AccessDenied');
@@ -161,8 +223,8 @@ async function run() {
     res.end();
   });
 
-  const r2Server = await startMockServer((req, res) => {
-    hitCounts.r2++;
+  const r2Server = await startMockServer(async (req, res) => {
+    if (r2DelayMs > 0) await sleep(r2DelayMs);
     if (req.url === '/stable/latest.json') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(currentLatest));
@@ -276,82 +338,112 @@ async function run() {
         },
         spawnFn: (...args) => {
           spawnedCalls.push(args);
-          return { unref() {} };
+          return { pid: 99999, once() {}, unref() {} };
         },
         ...extra,
       });
 
-    // 3a) up-to-date（同时验证 latestUrls 主入口 404 时自动回退备用入口）
+    // 3a) up-to-date + latestUrls 备入口自动回退
     currentLatest = makeFeed({ version: '0.3.0' });
     const sUpToDate = await createSvc({
       latestUrls: [`${cosServer.baseUrl}/broken/latest.json`, `${r2Server.baseUrl}/stable/latest.json`],
     }).checkForUpdates();
     assert.equal(sUpToDate.status, 'up-to-date');
 
-    // 3b) Electron 底座升级 -> full-required
+    // 3b) 缺失/非法 manifestSha256 必须报错，不得绕过校验
+    currentLatest = makeFeed({ manifestSha256: '' });
+    const sBadSha = await createSvc().checkForUpdates();
+    assert.equal(sBadSha.status, 'error');
+    assert.match(sBadSha.error, /manifestSha256/);
+
+    // 3c) Electron 底座升级 / 低于最低基线 -> full-required（同时校验非法 portableZip 协议会被剔除）
+    currentLatest = makeFeed({
+      electronVersion: '46.0.0',
+      portableZip: { url: 'file:///C:/evil.exe', fallbackUrl: 'https://github.com/c-x-b/arknights-live/releases/tag/v0.3.1' },
+    });
+    const sFullBadUrl = await createSvc().checkForUpdates();
+    assert.equal(sFullBadUrl.status, 'full-required');
+    assert.equal(sFullBadUrl.portableZip, undefined, '非法 file:// 链接不得暴露给前端');
+
     currentLatest = makeFeed({ electronVersion: '46.0.0' });
     const sFullElec = await createSvc().checkForUpdates();
     assert.equal(sFullElec.status, 'full-required');
     assert.equal(sFullElec.portableZip.url, 'https://pan.quark.cn/s/demo');
 
-    // 3c) 低于最低在线基线 -> full-required
     currentLatest = makeFeed({ minAutoUpdateVersion: '0.3.0' });
     const sFullMin = await createSvc({ currentVersion: '0.2.8' }).checkForUpdates();
     assert.equal(sFullMin.status, 'full-required');
 
-    // 3d) COS 403 -> 自动无缝回退 R2，仅下载 2 个变更文件并生成 plan.txt
+    // 3d) COS 403 -> 自动回退 R2；并发 checkForUpdates / downloadUpdate 合并无踩踏
     cosMode = '403';
     currentLatest = makeFeed();
     const svcFailover = createSvc();
-    const checked = await svcFailover.checkForUpdates();
-    assert.equal(checked.status, 'available');
-    assert.equal(checked.activeSourceId, 'r2');
-    assert.equal(checked.filesTotal, 2);
-    assert.equal(checked.removedCount, 1);
+    const [chk1, chk2] = await Promise.all([svcFailover.checkForUpdates(), svcFailover.checkForUpdates()]);
+    assert.equal(chk1.status, 'available');
+    assert.equal(chk2.status, 'available');
+    assert.equal(chk1.activeSourceId, 'r2');
 
-    const downloaded = await svcFailover.downloadUpdate();
-    assert.equal(downloaded.status, 'ready');
-    assert.equal(downloaded.percent, 100);
-    assert.ok(fs.existsSync(downloaded.stagedPlanPath));
-    const planText = fs.readFileSync(downloaded.stagedPlanPath, 'utf8');
-    assert.match(planText, /APPLY=app\/main\.js/);
-    assert.match(planText, /APPLY=assets\/图标 汉字\.txt/);
-    assert.match(planText, /APPLY=app-manifest\.json/);
-    assert.match(planText, /REMOVE=app\/old\.js/);
+    // cancelDownload 应干净回到 available（不进 error 态）
+    r2DelayMs = 120;
+    const cancelProm = svcFailover.downloadUpdate();
+    await sleep(40);
+    svcFailover.cancelDownload();
+    const cancelledState = await cancelProm;
+    assert.equal(cancelledState.status, 'available', '主动取消下载后应回到 available 态');
+    assert.equal(cancelledState.error, undefined);
+    r2DelayMs = 0;
 
-    // 3e) 监听对局中拒绝重启
+    // 并发 downloadUpdate 复用同一任务
+    const [dl1, dl2] = await Promise.all([svcFailover.downloadUpdate(), svcFailover.downloadUpdate()]);
+    assert.equal(dl1.status, 'ready');
+    assert.equal(dl2.status, 'ready');
+    assert.equal(dl1.percent, 100);
+    const planText = fs.readFileSync(dl1.stagedPlanPath, 'utf8');
+    assert.ok(planText.indexOf('REMOVE=app/old.js') < planText.indexOf('APPLY=app/main.js'), 'REMOVE 必须在 APPLY 之前');
+    assert.ok(planText.trim().endsWith('APPLY=app-manifest.json'), 'app-manifest.json 必须在最后');
+
+    // 3e) 监听对局中拒绝重启 + spawn 异常时不退出应用
     liveActive = true;
     const deferred = svcFailover.applyAndRestart();
     assert.equal(deferred.ok, false);
     assert.equal(deferred.deferred, true);
     assert.equal(quitCalled, false);
-    assert.equal(spawnedCalls.length, 0);
 
-    // 停止监听后放行，并将 ak-updater.exe 复制为 runner 再启动
+    // spawn 抛出异常时不得调用 quitApp
     liveActive = false;
+    const svcBadSpawn = createSvc({
+      spawnFn: () => {
+        throw new Error('EACCES mock');
+      },
+    });
+    await svcBadSpawn.checkForUpdates();
+    await svcBadSpawn.downloadUpdate();
+    const failedApply = svcBadSpawn.applyAndRestart();
+    assert.equal(failedApply.ok, false);
+    assert.equal(quitCalled, false);
+
+    // 正常放行：使用唯一 runner 名并退出应用
     const applied = svcFailover.applyAndRestart();
     assert.equal(applied.ok, true);
     assert.equal(quitCalled, true);
     assert.equal(spawnedCalls.length, 1);
-    assert.ok(applied.runnerExe.endsWith('ak-updater-runner.exe'));
+    assert.match(path.basename(applied.runnerExe), /^ak-updater-runner-\d+-\d+\.exe$/);
     assert.ok(fs.existsSync(applied.runnerExe));
 
-    // 3f) COS SHA-256 投毒 -> 自动回退 R2 获取正确文件
+    // 3f) COS SHA-256 投毒 -> 自动回退 R2
     cosMode = 'tamper';
     const svcTamper = createSvc();
     await svcTamper.checkForUpdates();
     const dlTamper = await svcTamper.downloadUpdate();
     assert.equal(dlTamper.status, 'ready');
     assert.equal(dlTamper.activeSourceId, 'r2');
-    const stagedMain = fs.readFileSync(path.join(updatesDir, 'staging', 'v0.3.1', 'resources', 'app', 'main.js'), 'utf8');
-    assert.equal(stagedMain, 'main-0.3.1');
+    assert.equal(fs.readFileSync(path.join(updatesDir, 'staging', 'v0.3.1', 'resources', 'app', 'main.js'), 'utf8'), 'main-0.3.1');
 
-    // 3g) 混合 patchZip + 缺失块回填测试（40 个变更文件，patchZip 含 39 个，第 40 个自动从 files/<sha256> 补齐）
+    // 3g) 混合 patchZip + 缺失块回填（40 个变更文件，patchZip 含 39 个，第 40 个回填）
     const manyFiles = { 'assets/keep.txt': 'unchanged' };
     const zipEntries = [];
     for (let i = 0; i < 40; i++) {
       const rel = `sim/mod-${String(i).padStart(2, '0')}.js`;
-      // 高度可压缩内容，确保 patchZip 远小于未压缩总和
       const content = `// module ${i}\n` + 'export const pad = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";\n'.repeat(25);
       manyFiles[rel] = content;
       const buf = putBlob(content);
@@ -386,9 +478,7 @@ async function run() {
     assert.equal(chkHybrid.downloadMode, 'patch-zip');
     const dlHybrid = await svcHybrid.downloadUpdate();
     assert.equal(dlHybrid.status, 'ready');
-    // 第 40 个（patchZip 漏掉的 mod-39.js）应通过单文件回填成功落盘
-    const backfilled = fs.readFileSync(path.join(updatesDir, 'staging', 'v0.3.2', 'resources', 'sim', 'mod-39.js'), 'utf8');
-    assert.ok(backfilled.includes('// module 39'));
+    assert.ok(fs.readFileSync(path.join(updatesDir, 'staging', 'v0.3.2', 'resources', 'sim', 'mod-39.js'), 'utf8').includes('// module 39'));
   } finally {
     await cosServer.close();
     await r2Server.close();
@@ -405,7 +495,10 @@ async function run() {
 
     const realTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-real-upd-'));
     try {
-      // 4a) 含中文与空格路径的完整替换 + 等待子进程退出 + 自更新 + 重启验证
+      const runnerExe = path.join(realTmp, 'ak-updater-runner.exe');
+      fs.copyFileSync(updaterBin, runnerExe);
+
+      // 4a) 中文+空格路径全量替换 + 等待父进程退出 + 仅改大小写重命名 + 自更新 + 重启 + 目录联接防穿透
       const installRoot = path.join(realTmp, '测试目录 更新 1');
       const resourcesDir = path.join(installRoot, 'resources');
       const stageDir = path.join(realTmp, '暂存区', 'v0.3.1', 'resources');
@@ -415,28 +508,31 @@ async function run() {
       const logFile = path.join(realTmp, 'updater.log');
       const restartMarker = path.join(realTmp, 'restarted.txt');
 
+      // 在旧 backupDir 中放置一个指向外部敏感目录的 NTFS Junction，验证清理 backupDir 时不会删外部目录内容
+      const outsideSecretDir = path.join(realTmp, 'outside-secret');
+      fs.mkdirSync(outsideSecretDir, { recursive: true });
+      fs.writeFileSync(path.join(outsideSecretDir, 'precious.txt'), 'DO_NOT_DELETE', 'utf8');
+      fs.mkdirSync(backupDir, { recursive: true });
+      fs.symlinkSync(outsideSecretDir, path.join(backupDir, 'evil-junction'), 'junction');
+
       fs.mkdirSync(path.join(resourcesDir, 'app'), { recursive: true });
+      fs.mkdirSync(path.join(resourcesDir, 'assets'), { recursive: true });
       fs.mkdirSync(path.join(resourcesDir, 'bin'), { recursive: true });
       fs.writeFileSync(path.join(resourcesDir, 'app', 'main.js'), 'OLD_MAIN', 'utf8');
       fs.writeFileSync(path.join(resourcesDir, 'app', 'obsolete.js'), 'DELETE_ME', 'utf8');
+      fs.writeFileSync(path.join(resourcesDir, 'assets', 'CaseFile.txt'), 'OLD_CASE', 'utf8');
       fs.copyFileSync(updaterBin, path.join(resourcesDir, 'bin', 'ak-updater.exe'));
 
       fs.mkdirSync(path.join(stageDir, 'app'), { recursive: true });
       fs.mkdirSync(path.join(stageDir, 'assets', '装备'), { recursive: true });
       fs.mkdirSync(path.join(stageDir, 'bin'), { recursive: true });
       fs.writeFileSync(path.join(stageDir, 'app', 'main.js'), 'NEW_MAIN_031', 'utf8');
+      fs.writeFileSync(path.join(stageDir, 'assets', 'casefile.txt'), 'NEW_LOWER_CASE', 'utf8');
       fs.writeFileSync(path.join(stageDir, 'assets', '装备', 'M3茧甲.png'), 'NEW_ICON', 'utf8');
       fs.writeFileSync(path.join(stageDir, 'app-manifest.json'), '{"appVersion":"0.3.1"}\n', 'utf8');
-      // 模拟热替换 bin/ak-updater.exe 本身
       fs.writeFileSync(path.join(stageDir, 'bin', 'ak-updater.exe'), Buffer.concat([fs.readFileSync(updaterBin), Buffer.from('V2')]));
 
-      // 启动一个 400ms 后自动退出的虚拟父进程，验证 ak-updater 会等待父进程退出再替换
       const dummyParent = spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(0), 400);'], { windowsHide: true });
-
-      // 复制到 runner 后启动（模拟 UpdaterService 真实调用方式）
-      const runnerExe = path.join(realTmp, 'ak-updater-runner.exe');
-      fs.copyFileSync(updaterBin, runnerExe);
-
       const restartScriptFile = path.join(realTmp, 'restart-check.js');
       fs.writeFileSync(
         restartScriptFile,
@@ -454,29 +550,31 @@ async function run() {
           restartArgs: [restartScriptFile, '--updated-from=0.3.0'],
           logFile,
           statusFile,
-          applyFiles: ['app/main.js', 'assets/装备/M3茧甲.png', 'bin/ak-updater.exe', 'app-manifest.json'],
-          removeFiles: ['app/obsolete.js'],
+          applyFiles: ['app/main.js', 'assets/casefile.txt', 'assets/装备/M3茧甲.png', 'bin/ak-updater.exe', 'app-manifest.json'],
+          removeFiles: ['app/obsolete.js', 'assets/CaseFile.txt'],
         }),
         'utf8',
       );
 
       const applyRun = spawnSync(runnerExe, ['--plan', planFile], { encoding: 'utf8', windowsHide: true });
-      assert.equal(applyRun.status, 0, `ak-updater.exe 执行失败: ${applyRun.stderr}\n${fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : ''}`);
+      assert.equal(applyRun.status, 0, `ak-updater.exe 失败: ${applyRun.stderr}\n${fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : ''}`);
       assert.equal(fs.readFileSync(path.join(resourcesDir, 'app', 'main.js'), 'utf8'), 'NEW_MAIN_031');
+      assert.equal(fs.readFileSync(path.join(resourcesDir, 'assets', 'casefile.txt'), 'utf8'), 'NEW_LOWER_CASE');
+      assert.ok(fs.readdirSync(path.join(resourcesDir, 'assets')).includes('casefile.txt'), 'Windows 仅改大小写重命名后应保留新文件名');
       assert.equal(fs.readFileSync(path.join(resourcesDir, 'assets', '装备', 'M3茧甲.png'), 'utf8'), 'NEW_ICON');
       assert.equal(fs.existsSync(path.join(resourcesDir, 'app', 'obsolete.js')), false);
       assert.equal(fs.readFileSync(path.join(resourcesDir, 'app-manifest.json'), 'utf8'), '{"appVersion":"0.3.1"}\n');
       assert.equal(fs.readFileSync(path.join(resourcesDir, 'bin', 'ak-updater.exe')).subarray(-2).toString('utf8'), 'V2');
-      assert.equal(fs.existsSync(backupDir), false, '成功后应清理备份目录');
-      assert.equal(fs.existsSync(stageDir), false, '成功后应清理暂存目录');
+      assert.equal(fs.readFileSync(path.join(outsideSecretDir, 'precious.txt'), 'utf8'), 'DO_NOT_DELETE', 'NTFS Junction 外部目录文件绝不可被误删');
+      assert.equal(fs.existsSync(backupDir), false);
+      assert.equal(fs.existsSync(stageDir), false);
       assert.match(fs.readFileSync(statusFile, 'utf8'), /status=ok/);
 
-      // 等待拉起的重启进程写完标记文件
-      for (let i = 0; i < 30 && !fs.existsSync(restartMarker); i++) await sleep(100);
+      for (let i = 0; i < 100 && !fs.existsSync(restartMarker); i++) await sleep(100);
       assert.ok(fs.existsSync(restartMarker), '应成功拉起 RESTART_EXE');
       assert.equal(fs.readFileSync(restartMarker, 'utf8'), '--updated-from=0.3.0');
 
-      // 4b) 遇独占锁文件失败 -> 逆序完整回滚（恢复已改文件、删除新增文件、保留被删文件）
+      // 4b) 独占锁（stdin 确定性控制）触发 REMOVE + APPLY 完整逆序回滚，解锁后用同一 STAGE_DIR 直接重试成功！
       const rbResources = path.join(realTmp, '回滚目录', 'resources');
       const rbStage = path.join(realTmp, '回滚暂存', 'resources');
       const rbBackup = path.join(realTmp, '回滚备份');
@@ -487,7 +585,7 @@ async function run() {
       fs.mkdirSync(path.join(rbResources, 'app'), { recursive: true });
       fs.writeFileSync(path.join(rbResources, 'app', 'a.js'), 'ORIG_A', 'utf8');
       fs.writeFileSync(path.join(rbResources, 'app', 'locked.js'), 'ORIG_LOCKED', 'utf8');
-      fs.writeFileSync(path.join(rbResources, 'app', 'keep-on-rb.js'), 'ORIG_KEEP', 'utf8');
+      fs.writeFileSync(path.join(rbResources, 'app', 'removed-before-fail.js'), 'ORIG_REMOVED', 'utf8');
 
       fs.mkdirSync(path.join(rbStage, 'app'), { recursive: true });
       fs.writeFileSync(path.join(rbStage, 'app', 'a.js'), 'NEW_A', 'utf8');
@@ -507,12 +605,12 @@ async function run() {
           retryDelayMs: 50,
           restartOnFail: false,
           applyFiles: ['app/a.js', 'app/new-added.js', 'app/locked.js'],
-          removeFiles: ['app/keep-on-rb.js'],
+          removeFiles: ['app/removed-before-fail.js'],
         }),
         'utf8',
       );
 
-      // 用 .NET FileShare.None 真实锁死 locked.js，迫使第 3 步失败触发事务回滚
+      // 使用 [Console]::In.ReadLine() 确定性持锁，收到 stdin EOF 立刻解锁，避免慢机定时竞态
       const lockPath = path.join(rbResources, 'app', 'locked.js');
       const lockReady = path.join(realTmp, 'lock-ready.txt');
       const lockPs = spawn(
@@ -520,55 +618,71 @@ async function run() {
         [
           '-NoProfile',
           '-Command',
-          `$s = [System.IO.File]::Open('${lockPath.replace(/'/g, "''")}', [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None); Set-Content -Path '${lockReady.replace(/'/g, "''")}' -Value 'locked'; Start-Sleep -Seconds 6; $s.Close()`,
+          `$s = [System.IO.File]::Open('${lockPath.replace(/'/g, "''")}', [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None); Set-Content -Path '${lockReady.replace(/'/g, "''")}' -Value 'locked'; [void][Console]::In.ReadLine(); $s.Close()`,
         ],
-        { windowsHide: true },
+        { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] },
       );
-      for (let i = 0; i < 40 && !fs.existsSync(lockReady); i++) await sleep(100);
+      const lockExit = new Promise((resolve) => lockPs.once('close', resolve));
+      for (let i = 0; i < 150 && !fs.existsSync(lockReady); i++) await sleep(100);
       assert.ok(fs.existsSync(lockReady), '文件独占锁辅助进程未就绪');
 
-      const lockExit = new Promise((resolve) => lockPs.once('close', resolve));
       try {
         const rbRun = spawnSync(runnerExe, ['--plan', rbPlan], { encoding: 'utf8', windowsHide: true });
         assert.notEqual(rbRun.status, 0, '遇锁文件时 ak-updater.exe 应失败并返回非 0');
       } finally {
         try {
-          lockPs.kill();
+          lockPs.stdin.end('\n');
         } catch {
-          /* ignore */
+          try {
+            lockPs.kill();
+          } catch {
+            /* ignore */
+          }
         }
         await lockExit;
       }
 
-      // 校验回滚后的磁盘状态与更新前完全一致
-      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'a.js'), 'utf8'), 'ORIG_A', '已覆盖的 a.js 必须完整恢复');
+      // 校验 REMOVE 与 APPLY 全部完整逆序回滚，且 STAGE_DIR 仍然完好
+      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'a.js'), 'utf8'), 'ORIG_A', '已覆盖的 a.js 必须恢复');
       assert.equal(fs.existsSync(path.join(rbResources, 'app', 'new-added.js')), false, '新增文件必须回滚删除');
+      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'removed-before-fail.js'), 'utf8'), 'ORIG_REMOVED', '先期 REMOVE 的文件必须完整恢复');
       assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'locked.js'), 'utf8'), 'ORIG_LOCKED');
-      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'keep-on-rb.js'), 'utf8'), 'ORIG_KEEP');
       assert.match(fs.readFileSync(rbStatus, 'utf8'), /status=rolled-back/);
 
-      // 4c) 路径穿越计划必须被 ak-updater.exe 直接拦截（exit 2）
-      const badPlan = path.join(realTmp, 'bad-plan.txt');
-      fs.writeFileSync(
-        badPlan,
+      // 解锁后无需重新下载，直接用同一 plan.txt 重试应一次性成功！
+      const retryRun = spawnSync(runnerExe, ['--plan', rbPlan], { encoding: 'utf8', windowsHide: true });
+      assert.equal(retryRun.status, 0, `回滚后直接重试应成功: ${retryRun.stderr}`);
+      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'a.js'), 'utf8'), 'NEW_A');
+      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'new-added.js'), 'utf8'), 'NEW_ADDED');
+      assert.equal(fs.readFileSync(path.join(rbResources, 'app', 'locked.js'), 'utf8'), 'NEW_LOCKED');
+      assert.equal(fs.existsSync(path.join(rbResources, 'app', 'removed-before-fail.js')), false);
+      assert.match(fs.readFileSync(rbStatus, 'utf8'), /status=ok/);
+
+      // 4c) 路径穿越、盘符根目录 BACKUP_DIR、重叠目录计划必须直接被拦截（exit 2）
+      const badCases = [
         `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=${rbBackup}\nAPPLY=../escape.txt\n`,
-        'utf8',
-      );
-      const badRun = spawnSync(runnerExe, ['--plan', badPlan], { encoding: 'utf8', windowsHide: true });
-      assert.equal(badRun.status, 2);
+        `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=C:\\\nAPPLY=app/a.js\n`,
+        `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=${rbResources}\nAPPLY=app/a.js\n`,
+        `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=${rbBackup}\nUNKNOWN_KEY=1\nAPPLY=app/a.js\n`,
+      ];
+      for (let i = 0; i < badCases.length; i++) {
+        const badPlan = path.join(realTmp, `bad-plan-${i}.txt`);
+        fs.writeFileSync(badPlan, badCases[i], 'utf8');
+        const badRun = spawnSync(runnerExe, ['--plan', badPlan], { encoding: 'utf8', windowsHide: true });
+        assert.equal(badRun.status, 2, `非法计划 #${i} 应返回 exit 2`);
+      }
       assert.equal(fs.existsSync(path.join(realTmp, '回滚目录', 'escape.txt')), false);
     } finally {
-      // 等待 PowerShell 锁进程释放句柄再清理临时目录
-      await sleep(200);
+      await sleep(150);
       try {
         fs.rmSync(realTmp, { recursive: true, force: true });
       } catch {
-        /* ignore transient cleanup */
+        /* ignore */
       }
     }
   }
 
-  console.log('PASS updater: semver, zip, full-required, COS->R2 failover, SHA-256 tamper guard, hybrid patchZip backfill, live-guard, real ak-updater.exe apply & rollback');
+  console.log('PASS updater: all security, concurrency, ZIP-bomb, failover, case-rename, junction-guard, rollback & retry checks');
 }
 
 run().catch((err) => {

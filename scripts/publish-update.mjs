@@ -58,6 +58,10 @@ function hmacSha1Hex(key, data) {
   return crypto.createHmac('sha1', key).update(data).digest('hex');
 }
 
+function asciiCompare(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function cosEncode(str) {
   return encodeURIComponent(str).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
@@ -67,15 +71,24 @@ function encodeObjectKey(key) {
     .replace(/\\/g, '/')
     .split('/')
     .filter(Boolean)
-    .map((seg) => encodeURIComponent(seg))
+    .map((seg) => cosEncode(seg))
     .join('/');
 }
 
 function normalizeObjectKey(key) {
   return String(key || '')
     .replace(/\\/g, '/')
-    .replace(/^\/+/, '')
+    .replace(/^\/+|\/+$/g, '')
     .replace(/\/+/g, '/');
+}
+
+async function sha256FileStream(filePath) {
+  const hash = crypto.createHash('sha256');
+  const stream = fs.createReadStream(filePath);
+  for await (const chunk of stream) {
+    hash.update(chunk);
+  }
+  return hash.digest('hex');
 }
 
 function trimTrailingSlash(url) {
@@ -91,6 +104,7 @@ async function fetchWithRetry(fetchFn, url, init, { retries = DEFAULT_RETRIES, t
       const res = await fetchFn(url, { ...init, signal: ac.signal });
       clearTimeout(timer);
       if (res.status >= 500 && attempt < retries) {
+        await res.body?.cancel().catch(() => {});
         await new Promise((r) => setTimeout(r, attempt * 600));
         continue;
       }
@@ -123,13 +137,17 @@ export function signCosRequest({
   const keyTime = `${nowSec - 60};${nowSec + ttlSec}`;
   const signKey = hmacSha1Hex(secretKey, keyTime);
 
-  const qEntries = Object.entries(query).map(([k, v]) => [k.toLowerCase(), String(v)]);
-  qEntries.sort((a, b) => a[0].localeCompare(b[0]));
+  const qEntries = Object.entries(query).map(([k, v]) => [cosEncode(k.toLowerCase()), cosEncode(String(v))]);
+  qEntries.sort((a, b) => asciiCompare(a[0], b[0]) || asciiCompare(a[1], b[1]));
   const urlParamList = qEntries.map(([k]) => k).join(';');
-  const httpParams = qEntries.map(([k, v]) => `${cosEncode(k)}=${cosEncode(v)}`).join('&');
+  const httpParams = qEntries.map(([k, v]) => `${k}=${v}`).join('&');
 
-  const hEntries = Object.entries({ host, ...headers }).map(([k, v]) => [k.toLowerCase(), String(v).trim()]);
-  hEntries.sort((a, b) => a[0].localeCompare(b[0]));
+  const hMap = new Map();
+  hMap.set('host', String(host).trim());
+  for (const [k, v] of Object.entries(headers)) {
+    if (v != null && String(v) !== '') hMap.set(k.toLowerCase(), String(v).trim());
+  }
+  const hEntries = [...hMap.entries()].sort((a, b) => asciiCompare(a[0], b[0]));
   const headerList = hEntries.map(([k]) => k).join(';');
   const httpHeaders = hEntries.map(([k, v]) => `${cosEncode(k)}=${cosEncode(v)}`).join('&');
 
@@ -259,10 +277,24 @@ export function signAwsV4Request({
   for (const [k, v] of Object.entries(headers)) {
     if (v != null && String(v) !== '') canonicalMap[k.toLowerCase()] = String(v).trim();
   }
-  const sortedKeys = Object.keys(canonicalMap).sort();
+  const canonicalQuery = query
+    ? String(query)
+        .split('&')
+        .filter(Boolean)
+        .map((pair) => {
+          const eq = pair.indexOf('=');
+          const k = eq >= 0 ? pair.slice(0, eq) : pair;
+          const v = eq >= 0 ? pair.slice(eq + 1) : '';
+          return [cosEncode(decodeURIComponent(k)), cosEncode(decodeURIComponent(v))];
+        })
+        .sort((a, b) => asciiCompare(a[0], b[0]) || asciiCompare(a[1], b[1]))
+        .map(([k, v]) => `${k}=${v}`)
+        .join('&')
+    : '';
+  const sortedKeys = Object.keys(canonicalMap).sort(asciiCompare);
   const canonicalHeaders = sortedKeys.map((k) => `${k}:${canonicalMap[k]}\n`).join('');
   const signedHeaders = sortedKeys.join(';');
-  const canonicalRequest = [method, encodedPath, query, canonicalHeaders, signedHeaders, payloadHash].join('\n');
+  const canonicalRequest = [method, encodedPath, canonicalQuery, canonicalHeaders, signedHeaders, payloadHash].join('\n');
 
   const scope = `${dateStamp}/${region}/${service}/aws4_request`;
   const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256Hex(canonicalRequest)].join('\n');
@@ -276,7 +308,7 @@ export function signAwsV4Request({
   const authorization = `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
   const reqHeaders = { ...canonicalMap, Authorization: authorization };
   delete reqHeaders.host;
-  const url = `${trimTrailingSlash(endpoint)}${encodedPath}${query ? `?${query}` : ''}`;
+  const url = `${trimTrailingSlash(endpoint)}${encodedPath}${canonicalQuery ? `?${canonicalQuery}` : ''}`;
   return { url, headers: reqHeaders };
 }
 
@@ -434,10 +466,16 @@ export function buildLatestJson({
 async function runPool(items, concurrency, worker) {
   const limit = Math.max(1, Math.min(concurrency, items.length || 1));
   let idx = 0;
+  let failed = false;
   const runners = Array.from({ length: limit }, async () => {
-    while (idx < items.length) {
+    while (!failed && idx < items.length) {
       const cur = idx++;
-      await worker(items[cur], cur);
+      try {
+        await worker(items[cur], cur);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
     }
   });
   await Promise.all(runners);
@@ -473,41 +511,47 @@ export function resolveClientsFromEnv(env, { targets = null, fetchFn = fetch } =
   const wanted = targets ? new Set(targets.map((t) => t.toLowerCase())) : null;
   const clients = [];
 
-  const hasCos =
-    !isPlaceholder(env.COS_BUCKET) &&
-    !isPlaceholder(env.COS_REGION) &&
-    !isPlaceholder(env.COS_SECRET_ID) &&
-    !isPlaceholder(env.COS_SECRET_KEY);
-  const hasR2 =
-    !isPlaceholder(env.R2_ENDPOINT) &&
-    !isPlaceholder(env.R2_BUCKET) &&
-    !isPlaceholder(env.R2_ACCESS_KEY_ID) &&
-    !isPlaceholder(env.R2_SECRET_ACCESS_KEY) &&
-    !isPlaceholder(env.R2_PUBLIC_BASE_URL);
+  const cosRequired = ['COS_BUCKET', 'COS_REGION', 'COS_SECRET_ID', 'COS_SECRET_KEY'];
+  const cosAuthKeys = ['COS_SECRET_ID', 'COS_SECRET_KEY', 'COS_BUCKET'];
+  const r2Required = ['R2_ENDPOINT', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_PUBLIC_BASE_URL'];
+  const r2AuthKeys = ['R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'];
 
-  if ((!wanted || wanted.has('cos')) && hasCos) {
-    clients.push(
-      new CosStorageClient({
-        bucket: env.COS_BUCKET,
-        region: env.COS_REGION,
-        secretId: env.COS_SECRET_ID,
-        secretKey: env.COS_SECRET_KEY,
-        publicBaseUrl: isPlaceholder(env.COS_PUBLIC_BASE_URL) ? '' : env.COS_PUBLIC_BASE_URL,
-        fetchFn,
-      }),
-    );
+  const cosHasAuth = cosAuthKeys.some((k) => !isPlaceholder(env[k]));
+  const cosMissing = cosRequired.filter((k) => isPlaceholder(env[k]));
+  const r2HasAuth = r2AuthKeys.some((k) => !isPlaceholder(env[k]));
+  const r2Missing = r2Required.filter((k) => isPlaceholder(env[k]));
+
+  if (!wanted || wanted.has('cos')) {
+    if (cosMissing.length === 0) {
+      clients.push(
+        new CosStorageClient({
+          bucket: env.COS_BUCKET,
+          region: env.COS_REGION,
+          secretId: env.COS_SECRET_ID,
+          secretKey: env.COS_SECRET_KEY,
+          publicBaseUrl: isPlaceholder(env.COS_PUBLIC_BASE_URL) ? '' : env.COS_PUBLIC_BASE_URL,
+          fetchFn,
+        }),
+      );
+    } else if (cosHasAuth || wanted?.has('cos')) {
+      throw new Error(`COS 凭据配置不完整，缺少: ${cosMissing.join(', ')}`);
+    }
   }
-  if ((!wanted || wanted.has('r2')) && hasR2) {
-    clients.push(
-      new R2StorageClient({
-        endpoint: env.R2_ENDPOINT,
-        bucket: env.R2_BUCKET,
-        accessKeyId: env.R2_ACCESS_KEY_ID,
-        secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-        publicBaseUrl: env.R2_PUBLIC_BASE_URL,
-        fetchFn,
-      }),
-    );
+  if (!wanted || wanted.has('r2')) {
+    if (r2Missing.length === 0) {
+      clients.push(
+        new R2StorageClient({
+          endpoint: env.R2_ENDPOINT,
+          bucket: env.R2_BUCKET,
+          accessKeyId: env.R2_ACCESS_KEY_ID,
+          secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+          publicBaseUrl: env.R2_PUBLIC_BASE_URL,
+          fetchFn,
+        }),
+      );
+    } else if (r2HasAuth || wanted?.has('r2')) {
+      throw new Error(`R2 凭据配置不完整，缺少: ${r2Missing.join(', ')}`);
+    }
   }
   return clients;
 }
@@ -550,10 +594,18 @@ export async function publishUpdate(opts = {}) {
 
   // 可选补丁包与完整包元信息（完整包绝不上传到 COS/R2，仅记录下载链接与校验值）
   const defaultPatchPath = path.join(projectRoot, 'release', `arknights-live-${version}-patch-win-x64.zip`);
-  const patchZipPath = opts.patchZipPath ? path.resolve(opts.patchZipPath) : fs.existsSync(defaultPatchPath) ? defaultPatchPath : '';
+  let patchZipPath = '';
+  if (opts.patchZipPath) {
+    patchZipPath = path.resolve(opts.patchZipPath);
+    if (!fs.existsSync(patchZipPath)) {
+      throw new Error(`指定的增量补丁包不存在: ${patchZipPath}`);
+    }
+  } else if (fs.existsSync(defaultPatchPath)) {
+    patchZipPath = defaultPatchPath;
+  }
   let patchZipInfo = null;
   let patchZipBuf = null;
-  if (patchZipPath && fs.existsSync(patchZipPath)) {
+  if (patchZipPath) {
     patchZipBuf = fs.readFileSync(patchZipPath);
     patchZipInfo = {
       fileName: path.basename(patchZipPath),
@@ -579,10 +631,7 @@ export async function publishUpdate(opts = {}) {
     if (portableZipPath && fs.existsSync(portableZipPath)) {
       const st = fs.statSync(portableZipPath);
       portableZipInfo.size = st.size;
-      // 完整包较大，按流计算 SHA-256
-      const h = crypto.createHash('sha256');
-      h.update(fs.readFileSync(portableZipPath));
-      portableZipInfo.sha256 = h.digest('hex');
+      portableZipInfo.sha256 = await sha256FileStream(portableZipPath);
     }
   }
 
@@ -676,6 +725,12 @@ export async function publishUpdate(opts = {}) {
         }
       }
       const data = fs.readFileSync(blob.localPath);
+      const actualSha = sha256Hex(data);
+      if (data.length !== blob.size || actualSha !== blob.sha256) {
+        throw new Error(
+          `磁盘文件与 app-manifest.json 校验不一致，拒绝写入不可变缓存: ${blob.rel} (size ${data.length}/${blob.size}, sha ${actualSha.slice(0, 10)}/${blob.sha256.slice(0, 10)})`,
+        );
+      }
       await client.putObject(blob.key, data, {
         contentType: 'application/octet-stream',
         cacheControl: 'public, max-age=31536000, immutable',

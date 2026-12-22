@@ -3,8 +3,9 @@
  *
  * 设计目标：
  *   1. 零 PowerShell / 零 .ps1 脚本 / 零外部 DLL，仅调用 Win32 kernel32 + shell32 Unicode API；
- *   2. 严格路径穿越校验（禁止盘符、根路径、.. 段），全面支持中文/空格长路径；
- *   3. 等待父进程退出 → 预检全部暂存文件 → 逐文件备份与替换（支持跨盘符 C:<->D: 与文件锁退避重试）；
+ *   2. 严格路径穿越、盘符根/目录重叠、保留设备名与 NTFS 重解析点（符号链接/联接）防护；
+ *   3. 等待父进程退出（校验进程映像防 PID 复用误等）→ 预检全部暂存文件 →
+ *      按序号独立备份 + 复制到临时文件后原子替换（全程保留 STAGE_DIR 完好，支持回滚后直接重试）；
  *   4. 任意文件失败立即按逆序完整回滚至更新前状态，不留半残目录；
  *   5. 成功后清理备份与暂存目录，并按计划重新启动主程序。
  *
@@ -29,11 +30,13 @@
 #include <stdbool.h>
 #include <string.h>
 #include <wchar.h>
+#include <wctype.h>
 #include <stdarg.h>
 
-#define AK_UPDATER_VERSION "0.1.0"
+#define AK_UPDATER_VERSION "0.1.1"
 #define MAX_RESTART_ARGS 16
 #define DEFAULT_WAIT_TIMEOUT_MS 20000
+#define MAX_WAIT_TIMEOUT_MS 120000
 #define DEFAULT_RETRY_ATTEMPTS 15
 #define DEFAULT_RETRY_DELAY_MS 200
 
@@ -50,7 +53,7 @@ typedef struct {
 typedef struct {
     op_kind_t kind;
     wchar_t *rel;
-    bool had_backup;
+    wchar_t *backup_path; /* unique per-op backup path under BACKUP_DIR, or NULL */
 } applied_op_t;
 
 typedef struct {
@@ -78,14 +81,16 @@ static HANDLE g_log_handle = INVALID_HANDLE_VALUE;
 
 static wchar_t *utf8_to_wide(const char *s, int len) {
     if (!s) return NULL;
-    int needed = MultiByteToWideChar(CP_UTF8, 0, s, len, NULL, 0);
+    int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, len, NULL, 0);
     if (needed <= 0) {
-        wchar_t *empty = (wchar_t *)calloc(1, sizeof(wchar_t));
-        return empty;
+        return NULL;
     }
     wchar_t *w = (wchar_t *)calloc((size_t)needed + 1, sizeof(wchar_t));
     if (!w) return NULL;
-    MultiByteToWideChar(CP_UTF8, 0, s, len, w, needed);
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, len, w, needed) <= 0) {
+        free(w);
+        return NULL;
+    }
     w[needed] = L'\0';
     return w;
 }
@@ -94,8 +99,7 @@ static char *wide_to_utf8(const wchar_t *w) {
     if (!w) return NULL;
     int needed = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
     if (needed <= 0) {
-        char *empty = (char *)calloc(1, 1);
-        return empty;
+        return (char *)calloc(1, 1);
     }
     char *s = (char *)calloc((size_t)needed + 1, 1);
     if (!s) return NULL;
@@ -112,106 +116,8 @@ static wchar_t *wdup(const wchar_t *s) {
     return p;
 }
 
-static void log_open(const wchar_t *path) {
-    if (!path || !path[0]) return;
-    if (g_log_handle != INVALID_HANDLE_VALUE) {
-        CloseHandle(g_log_handle);
-        g_log_handle = INVALID_HANDLE_VALUE;
-    }
-    /* Ensure parent directory exists (best effort) */
-    wchar_t *copy = wdup(path);
-    if (copy) {
-        for (wchar_t *p = copy; *p; p++) {
-            if (*p == L'/') *p = L'\\';
-        }
-        wchar_t *slash = wcsrchr(copy, L'\\');
-        if (slash && slash > copy) {
-            *slash = L'\0';
-            for (wchar_t *p = copy; *p; p++) {
-                if (*p == L'\\' && p > copy && *(p - 1) != L':') {
-                    *p = L'\0';
-                    CreateDirectoryW(copy, NULL);
-                    *p = L'\\';
-                }
-            }
-            CreateDirectoryW(copy, NULL);
-        }
-        free(copy);
-    }
-    g_log_handle = CreateFileW(
-        path,
-        FILE_APPEND_DATA,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        NULL,
-        OPEN_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        NULL
-    );
-}
-
-static void log_close(void) {
-    if (g_log_handle != INVALID_HANDLE_VALUE) {
-        CloseHandle(g_log_handle);
-        g_log_handle = INVALID_HANDLE_VALUE;
-    }
-}
-
-static void log_msg(const char *fmt, ...) {
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-    char body[2048];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(body, sizeof(body), fmt, ap);
-    va_end(ap);
-
-    char line[2300];
-    int n = snprintf(
-        line,
-        sizeof(line),
-        "[%04u-%02u-%02u %02u:%02u:%02u.%03u] %s\r\n",
-        (unsigned)st.wYear, (unsigned)st.wMonth, (unsigned)st.wDay,
-        (unsigned)st.wHour, (unsigned)st.wMinute, (unsigned)st.wSecond,
-        (unsigned)st.wMilliseconds,
-        body
-    );
-    if (n <= 0) return;
-    DWORD written = 0;
-    if (g_log_handle != INVALID_HANDLE_VALUE) {
-        WriteFile(g_log_handle, line, (DWORD)n, &written, NULL);
-    }
-}
-
-static void write_status_file(const wchar_t *path, const char *status, const char *detail, size_t applied, size_t removed) {
-    if (!path || !path[0]) return;
-    HANDLE h = CreateFileW(
-        path,
-        GENERIC_WRITE,
-        FILE_SHARE_READ,
-        NULL,
-        CREATE_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        NULL
-    );
-    if (h == INVALID_HANDLE_VALUE) return;
-    char buf[2048];
-    int n = snprintf(
-        buf,
-        sizeof(buf),
-        "status=%s\napplied=%lu\nremoved=%lu\ndetail=%s\n",
-        status ? status : "unknown",
-        (unsigned long)applied,
-        (unsigned long)removed,
-        detail ? detail : ""
-    );
-    if (n > 0) {
-        DWORD written = 0;
-        WriteFile(h, buf, (DWORD)n, &written, NULL);
-    }
-    CloseHandle(h);
-}
-
 static bool ensure_parent_dirs(const wchar_t *file_path) {
+    if (!file_path || !file_path[0]) return false;
     wchar_t *copy = wdup(file_path);
     if (!copy) return false;
     for (wchar_t *p = copy; *p; p++) {
@@ -263,9 +169,98 @@ static bool ensure_parent_dirs(const wchar_t *file_path) {
     return true;
 }
 
+static void log_open(const wchar_t *path) {
+    if (!path || !path[0]) return;
+    if (g_log_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_log_handle);
+        g_log_handle = INVALID_HANDLE_VALUE;
+    }
+    ensure_parent_dirs(path);
+    g_log_handle = CreateFileW(
+        path,
+        FILE_APPEND_DATA,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL,
+        OPEN_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL,
+        NULL
+    );
+}
+
+static void log_close(void) {
+    if (g_log_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_log_handle);
+        g_log_handle = INVALID_HANDLE_VALUE;
+    }
+}
+
+static void log_msg(const char *fmt, ...) {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char body[2048];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(body, sizeof(body), fmt, ap);
+    va_end(ap);
+    body[sizeof(body) - 1] = '\0';
+
+    char line[2300];
+    int n = snprintf(
+        line,
+        sizeof(line),
+        "[%04u-%02u-%02u %02u:%02u:%02u.%03u] %s\r\n",
+        (unsigned)st.wYear, (unsigned)st.wMonth, (unsigned)st.wDay,
+        (unsigned)st.wHour, (unsigned)st.wMinute, (unsigned)st.wSecond,
+        (unsigned)st.wMilliseconds,
+        body
+    );
+    if (n <= 0) return;
+    size_t out_len = ((size_t)n < sizeof(line)) ? (size_t)n : (sizeof(line) - 1);
+    DWORD written = 0;
+    if (g_log_handle != INVALID_HANDLE_VALUE) {
+        WriteFile(g_log_handle, line, (DWORD)out_len, &written, NULL);
+    }
+}
+
+static void write_status_file(const wchar_t *path, const char *status, const char *detail, size_t applied, size_t removed) {
+    if (!path || !path[0]) return;
+    ensure_parent_dirs(path);
+    HANDLE h = CreateFileW(
+        path,
+        GENERIC_WRITE,
+        FILE_SHARE_READ,
+        NULL,
+        CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL,
+        NULL
+    );
+    if (h == INVALID_HANDLE_VALUE) return;
+    char buf[2048];
+    int n = snprintf(
+        buf,
+        sizeof(buf),
+        "status=%s\napplied=%lu\nremoved=%lu\ndetail=%s\n",
+        status ? status : "unknown",
+        (unsigned long)applied,
+        (unsigned long)removed,
+        detail ? detail : ""
+    );
+    if (n > 0) {
+        size_t out_len = ((size_t)n < sizeof(buf)) ? (size_t)n : (sizeof(buf) - 1);
+        DWORD written = 0;
+        WriteFile(h, buf, (DWORD)out_len, &written, NULL);
+    }
+    CloseHandle(h);
+}
+
 static bool path_exists_file(const wchar_t *p) {
     DWORD attr = GetFileAttributesW(p);
     return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0);
+}
+
+static bool path_is_directory(const wchar_t *p) {
+    DWORD attr = GetFileAttributesW(p);
+    return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
 }
 
 static bool path_exists_any(const wchar_t *p) {
@@ -300,7 +295,29 @@ static wchar_t *join_path(const wchar_t *base, const wchar_t *rel) {
     return out;
 }
 
-/* Reject absolute paths, drive prefixes, NUL/control chars, and '..' segments */
+static bool is_reserved_win32_segment(const wchar_t *seg, size_t len) {
+    /* Strip extension after first '.' for Win32 device name check (e.g. CON.txt) */
+    size_t base_len = 0;
+    while (base_len < len && seg[base_len] != L'.') base_len++;
+    if (base_len < 3 || base_len > 4) return false;
+
+    wchar_t upper[5];
+    for (size_t i = 0; i < base_len; i++) upper[i] = towupper(seg[i]);
+    upper[base_len] = L'\0';
+
+    if (wcscmp(upper, L"CON") == 0 || wcscmp(upper, L"PRN") == 0 ||
+        wcscmp(upper, L"AUX") == 0 || wcscmp(upper, L"NUL") == 0) {
+        return true;
+    }
+    if (base_len == 4 &&
+        ((wcsncmp(upper, L"COM", 3) == 0) || (wcsncmp(upper, L"LPT", 3) == 0)) &&
+        upper[3] >= L'1' && upper[3] <= L'9') {
+        return true;
+    }
+    return false;
+}
+
+/* Reject absolute paths, drive prefixes, illegal Win32 chars, trailing dot/space, reserved names, and '..' */
 static bool validate_and_normalize_rel(const wchar_t *raw, wchar_t **out_rel) {
     if (!raw || !raw[0]) return false;
     if (raw[0] == L'/' || raw[0] == L'\\') return false;
@@ -312,7 +329,7 @@ static bool validate_and_normalize_rel(const wchar_t *raw, wchar_t **out_rel) {
     size_t seg_start = 0;
     for (size_t i = 0; i <= len; i++) {
         wchar_t ch = raw[i];
-        if (ch == L':') {
+        if (ch == L':' || ch == L'<' || ch == L'>' || ch == L'"' || ch == L'|' || ch == L'?' || ch == L'*') {
             free(norm);
             return false;
         }
@@ -329,6 +346,15 @@ static bool validate_and_normalize_rel(const wchar_t *raw, wchar_t **out_rel) {
             }
             if ((seg_len == 1 && norm[seg_start] == L'.') ||
                 (seg_len == 2 && norm[seg_start] == L'.' && norm[seg_start + 1] == L'.')) {
+                free(norm);
+                return false;
+            }
+            wchar_t last_ch = norm[out_i - 1];
+            if (last_ch == L'.' || last_ch == L' ') {
+                free(norm);
+                return false;
+            }
+            if (is_reserved_win32_segment(norm + seg_start, seg_len)) {
                 free(norm);
                 return false;
             }
@@ -350,12 +376,62 @@ static bool validate_and_normalize_rel(const wchar_t *raw, wchar_t **out_rel) {
     return true;
 }
 
-static bool clear_readonly_attr(const wchar_t *p) {
+static wchar_t *canonicalize_abs_dir(const wchar_t *raw) {
+    if (!raw || !raw[0]) return NULL;
+    bool is_drive = iswalpha(raw[0]) && raw[1] == L':' && (raw[2] == L'\\' || raw[2] == L'/');
+    bool is_unc = (raw[0] == L'\\' && raw[1] == L'\\');
+    if (!is_drive && !is_unc) return NULL;
+
+    DWORD need = GetFullPathNameW(raw, 0, NULL, NULL);
+    if (need == 0 || need > 32768) return NULL;
+    wchar_t *full = (wchar_t *)calloc((size_t)need + 1, sizeof(wchar_t));
+    if (!full) return NULL;
+    DWORD written = GetFullPathNameW(raw, need, full, NULL);
+    if (written == 0 || written >= need) {
+        free(full);
+        return NULL;
+    }
+    for (wchar_t *p = full; *p; p++) {
+        if (*p == L'/') *p = L'\\';
+    }
+    /* Strip trailing backslashes except for drive root X:\ */
+    size_t n = wcslen(full);
+    while (n > 3 && full[n - 1] == L'\\') {
+        full[--n] = L'\0';
+    }
+    /* Reject drive root (C:\) or bare UNC server/share root (\\server\share) */
+    if (n <= 3 && iswalpha(full[0]) && full[1] == L':') {
+        free(full);
+        return NULL;
+    }
+    if (full[0] == L'\\' && full[1] == L'\\') {
+        wchar_t *s1 = wcschr(full + 2, L'\\');
+        wchar_t *s2 = s1 ? wcschr(s1 + 1, L'\\') : NULL;
+        if (!s2 || s2[1] == L'\0') {
+            free(full);
+            return NULL;
+        }
+    }
+    return full;
+}
+
+static bool is_same_or_ancestor(const wchar_t *a, const wchar_t *b) {
+    size_t alen = wcslen(a);
+    size_t blen = wcslen(b);
+    if (alen > blen) return false;
+    if (_wcsnicmp(a, b, alen) != 0) return false;
+    return b[alen] == L'\0' || b[alen] == L'\\';
+}
+
+static bool dirs_overlap(const wchar_t *a, const wchar_t *b) {
+    return is_same_or_ancestor(a, b) || is_same_or_ancestor(b, a);
+}
+
+static void clear_readonly_attr(const wchar_t *p) {
     DWORD attr = GetFileAttributesW(p);
     if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_READONLY)) {
         SetFileAttributesW(p, attr & ~FILE_ATTRIBUTE_READONLY);
     }
-    return true;
 }
 
 static bool move_or_copy_replace(
@@ -366,6 +442,10 @@ static bool move_or_copy_replace(
     DWORD delay_ms,
     DWORD *last_err_out
 ) {
+    if (path_is_directory(dst)) {
+        if (last_err_out) *last_err_out = ERROR_ACCESS_DENIED;
+        return false;
+    }
     if (!ensure_parent_dirs(dst)) {
         if (last_err_out) *last_err_out = GetLastError();
         return false;
@@ -403,6 +483,60 @@ static bool move_or_copy_replace(
     return false;
 }
 
+/* Copy src -> dst via sibling temp file so STAGE_DIR stays 100% intact for retry on rollback */
+static bool copy_atomic_replace(
+    const wchar_t *src,
+    const wchar_t *dst,
+    DWORD attempts,
+    DWORD delay_ms,
+    DWORD *last_err_out
+) {
+    if (path_is_directory(dst)) {
+        if (last_err_out) *last_err_out = ERROR_ACCESS_DENIED;
+        return false;
+    }
+    if (!ensure_parent_dirs(dst)) {
+        if (last_err_out) *last_err_out = GetLastError();
+        return false;
+    }
+    size_t dlen = wcslen(dst);
+    wchar_t *tmp = (wchar_t *)malloc((dlen + 16) * sizeof(wchar_t));
+    if (!tmp) {
+        if (last_err_out) *last_err_out = ERROR_OUTOFMEMORY;
+        return false;
+    }
+    swprintf(tmp, dlen + 16, L"%ls.ak-tmp", dst);
+
+    for (DWORD i = 0; i < attempts; i++) {
+        clear_readonly_attr(tmp);
+        if (!CopyFileW(src, tmp, FALSE)) {
+            DWORD err = GetLastError();
+            if (last_err_out) *last_err_out = err;
+            if (!is_retryable_err(err) || i + 1 >= attempts) {
+                free(tmp);
+                return false;
+            }
+            Sleep(delay_ms);
+            continue;
+        }
+        clear_readonly_attr(dst);
+        if (MoveFileExW(tmp, dst, MOVEFILE_REPLACE_EXISTING)) {
+            free(tmp);
+            return true;
+        }
+        DWORD err = GetLastError();
+        DeleteFileW(tmp);
+        if (last_err_out) *last_err_out = err;
+        if (!is_retryable_err(err) || i + 1 >= attempts) {
+            free(tmp);
+            return false;
+        }
+        Sleep(delay_ms);
+    }
+    free(tmp);
+    return false;
+}
+
 static bool delete_file_retry(const wchar_t *p, DWORD attempts, DWORD delay_ms, DWORD *last_err_out) {
     for (DWORD i = 0; i < attempts; i++) {
         if (!path_exists_any(p)) return true;
@@ -426,6 +560,11 @@ static void delete_dir_recursive_best_effort(const wchar_t *dir) {
         DeleteFileW(dir);
         return;
     }
+    /* Never recurse into NTFS junctions or directory symlinks */
+    if (attr & FILE_ATTRIBUTE_REPARSE_POINT) {
+        RemoveDirectoryW(dir);
+        return;
+    }
 
     size_t len = wcslen(dir);
     wchar_t *pattern = (wchar_t *)malloc((len + 4) * sizeof(wchar_t));
@@ -441,7 +580,11 @@ static void delete_dir_recursive_best_effort(const wchar_t *dir) {
             wchar_t *child = join_path(dir, fd.cFileName);
             if (!child) continue;
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                delete_dir_recursive_best_effort(child);
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+                    RemoveDirectoryW(child);
+                } else {
+                    delete_dir_recursive_best_effort(child);
+                }
             } else {
                 clear_readonly_attr(child);
                 DeleteFileW(child);
@@ -508,9 +651,14 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
     DWORD read_bytes = 0;
     BOOL ok = ReadFile(h, buf, (DWORD)buf_len, &read_bytes, NULL);
     CloseHandle(h);
-    if (!ok || read_bytes == 0) {
+    if (!ok || read_bytes != buf_len) {
         free(buf);
-        snprintf(err_buf, err_cap, "failed to read plan file");
+        snprintf(err_buf, err_cap, "failed to read complete plan file");
+        return false;
+    }
+    if (memchr(buf, '\0', read_bytes) != NULL) {
+        free(buf);
+        snprintf(err_buf, err_cap, "plan file contains NUL byte");
         return false;
     }
     buf[read_bytes] = '\0';
@@ -529,7 +677,6 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
         char saved = *eol;
         *eol = '\0';
 
-        /* Trim leading spaces */
         char *line = cur;
         while (*line == ' ' || *line == '\t') line++;
         if (*line != '\0' && *line != '#') {
@@ -549,7 +696,10 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
                 plan->pid = (DWORD)strtoul(val, NULL, 10);
             } else if (strcmp(key, "WAIT_TIMEOUT_MS") == 0) {
                 unsigned long v = strtoul(val, NULL, 10);
-                if (v > 0) plan->wait_timeout_ms = (DWORD)v;
+                if (v > 0) {
+                    if (v > MAX_WAIT_TIMEOUT_MS) v = MAX_WAIT_TIMEOUT_MS;
+                    plan->wait_timeout_ms = (DWORD)v;
+                }
             } else if (strcmp(key, "RETRY_ATTEMPTS") == 0) {
                 unsigned long v = strtoul(val, NULL, 10);
                 if (v > 0 && v <= 200) plan->retry_attempts = (DWORD)v;
@@ -561,29 +711,45 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
             } else if (strcmp(key, "CLEANUP_STAGE") == 0) {
                 plan->cleanup_stage = !(strcmp(val, "0") == 0 || strcmp(val, "false") == 0);
             } else if (strcmp(key, "RESOURCES_DIR") == 0) {
+                wchar_t *w = utf8_to_wide(val, -1);
+                if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
                 free(plan->resources_dir);
-                plan->resources_dir = utf8_to_wide(val, -1);
+                plan->resources_dir = w;
             } else if (strcmp(key, "STAGE_DIR") == 0) {
+                wchar_t *w = utf8_to_wide(val, -1);
+                if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
                 free(plan->stage_dir);
-                plan->stage_dir = utf8_to_wide(val, -1);
+                plan->stage_dir = w;
             } else if (strcmp(key, "BACKUP_DIR") == 0) {
+                wchar_t *w = utf8_to_wide(val, -1);
+                if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
                 free(plan->backup_dir);
-                plan->backup_dir = utf8_to_wide(val, -1);
+                plan->backup_dir = w;
             } else if (strcmp(key, "RESTART_EXE") == 0) {
+                wchar_t *w = utf8_to_wide(val, -1);
+                if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
                 free(plan->restart_exe);
-                plan->restart_exe = utf8_to_wide(val, -1);
+                plan->restart_exe = w;
             } else if (strcmp(key, "RESTART_ARG") == 0) {
                 if (plan->restart_arg_count < MAX_RESTART_ARGS) {
-                    plan->restart_args[plan->restart_arg_count++] = utf8_to_wide(val, -1);
+                    wchar_t *w = utf8_to_wide(val, -1);
+                    if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
+                    plan->restart_args[plan->restart_arg_count++] = w;
                 }
             } else if (strcmp(key, "LOG_FILE") == 0) {
-                if (!plan->log_file) plan->log_file = utf8_to_wide(val, -1);
+                if (!plan->log_file) {
+                    wchar_t *w = utf8_to_wide(val, -1);
+                    if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
+                    plan->log_file = w;
+                }
             } else if (strcmp(key, "STATUS_FILE") == 0) {
+                wchar_t *w = utf8_to_wide(val, -1);
+                if (!w) { snprintf(err_buf, err_cap, "invalid UTF-8 at line %lu", (unsigned long)line_no); free(buf); return false; }
                 free(plan->status_file);
-                plan->status_file = utf8_to_wide(val, -1);
+                plan->status_file = w;
             } else if (strcmp(key, "APPLY") == 0) {
                 wchar_t *wval = utf8_to_wide(val, -1);
-                bool added = add_plan_op(plan, OP_APPLY, wval);
+                bool added = wval && add_plan_op(plan, OP_APPLY, wval);
                 free(wval);
                 if (!added) {
                     snprintf(err_buf, err_cap, "invalid APPLY relative path at line %lu", (unsigned long)line_no);
@@ -592,13 +758,17 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
                 }
             } else if (strcmp(key, "REMOVE") == 0) {
                 wchar_t *wval = utf8_to_wide(val, -1);
-                bool added = add_plan_op(plan, OP_REMOVE, wval);
+                bool added = wval && add_plan_op(plan, OP_REMOVE, wval);
                 free(wval);
                 if (!added) {
                     snprintf(err_buf, err_cap, "invalid REMOVE relative path at line %lu", (unsigned long)line_no);
                     free(buf);
                     return false;
                 }
+            } else {
+                snprintf(err_buf, err_cap, "unknown plan key at line %lu", (unsigned long)line_no);
+                free(buf);
+                return false;
             }
         }
 
@@ -613,12 +783,33 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
         snprintf(err_buf, err_cap, "unsupported plan VERSION=%d", plan->version);
         return false;
     }
-    if (!plan->resources_dir || !plan->resources_dir[0] ||
-        !plan->stage_dir || !plan->stage_dir[0] ||
-        !plan->backup_dir || !plan->backup_dir[0]) {
-        snprintf(err_buf, err_cap, "plan missing RESOURCES_DIR / STAGE_DIR / BACKUP_DIR");
+
+    wchar_t *canon_res = canonicalize_abs_dir(plan->resources_dir);
+    wchar_t *canon_stage = canonicalize_abs_dir(plan->stage_dir);
+    wchar_t *canon_bak = canonicalize_abs_dir(plan->backup_dir);
+    if (!canon_res || !canon_stage || !canon_bak) {
+        free(canon_res);
+        free(canon_stage);
+        free(canon_bak);
+        snprintf(err_buf, err_cap, "RESOURCES_DIR / STAGE_DIR / BACKUP_DIR must be valid non-root absolute paths");
         return false;
     }
+    if (dirs_overlap(canon_res, canon_stage) ||
+        dirs_overlap(canon_res, canon_bak) ||
+        dirs_overlap(canon_stage, canon_bak)) {
+        free(canon_res);
+        free(canon_stage);
+        free(canon_bak);
+        snprintf(err_buf, err_cap, "RESOURCES_DIR / STAGE_DIR / BACKUP_DIR must not overlap");
+        return false;
+    }
+    free(plan->resources_dir);
+    free(plan->stage_dir);
+    free(plan->backup_dir);
+    plan->resources_dir = canon_res;
+    plan->stage_dir = canon_stage;
+    plan->backup_dir = canon_bak;
+
     if (plan->op_count == 0) {
         snprintf(err_buf, err_cap, "plan contains zero APPLY/REMOVE operations");
         return false;
@@ -626,38 +817,57 @@ static bool parse_plan_file(const wchar_t *plan_path, update_plan_t *plan, char 
     return true;
 }
 
-static bool wait_for_parent_exit(DWORD pid, DWORD timeout_ms) {
-    if (pid == 0) return true;
-    HANDLE hProc = OpenProcess(SYNCHRONIZE, FALSE, pid);
+static bool wait_for_parent_exit(const update_plan_t *plan) {
+    if (plan->pid == 0) return true;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, plan->pid);
+    if (!hProc) {
+        hProc = OpenProcess(SYNCHRONIZE, FALSE, plan->pid);
+    }
     if (!hProc) {
         DWORD err = GetLastError();
         if (err == ERROR_INVALID_PARAMETER) {
-            /* Process has already exited */
-            log_msg("parent pid=%lu already exited", (unsigned long)pid);
+            log_msg("parent pid=%lu already exited", (unsigned long)plan->pid);
             return true;
         }
-        log_msg("OpenProcess(pid=%lu) returned err=%lu; waiting 500ms grace", (unsigned long)pid, (unsigned long)err);
+        log_msg("OpenProcess(pid=%lu) returned err=%lu; waiting 500ms grace", (unsigned long)plan->pid, (unsigned long)err);
         Sleep(500);
         return true;
     }
-    log_msg("waiting for parent pid=%lu (timeout=%lu ms)", (unsigned long)pid, (unsigned long)timeout_ms);
-    DWORD wr = WaitForSingleObject(hProc, timeout_ms);
+
+    /* Guard against PID reuse if restart_exe is known */
+    if (plan->restart_exe && plan->restart_exe[0]) {
+        wchar_t img_path[4096];
+        DWORD img_len = (DWORD)(sizeof(img_path) / sizeof(img_path[0]));
+        if (QueryFullProcessImageNameW(hProc, 0, img_path, &img_len)) {
+            wchar_t canon_restart[4096];
+            DWORD rlen = GetFullPathNameW(plan->restart_exe, (DWORD)(sizeof(canon_restart) / sizeof(canon_restart[0])), canon_restart, NULL);
+            if (rlen > 0 && rlen < (sizeof(canon_restart) / sizeof(canon_restart[0])) && _wcsicmp(img_path, canon_restart) != 0) {
+                log_msg("parent pid=%lu image differs from restart_exe (likely PID reused); proceeding", (unsigned long)plan->pid);
+                CloseHandle(hProc);
+                return true;
+            }
+        }
+    }
+
+    log_msg("waiting for parent pid=%lu (timeout=%lu ms)", (unsigned long)plan->pid, (unsigned long)plan->wait_timeout_ms);
+    DWORD wr = WaitForSingleObject(hProc, plan->wait_timeout_ms);
     CloseHandle(hProc);
     if (wr == WAIT_OBJECT_0) {
         Sleep(250); /* allow Windows to release file mappings */
-        log_msg("parent pid=%lu exited cleanly", (unsigned long)pid);
+        log_msg("parent pid=%lu exited cleanly", (unsigned long)plan->pid);
         return true;
     }
-    log_msg("wait for parent pid=%lu failed/timed out (wr=%lu)", (unsigned long)pid, (unsigned long)wr);
+    log_msg("wait for parent pid=%lu failed/timed out (wr=%lu)", (unsigned long)plan->pid, (unsigned long)wr);
     return false;
 }
 
-static void append_quoted_arg(wchar_t **buf, size_t *len, size_t *cap, const wchar_t *arg) {
+static bool append_quoted_arg(wchar_t **buf, size_t *len, size_t *cap, const wchar_t *arg) {
+    if (!arg) return false;
     size_t need = *len + wcslen(arg) * 2 + 6;
     if (need > *cap) {
         size_t ncap = need * 2;
         wchar_t *nb = (wchar_t *)realloc(*buf, ncap * sizeof(wchar_t));
-        if (!nb) return;
+        if (!nb) return false;
         *buf = nb;
         *cap = ncap;
     }
@@ -680,6 +890,7 @@ static void append_quoted_arg(wchar_t **buf, size_t *len, size_t *cap, const wch
     for (size_t k = 0; k < backslashes * 2; k++) (*buf)[(*len)++] = L'\\';
     (*buf)[(*len)++] = L'"';
     (*buf)[*len] = L'\0';
+    return true;
 }
 
 static bool launch_restart_exe(const update_plan_t *plan) {
@@ -692,16 +903,33 @@ static bool launch_restart_exe(const update_plan_t *plan) {
     size_t cmd_len = 0, cmd_cap = 512;
     wchar_t *cmd = (wchar_t *)calloc(cmd_cap, sizeof(wchar_t));
     if (!cmd) return false;
-    append_quoted_arg(&cmd, &cmd_len, &cmd_cap, plan->restart_exe);
+    if (!append_quoted_arg(&cmd, &cmd_len, &cmd_cap, plan->restart_exe)) {
+        free(cmd);
+        return false;
+    }
     for (size_t i = 0; i < plan->restart_arg_count; i++) {
-        append_quoted_arg(&cmd, &cmd_len, &cmd_cap, plan->restart_args[i]);
+        if (!append_quoted_arg(&cmd, &cmd_len, &cmd_cap, plan->restart_args[i])) {
+            free(cmd);
+            return false;
+        }
     }
 
     wchar_t *cwd = wdup(plan->restart_exe);
     if (cwd) {
+        for (wchar_t *p = cwd; *p; p++) {
+            if (*p == L'/') *p = L'\\';
+        }
         wchar_t *slash = wcsrchr(cwd, L'\\');
-        if (slash) *slash = L'\0';
-        else { free(cwd); cwd = NULL; }
+        if (slash) {
+            if (slash == cwd + 2 && cwd[1] == L':') {
+                slash[1] = L'\0'; /* preserve C:\ root */
+            } else {
+                *slash = L'\0';
+            }
+        } else {
+            free(cwd);
+            cwd = NULL;
+        }
     }
 
     STARTUPINFOW si;
@@ -735,6 +963,12 @@ static bool launch_restart_exe(const update_plan_t *plan) {
     return ok ? true : false;
 }
 
+static wchar_t *make_backup_slot_path(const wchar_t *backup_dir, size_t op_index) {
+    wchar_t slot[32];
+    swprintf(slot, sizeof(slot) / sizeof(slot[0]), L"%06lu.bak", (unsigned long)op_index);
+    return join_path(backup_dir, slot);
+}
+
 static void rollback_ops(
     const update_plan_t *plan,
     const applied_op_t *done,
@@ -744,13 +978,12 @@ static void rollback_ops(
     for (size_t idx = done_count; idx > 0; idx--) {
         const applied_op_t *a = &done[idx - 1];
         wchar_t *dst = join_path(plan->resources_dir, a->rel);
-        wchar_t *bak = join_path(plan->backup_dir, a->rel);
         char *rel_u8 = wide_to_utf8(a->rel);
         DWORD err = 0;
 
-        if (dst && bak) {
-            if (a->had_backup) {
-                if (!move_or_copy_replace(bak, dst, true, plan->retry_attempts, plan->retry_delay_ms, &err)) {
+        if (dst) {
+            if (a->backup_path) {
+                if (!move_or_copy_replace(a->backup_path, dst, true, plan->retry_attempts, plan->retry_delay_ms, &err)) {
                     log_msg("rollback restore FAILED for %s (err=%lu)", rel_u8 ? rel_u8 : "?", (unsigned long)err);
                 } else {
                     log_msg("rollback restored %s", rel_u8 ? rel_u8 : "?");
@@ -765,7 +998,6 @@ static void rollback_ops(
         }
         free(rel_u8);
         free(dst);
-        free(bak);
     }
 }
 
@@ -791,7 +1023,9 @@ int main(void) {
         } else if (wcscmp(argv[i], L"--log") == 0 && i + 1 < argc) {
             cli_log = argv[++i];
         } else if (wcscmp(argv[i], L"--wait-timeout-ms") == 0 && i + 1 < argc) {
-            cli_wait_ms = (DWORD)wcstoul(argv[++i], NULL, 10);
+            unsigned long v = wcstoul(argv[++i], NULL, 10);
+            if (v > MAX_WAIT_TIMEOUT_MS) v = MAX_WAIT_TIMEOUT_MS;
+            cli_wait_ms = (DWORD)v;
         } else if (wcscmp(argv[i], L"--help") == 0 || wcscmp(argv[i], L"-h") == 0) {
             printf("Usage: ak-updater.exe --version | --plan <file> [--log <file>] [--wait-timeout-ms <ms>]\n");
             LocalFree(argv);
@@ -830,7 +1064,7 @@ int main(void) {
     log_msg("ak-updater %s started (ops=%lu, pid=%lu)", AK_UPDATER_VERSION, (unsigned long)plan.op_count, (unsigned long)plan.pid);
 
     /* Step 1: Wait for parent Electron app to exit */
-    if (!wait_for_parent_exit(plan.pid, plan.wait_timeout_ms)) {
+    if (!wait_for_parent_exit(&plan)) {
         write_status_file(plan.status_file, "timeout", "parent process did not exit in time", 0, 0);
         log_close();
         free_plan(&plan);
@@ -861,7 +1095,7 @@ int main(void) {
     /* Clean any stale backup dir from a previous attempt */
     delete_dir_recursive_best_effort(plan.backup_dir);
 
-    /* Step 3: Transactional apply with per-file backup */
+    /* Step 3: Transactional apply with unique per-op backup slots (preserving STAGE_DIR intact) */
     applied_op_t *done = (applied_op_t *)calloc(plan.op_count, sizeof(applied_op_t));
     if (!done) {
         log_msg("out of memory allocating applied op table");
@@ -880,9 +1114,10 @@ int main(void) {
     for (size_t i = 0; i < plan.op_count; i++) {
         const plan_op_t *op = &plan.ops[i];
         wchar_t *dst = join_path(plan.resources_dir, op->rel);
-        wchar_t *bak = join_path(plan.backup_dir, op->rel);
+        wchar_t *bak = make_backup_slot_path(plan.backup_dir, i + 1);
         wchar_t *src = (op->kind == OP_APPLY) ? join_path(plan.stage_dir, op->rel) : NULL;
         char *rel_u8 = wide_to_utf8(op->rel);
+        bool bak_owned_by_done = false;
 
         if (!dst || !bak || (op->kind == OP_APPLY && !src)) {
             snprintf(err_buf, sizeof(err_buf), "memory allocation failed for %s", rel_u8 ? rel_u8 : "?");
@@ -890,7 +1125,10 @@ int main(void) {
         } else if (op->kind == OP_APPLY) {
             bool had_bak = false;
             DWORD err = 0;
-            if (path_exists_file(dst)) {
+            if (path_is_directory(dst)) {
+                snprintf(err_buf, sizeof(err_buf), "target is a directory: %s", rel_u8 ? rel_u8 : "?");
+                failed = true;
+            } else if (path_exists_file(dst)) {
                 if (!move_or_copy_replace(dst, bak, true, plan.retry_attempts, plan.retry_delay_ms, &err)) {
                     snprintf(err_buf, sizeof(err_buf), "backup failed for %s (err=%lu)", rel_u8 ? rel_u8 : "?", (unsigned long)err);
                     failed = true;
@@ -899,19 +1137,20 @@ int main(void) {
                 }
             }
             if (!failed) {
-                /* Keep src in stage until commit succeeds by copying if cross-device, or moving */
-                if (!move_or_copy_replace(src, dst, false, plan.retry_attempts, plan.retry_delay_ms, &err)) {
+                if (!copy_atomic_replace(src, dst, plan.retry_attempts, plan.retry_delay_ms, &err)) {
                     snprintf(err_buf, sizeof(err_buf), "replace failed for %s (err=%lu)", rel_u8 ? rel_u8 : "?", (unsigned long)err);
-                    /* Restore this single file's backup right away if we moved dst -> bak */
                     if (had_bak) {
                         DWORD rerr = 0;
-                        move_or_copy_replace(bak, dst, true, plan.retry_attempts, plan.retry_delay_ms, &rerr);
+                        if (!move_or_copy_replace(bak, dst, true, plan.retry_attempts, plan.retry_delay_ms, &rerr)) {
+                            log_msg("immediate restore FAILED for %s (err=%lu)", rel_u8 ? rel_u8 : "?", (unsigned long)rerr);
+                        }
                     }
                     failed = true;
                 } else {
                     done[done_count].kind = OP_APPLY;
                     done[done_count].rel = op->rel;
-                    done[done_count].had_backup = had_bak;
+                    done[done_count].backup_path = had_bak ? bak : NULL;
+                    bak_owned_by_done = had_bak;
                     done_count++;
                     applied_count++;
                 }
@@ -925,7 +1164,8 @@ int main(void) {
                 } else {
                     done[done_count].kind = OP_REMOVE;
                     done[done_count].rel = op->rel;
-                    done[done_count].had_backup = true;
+                    done[done_count].backup_path = bak;
+                    bak_owned_by_done = true;
                     done_count++;
                     removed_count++;
                 }
@@ -934,7 +1174,7 @@ int main(void) {
 
         free(rel_u8);
         free(src);
-        free(bak);
+        if (!bak_owned_by_done) free(bak);
         free(dst);
 
         if (failed) {
@@ -950,6 +1190,7 @@ int main(void) {
         if (plan.restart_on_fail) {
             launch_restart_exe(&plan);
         }
+        for (size_t i = 0; i < done_count; i++) free(done[i].backup_path);
         free(done);
         log_close();
         free_plan(&plan);
@@ -966,6 +1207,7 @@ int main(void) {
     write_status_file(plan.status_file, "ok", "updated", applied_count, removed_count);
     launch_restart_exe(&plan);
 
+    for (size_t i = 0; i < done_count; i++) free(done[i].backup_path);
     free(done);
     log_close();
     free_plan(&plan);

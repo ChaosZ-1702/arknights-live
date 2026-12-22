@@ -326,7 +326,7 @@ try {
     # ------------------------------------------------------------------
     # 第 3 步：编译 TypeScript 与内置原生工具（ak-cap.exe + ak-win.exe）
     # ------------------------------------------------------------------
-    Write-Step 3 $totalSteps '编译 TypeScript 与内置原生工具 (ak-cap.exe / ak-win.exe)'
+    Write-Step 3 $totalSteps '编译 TypeScript 与内置原生工具 (ak-cap.exe / ak-win.exe / ak-updater.exe)'
 
     & npm run build
     if ($LASTEXITCODE -ne 0) { throw "TypeScript 编译失败（exit $LASTEXITCODE）" }
@@ -364,7 +364,9 @@ try {
             @{ Name = '内置抓包器 ak-cap.exe 自检'; Script = 'scripts\test-capturer.js'; ClearSp = $false },
             @{ Name = '内置窗口与抓帧助手 ak-win.exe 自检'; Script = 'scripts\test-winhelper.js'; ClearSp = $false },
             @{ Name = '对局记录隐私脱敏与匿名化回归'; Script = 'scripts\test-privacy.js'; ClearSp = $false },
-            @{ Name = '悬浮层 / 侧栏 / 开关 / 实时叠层回归'; Script = 'scripts\test-overlay-infra.mjs'; ClearSp = $true }
+            @{ Name = '悬浮层 / 侧栏 / 开关 / 实时叠层回归'; Script = 'scripts\test-overlay-infra.mjs'; ClearSp = $true },
+            @{ Name = '双源在线更新发布脚本回归'; Script = 'scripts\test-publish-update.mjs'; ClearSp = $false },
+            @{ Name = '在线更新引擎与原生替换回滚回归'; Script = 'scripts\test-updater.mjs'; ClearSp = $false }
         )
 
         # 仅在显式传入 -FullRecordTests 且本地存在对局录包（records/*.jsonl）时，附加跑全量推演/归因/协防回归
