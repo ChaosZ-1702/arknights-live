@@ -503,9 +503,19 @@ export class UpdaterService extends EventEmitter {
     return null;
   }
 
-  private async fetchBuffer(url: string, signal?: AbortSignal): Promise<Buffer> {
+  private async fetchBuffer(
+    url: string,
+    signal?: AbortSignal,
+    onChunk?: (chunkBytes: number) => void,
+  ): Promise<Buffer> {
+    const connectTimeoutMs = Math.min(this.timeoutMs, 15_000);
+    const idleTimeoutMs = Math.max(this.timeoutMs, 20_000);
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(new Error(`请求超时 (${this.timeoutMs}ms)`)), this.timeoutMs);
+    let timer = setTimeout(() => ac.abort(new Error(`连接超时 (${connectTimeoutMs}ms)`)), connectTimeoutMs);
+    const resetIdle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => ac.abort(new Error(`读取超时 (${idleTimeoutMs}ms 无数据)`)), idleTimeoutMs);
+    };
     const onOuterAbort = () => ac.abort(signal?.reason);
     signal?.addEventListener('abort', onOuterAbort, { once: true });
     try {
@@ -513,8 +523,26 @@ export class UpdaterService extends EventEmitter {
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const arr = await res.arrayBuffer();
-      return Buffer.from(arr);
+      if (!res.body || typeof res.body.getReader !== 'function') {
+        resetIdle();
+        const buf = Buffer.from(await res.arrayBuffer());
+        onChunk?.(buf.length);
+        return buf;
+      }
+      resetIdle();
+      const reader = res.body.getReader();
+      const chunks: Buffer[] = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        resetIdle();
+        const piece = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+        chunks.push(piece);
+        total += piece.length;
+        onChunk?.(piece.length);
+      }
+      return Buffer.concat(chunks, total);
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onOuterAbort);
@@ -528,6 +556,7 @@ export class UpdaterService extends EventEmitter {
     buildUrl: (src: UpdateSource) => string | null,
     expectedSha256?: string,
     signal?: AbortSignal,
+    onProgressBytes?: (receivedBytes: number) => void,
   ): Promise<{ buf: Buffer; source: UpdateSource }> {
     if (this.sources.length === 0) throw new Error('更新源列表为空');
     const errors: string[] = [];
@@ -540,8 +569,12 @@ export class UpdaterService extends EventEmitter {
       const src = this.sources[idx];
       const url = buildUrl(src);
       if (!url) continue;
+      let received = 0;
       try {
-        const buf = await this.fetchBuffer(url, signal);
+        const buf = await this.fetchBuffer(url, signal, (n) => {
+          received += n;
+          onProgressBytes?.(received);
+        });
         if (expectedSha256) {
           const actual = sha256Buffer(buf);
           if (actual !== expectedSha256.toLowerCase()) {
@@ -762,10 +795,19 @@ export class UpdaterService extends EventEmitter {
       let remaining = [...diff.changed];
 
       if (usePatchZip && feed.patchZip) {
+        let lastEmitAt = 0;
         const { buf: zipBuf } = await this.fetchFromSources(
           (s) => s.patchZipUrl || feed.patchZip?.url || null,
           feed.patchZip.sha256,
           ac.signal,
+          (received) => {
+            const now = Date.now();
+            if (now - lastEmitAt >= 120) {
+              lastEmitAt = now;
+              const pct = Math.min(95, Math.round((received / Math.max(1, totalBytes)) * 95));
+              this.setState({ bytesDone: received, percent: pct });
+            }
+          },
         );
         bytesDone = zipBuf.length;
         const zipEntries = extractZipEntries(zipBuf);
