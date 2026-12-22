@@ -25,6 +25,7 @@ const WIN32_RESERVED_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
 const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
 const MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 10_000;
+const MAX_HTTP_RESPONSE_BYTES = 64 * 1024 * 1024;
 
 export interface AppManifestFileEntry {
   size: number;
@@ -165,7 +166,9 @@ interface ParsedSemver {
 
 export function parseSemver(raw: string): ParsedSemver | null {
   const s = String(raw || '').trim().replace(/^v/i, '');
-  const m = s.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
+  const m = s.match(
+    /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/,
+  );
   if (!m) return null;
   const prerelease = m[4]
     ? m[4].split('.').map((p) => (/^\d+$/.test(p) ? Number(p) : p))
@@ -361,7 +364,7 @@ export function extractZipEntries(
       if (compSize !== uncompSize) throw new Error(`ZIP STORE 条目长度不一致: ${rawName}`);
       data = Buffer.from(compSlice);
     } else if (method === 8) {
-      data = zlib.inflateRawSync(compSlice, { maxOutputLength: Math.min(uncompSize, maxEntryBytes) });
+      data = zlib.inflateRawSync(compSlice, { maxOutputLength: Math.max(1, Math.min(uncompSize, maxEntryBytes)) });
     } else {
       throw new Error(`ZIP 不支持的压缩方式 (${method}): ${rawName}`);
     }
@@ -443,7 +446,7 @@ export function computeManifestDiff(
     if (!isSafeRelPath(rel)) {
       throw new Error(`远端清单包含非法路径: ${rel}`);
     }
-    const lower = rel.toLowerCase();
+    const lower = rel.replace(/\\/g, '/').toLowerCase();
     if (seenRemoteLower.has(lower)) {
       throw new Error(`远端清单包含 Windows 大小写冲突路径: ${rel}`);
     }
@@ -654,6 +657,9 @@ export class UpdaterService extends EventEmitter {
       if (!res.body || typeof res.body.getReader !== 'function') {
         resetIdle();
         const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length > MAX_HTTP_RESPONSE_BYTES) {
+          throw new Error(`响应体超出上限 (${buf.length} > ${MAX_HTTP_RESPONSE_BYTES})`);
+        }
         onChunk?.(buf.length);
         return buf;
       }
@@ -667,8 +673,11 @@ export class UpdaterService extends EventEmitter {
         if (done) break;
         resetIdle();
         const piece = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-        chunks.push(piece);
         total += piece.length;
+        if (total > MAX_HTTP_RESPONSE_BYTES) {
+          throw new Error(`响应体超出上限 (${total} > ${MAX_HTTP_RESPONSE_BYTES})`);
+        }
+        chunks.push(piece);
         onChunk?.(piece.length);
       }
       activeReader = null;
@@ -748,12 +757,16 @@ export class UpdaterService extends EventEmitter {
         if (
           !feed ||
           feed.schemaVersion !== 1 ||
-          !feed.version ||
-          !feed.electronVersion ||
+          typeof feed.version !== 'string' ||
+          !parseSemver(feed.version) ||
+          /[\\/]/.test(feed.version) ||
+          !isSafeRelPath(`v${feed.version}`) ||
+          typeof feed.electronVersion !== 'string' ||
+          !feed.electronVersion.trim() ||
           typeof feed.manifestSha256 !== 'string' ||
           !SHA256_HEX_RE.test(feed.manifestSha256)
         ) {
-          throw new Error('latest.json 格式不合法或缺少有效 manifestSha256');
+          throw new Error('latest.json 格式不合法、版本号非法或缺少有效 manifestSha256');
         }
         return feed;
       } catch (err) {
@@ -782,6 +795,9 @@ export class UpdaterService extends EventEmitter {
   }
 
   private async doCheckForUpdates(): Promise<UpdateState> {
+    this.remoteManifest = null;
+    this.remoteManifestBuf = null;
+    this.pendingDiff = null;
     this.setState({
       status: 'checking',
       error: undefined,
@@ -844,8 +860,16 @@ export class UpdaterService extends EventEmitter {
         feed.manifestSha256,
       );
       const remoteManifest = JSON.parse(manifestBuf.toString('utf8')) as AppManifest;
-      if (remoteManifest.schemaVersion !== 1 || remoteManifest.appVersion !== feed.version) {
-        throw new Error(`远端清单版本 (${remoteManifest.appVersion}) 与 latest.json (${feed.version}) 不一致`);
+      if (
+        remoteManifest.schemaVersion !== 1 ||
+        remoteManifest.appVersion !== feed.version ||
+        remoteManifest.electronVersion !== feed.electronVersion ||
+        !remoteManifest.files ||
+        typeof remoteManifest.files !== 'object' ||
+        Array.isArray(remoteManifest.files) ||
+        Object.keys(remoteManifest.files).length === 0
+      ) {
+        throw new Error(`远端清单不合法或与 latest.json (${feed.version}/${feed.electronVersion}) 不一致`);
       }
 
       const localManifest = this.readLocalManifest();
@@ -926,7 +950,16 @@ export class UpdaterService extends EventEmitter {
   }
 
   private async doDownloadUpdate(): Promise<UpdateState> {
-    if (!this.latestFeed || !this.remoteManifest || !this.remoteManifestBuf || !this.pendingDiff) {
+    if (this.inFlightCheck) {
+      await this.inFlightCheck;
+    }
+    if (
+      this.state.status !== 'available' ||
+      !this.latestFeed ||
+      !this.remoteManifest ||
+      !this.remoteManifestBuf ||
+      !this.pendingDiff
+    ) {
       const checked = await this.checkForUpdates();
       if (checked.status !== 'available') return checked;
     }
@@ -941,9 +974,18 @@ export class UpdaterService extends EventEmitter {
     this.downloadCancelledByUser = false;
 
     const verDirName = `v${feed.version}`;
-    const stagingRoot = path.join(this.opts.updatesDir, 'staging', verDirName);
+    if (!parseSemver(feed.version) || /[\\/]/.test(verDirName) || !isSafeRelPath(verDirName)) {
+      throw new Error(`非法版本号路径段: ${feed.version}`);
+    }
+    const updatesRootResolved = path.resolve(this.opts.updatesDir);
+    const stagingRoot = path.resolve(updatesRootResolved, 'staging', verDirName);
+    const backupDir = path.resolve(updatesRootResolved, 'backup', verDirName);
+    const stagingPrefix = `${path.resolve(updatesRootResolved, 'staging')}${path.sep}`;
+    const backupPrefix = `${path.resolve(updatesRootResolved, 'backup')}${path.sep}`;
+    if (!stagingRoot.startsWith(stagingPrefix) || !backupDir.startsWith(backupPrefix)) {
+      throw new Error(`更新暂存或备份目录越界: ${verDirName}`);
+    }
     const stageResourcesDir = path.join(stagingRoot, 'resources');
-    const backupDir = path.join(this.opts.updatesDir, 'backup', verDirName);
     const planPath = path.join(stagingRoot, 'plan.txt');
     const statusPath = path.join(stagingRoot, 'result.txt');
 
@@ -1024,35 +1066,46 @@ export class UpdaterService extends EventEmitter {
         }
         const groups = [...byHash.entries()];
         let cursor = 0;
+        let poolError: unknown = null;
         const limit = Math.min(this.concurrency, groups.length);
 
-        await Promise.all(
+        const settled = await Promise.allSettled(
           Array.from({ length: limit }, async () => {
-            while (cursor < groups.length) {
-              if (ac.signal.aborted) throw new Error('已取消更新下载');
+            while (!poolError && !ac.signal.aborted && cursor < groups.length) {
               const [hash, items] = groups[cursor++];
-              const { buf } = await this.fetchFromSources(
-                (s) => `${s.filesBaseUrl}/${hash}`,
-                hash,
-                ac.signal,
-              );
-              if (ac.signal.aborted) throw new Error('已取消更新下载');
-              for (const it of items) {
-                writeStagedFile(it.rel, buf);
-                filesDone++;
-                backfillDone++;
-                if (!usePatchZip) bytesDone += buf.length;
+              try {
+                const { buf } = await this.fetchFromSources(
+                  (s) => `${s.filesBaseUrl}/${hash}`,
+                  hash,
+                  ac.signal,
+                );
+                if (poolError || ac.signal.aborted) return;
+                for (const it of items) {
+                  writeStagedFile(it.rel, buf);
+                  filesDone++;
+                  backfillDone++;
+                  if (!usePatchZip) bytesDone += buf.length;
+                }
+                const pct = usePatchZip
+                  ? Math.min(99, 85 + Math.round((backfillDone / Math.max(1, backfillTotal)) * 14))
+                  : Math.min(99, Math.round((bytesDone / Math.max(1, totalBytes)) * 100));
+                this.setState({ filesDone, bytesDone, percent: pct });
+              } catch (err) {
+                if (!poolError) {
+                  poolError = err;
+                  if (!ac.signal.aborted) ac.abort(err);
+                }
+                throw err;
               }
-              const pct = usePatchZip
-                ? Math.min(99, 85 + Math.round((backfillDone / Math.max(1, backfillTotal)) * 14))
-                : Math.min(99, Math.round((bytesDone / Math.max(1, totalBytes)) * 100));
-              this.setState({ filesDone, bytesDone, percent: pct });
             }
           }),
         );
+        if (poolError) throw poolError;
+        const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (rejected) throw rejected.reason;
       }
 
-      if (ac.signal.aborted) throw new Error('已取消更新下载');
+      if (this.downloadCancelledByUser || ac.signal.aborted) throw new Error('已取消更新下载');
 
       // 写入已校验的 app-manifest.json，并由 formatUpdatePlan 保证其作为最后一步 APPLY
       writeStagedFile('app-manifest.json', remoteManifestBuf);
@@ -1086,7 +1139,7 @@ export class UpdaterService extends EventEmitter {
         stagedPlanPath: planPath,
       });
     } catch (err) {
-      const wasCancelled = this.downloadCancelledByUser || ac.signal.aborted;
+      const wasCancelled = this.downloadCancelledByUser;
       this.downloadAbort = null;
       this.downloadCancelledByUser = false;
       fs.rmSync(stagingRoot, { recursive: true, force: true });

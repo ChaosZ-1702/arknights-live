@@ -116,6 +116,8 @@ static wchar_t *wdup(const wchar_t *s) {
     return p;
 }
 
+static bool path_is_directory(const wchar_t *p);
+
 static bool ensure_parent_dirs(const wchar_t *file_path) {
     if (!file_path || !file_path[0]) return false;
     wchar_t *copy = wdup(file_path);
@@ -156,7 +158,7 @@ static bool ensure_parent_dirs(const wchar_t *file_path) {
             *p = L'\\';
         }
     }
-    if (copy[0]) {
+    if (copy[0] && *start && !path_is_directory(copy)) {
         if (!CreateDirectoryW(copy, NULL)) {
             DWORD err = GetLastError();
             if (err != ERROR_ALREADY_EXISTS) {
@@ -378,6 +380,10 @@ static bool validate_and_normalize_rel(const wchar_t *raw, wchar_t **out_rel) {
 
 static wchar_t *canonicalize_abs_dir(const wchar_t *raw) {
     if (!raw || !raw[0]) return NULL;
+    /* Reject Win32 device namespaces (\\?\ or \\.\) to prevent dirs_overlap / UNC root bypass */
+    if (raw[0] == L'\\' && raw[1] == L'\\' && (raw[2] == L'?' || raw[2] == L'.')) {
+        return NULL;
+    }
     bool is_drive = iswalpha(raw[0]) && raw[1] == L':' && (raw[2] == L'\\' || raw[2] == L'/');
     bool is_unc = (raw[0] == L'\\' && raw[1] == L'\\');
     if (!is_drive && !is_unc) return NULL;
@@ -525,6 +531,7 @@ static bool copy_atomic_replace(
             return true;
         }
         DWORD err = GetLastError();
+        clear_readonly_attr(tmp);
         DeleteFileW(tmp);
         if (last_err_out) *last_err_out = err;
         if (!is_retryable_err(err) || i + 1 >= attempts) {
@@ -969,11 +976,12 @@ static wchar_t *make_backup_slot_path(const wchar_t *backup_dir, size_t op_index
     return join_path(backup_dir, slot);
 }
 
-static void rollback_ops(
+static bool rollback_ops(
     const update_plan_t *plan,
     const applied_op_t *done,
     size_t done_count
 ) {
+    bool all_ok = true;
     log_msg("starting rollback of %lu applied operation(s)", (unsigned long)done_count);
     for (size_t idx = done_count; idx > 0; idx--) {
         const applied_op_t *a = &done[idx - 1];
@@ -985,20 +993,25 @@ static void rollback_ops(
             if (a->backup_path) {
                 if (!move_or_copy_replace(a->backup_path, dst, true, plan->retry_attempts, plan->retry_delay_ms, &err)) {
                     log_msg("rollback restore FAILED for %s (err=%lu)", rel_u8 ? rel_u8 : "?", (unsigned long)err);
+                    all_ok = false;
                 } else {
                     log_msg("rollback restored %s", rel_u8 ? rel_u8 : "?");
                 }
             } else if (a->kind == OP_APPLY) {
                 if (!delete_file_retry(dst, plan->retry_attempts, plan->retry_delay_ms, &err)) {
                     log_msg("rollback delete FAILED for new file %s (err=%lu)", rel_u8 ? rel_u8 : "?", (unsigned long)err);
+                    all_ok = false;
                 } else {
                     log_msg("rollback removed new file %s", rel_u8 ? rel_u8 : "?");
                 }
             }
+        } else {
+            all_ok = false;
         }
         free(rel_u8);
         free(dst);
     }
+    return all_ok;
 }
 
 int main(void) {
@@ -1184,9 +1197,14 @@ int main(void) {
     }
 
     if (failed) {
-        rollback_ops(&plan, done, done_count);
-        delete_dir_recursive_best_effort(plan.backup_dir);
-        write_status_file(plan.status_file, "rolled-back", err_buf, applied_count, removed_count);
+        bool rb_ok = rollback_ops(&plan, done, done_count);
+        if (rb_ok) {
+            delete_dir_recursive_best_effort(plan.backup_dir);
+            write_status_file(plan.status_file, "rolled-back", err_buf, applied_count, removed_count);
+        } else {
+            log_msg("rollback was partial; preserving BACKUP_DIR for manual recovery");
+            write_status_file(plan.status_file, "rollback-partial", err_buf, applied_count, removed_count);
+        }
         if (plan.restart_on_fail) {
             launch_restart_exe(&plan);
         }

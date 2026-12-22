@@ -164,6 +164,7 @@ async function run() {
       }),
     /COS 凭据配置不完整.*COS_BUCKET/,
   );
+  assert.throws(() => resolveClientsFromEnv({}, { targets: ['cos', 'r3'] }), /未知发布目标.*r3/);
 
   // 4) CHANGELOG.md 提取
   const realNotes = extractChangelogNotes(path.join(PROJECT_ROOT, 'CHANGELOG.md'), '0.2.8');
@@ -201,7 +202,7 @@ async function run() {
       'assets/equipment-icons/M3茧甲.png': 'png-same',
     });
 
-    // 显式传不存在的 --patch-zip 应报错
+    // 显式传不存在的 --patch-zip 或 --portable-zip 均应报错
     await assert.rejects(
       () =>
         publishUpdate({
@@ -214,6 +215,19 @@ async function run() {
           log: () => {},
         }),
       /指定的增量补丁包不存在/,
+    );
+    await assert.rejects(
+      () =>
+        publishUpdate({
+          projectRoot: tmpDir,
+          resourcesDir: rel0.resourcesDir,
+          portableZipPath: path.join(tmpDir, 'missing-portable.zip'),
+          clients: [r2],
+          env,
+          fetchFn: mockFetch,
+          log: () => {},
+        }),
+      /指定的完整便携包不存在/,
     );
 
     // dry-run 不写入任何数据

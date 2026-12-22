@@ -34,6 +34,7 @@ const {
   formatUpdatePlan,
   isAllowedUpdateUrl,
   isSafeRelPath,
+  parseSemver,
 } = require(path.join(PROJECT_ROOT, 'dist', 'main', 'updater.js'));
 const { writeZipFile } = require(path.join(PROJECT_ROOT, 'scripts', 'build-patch.js'));
 
@@ -83,6 +84,9 @@ async function run() {
   assert.equal(compareSemver('v0.10.0', '0.2.9') > 0, true);
   assert.equal(compareSemver('0.3.0-beta.1', '0.3.0') < 0, true);
   assert.equal(compareSemver('0.3.0', '0.3.0'), 0);
+  assert.equal(parseSemver('1.0.0-..'), null);
+  assert.equal(parseSemver('1.0.0-a.'), null);
+  assert.equal(parseSemver('9.9.9/../../../records'), null);
 
   assert.equal(isAllowedUpdateUrl('https://update.954642.xyz/stable/latest.json'), true);
   assert.equal(isAllowedUpdateUrl('http://127.0.0.1:8080/test'), true);
@@ -164,6 +168,35 @@ async function run() {
     writeZipFile(bombZipPath, [{ zipPath: 'resources/big.txt', data: Buffer.alloc(4096, 0x41) }]);
     assert.throws(() => extractZipEntries(fs.readFileSync(bombZipPath), { maxEntryBytes: 1024 }), /单文件解压体积超限/);
 
+    // 0 字节 DEFLATE 条目（method=8, uncompSize=0）应正常解包，不触发 maxOutputLength=0 RangeError
+    const emptyDeflated = (await import('node:zlib')).deflateRawSync(Buffer.alloc(0));
+    const emptyName = Buffer.from('resources/empty.txt', 'utf8');
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(0x0800, 6);
+    lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(emptyDeflated.length, 18);
+    lh.writeUInt32LE(0, 22);
+    lh.writeUInt16LE(emptyName.length, 26);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0);
+    ch.writeUInt16LE(0x0014, 4);
+    ch.writeUInt16LE(20, 6);
+    ch.writeUInt16LE(0x0800, 8);
+    ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(emptyDeflated.length, 20);
+    ch.writeUInt32LE(0, 24);
+    ch.writeUInt16LE(emptyName.length, 28);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(ch.length + emptyName.length, 12);
+    eocd.writeUInt32LE(lh.length + emptyName.length + emptyDeflated.length, 16);
+    const zeroDeflateZip = Buffer.concat([lh, emptyName, emptyDeflated, ch, emptyName, eocd]);
+    assert.equal(extractZipEntries(zeroDeflateZip).get('resources/empty.txt').length, 0);
+
     // 大小写冲突重名条目拦截
     const dupZipPath = path.join(zipTmpDir, 'dup.zip');
     writeZipFile(dupZipPath, [
@@ -191,7 +224,8 @@ async function run() {
   };
 
   let cosMode = '403';
-  let r2DelayMs = 0;
+  let r2BlobGate = null; // 可选确定性闸门（供 cancelDownload 无竞态测试）
+  let r2FailHash = '';
   let currentLatest = null;
   let currentRemoteManifestBuf = null;
   let currentPatchZipBuf = null;
@@ -224,7 +258,6 @@ async function run() {
   });
 
   const r2Server = await startMockServer(async (req, res) => {
-    if (r2DelayMs > 0) await sleep(r2DelayMs);
     if (req.url === '/stable/latest.json') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(currentLatest));
@@ -242,6 +275,15 @@ async function run() {
     }
     if (req.url?.startsWith('/stable/files/')) {
       const hash = req.url.slice('/stable/files/'.length);
+      if (r2BlobGate) {
+        r2BlobGate.onHit?.();
+        await r2BlobGate.wait;
+      }
+      if (r2FailHash && hash === r2FailHash) {
+        res.writeHead(500);
+        res.end('boom');
+        return;
+      }
       const buf = blobs.get(hash);
       if (!buf) {
         res.writeHead(404);
@@ -350,11 +392,16 @@ async function run() {
     }).checkForUpdates();
     assert.equal(sUpToDate.status, 'up-to-date');
 
-    // 3b) 缺失/非法 manifestSha256 必须报错，不得绕过校验
+    // 3b) 缺失/非法 manifestSha256 或含路径穿越的 feed.version 必须被直接拦截
     currentLatest = makeFeed({ manifestSha256: '' });
     const sBadSha = await createSvc().checkForUpdates();
     assert.equal(sBadSha.status, 'error');
     assert.match(sBadSha.error, /manifestSha256/);
+
+    currentLatest = makeFeed({ version: '9.9.9/../../../records' });
+    const sBadVer = await createSvc().checkForUpdates();
+    assert.equal(sBadVer.status, 'error');
+    assert.match(sBadVer.error, /版本号非法/);
 
     // 3c) Electron 底座升级 / 低于最低基线 -> full-required（同时校验非法 portableZip 协议会被剔除）
     currentLatest = makeFeed({
@@ -383,15 +430,43 @@ async function run() {
     assert.equal(chk2.status, 'available');
     assert.equal(chk1.activeSourceId, 'r2');
 
-    // cancelDownload 应干净回到 available（不进 error 态）
-    r2DelayMs = 120;
+    // cancelDownload（确定性闸门触发，无定时竞态）应干净回到 available（不进 error 态）
+    let releaseGate;
+    let hitResolve;
+    const hitPromise = new Promise((r) => {
+      hitResolve = r;
+    });
+    r2BlobGate = {
+      onHit: () => hitResolve(),
+      wait: new Promise((r) => {
+        releaseGate = r;
+      }),
+    };
     const cancelProm = svcFailover.downloadUpdate();
-    await sleep(40);
+    await hitPromise;
     svcFailover.cancelDownload();
+    releaseGate();
     const cancelledState = await cancelProm;
+    r2BlobGate = null;
     assert.equal(cancelledState.status, 'available', '主动取消下载后应回到 available 态');
     assert.equal(cancelledState.error, undefined);
-    r2DelayMs = 0;
+
+    // 并发多 worker 下载中 1 个文件失败时，必须立即中止并等所有 worker 收尾再清理 stagingRoot，不留残余目录
+    r2FailHash = sha256(Buffer.from('main-0.3.1', 'utf8'));
+    const failedDl = await svcFailover.downloadUpdate();
+    assert.equal(failedDl.status, 'error');
+    assert.equal(fs.existsSync(path.join(updatesDir, 'staging', 'v0.3.1')), false, '失败后不应有泄漏 worker 重建 staging 目录');
+    r2FailHash = '';
+
+    // 跨版本二次检查变为 full-required 后，再调 downloadUpdate 不得复用旧版缓存绕过 Electron 门禁
+    const svcCross = createSvc();
+    await svcCross.checkForUpdates(); // v0.3.1 available
+    currentLatest = makeFeed({ version: '0.4.0', electronVersion: '46.0.0' });
+    const chkFullAgain = await svcCross.checkForUpdates();
+    assert.equal(chkFullAgain.status, 'full-required');
+    const dlBlockedByFull = await svcCross.downloadUpdate();
+    assert.equal(dlBlockedByFull.status, 'full-required', '跨版本二次检查后绝不可复用旧缓存绕过 full-required');
+    currentLatest = makeFeed();
 
     // 并发 downloadUpdate 复用同一任务
     const [dl1, dl2] = await Promise.all([svcFailover.downloadUpdate(), svcFailover.downloadUpdate()]);
@@ -623,10 +698,9 @@ async function run() {
         { windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] },
       );
       const lockExit = new Promise((resolve) => lockPs.once('close', resolve));
-      for (let i = 0; i < 150 && !fs.existsSync(lockReady); i++) await sleep(100);
-      assert.ok(fs.existsSync(lockReady), '文件独占锁辅助进程未就绪');
-
       try {
+        for (let i = 0; i < 150 && !fs.existsSync(lockReady); i++) await sleep(100);
+        assert.ok(fs.existsSync(lockReady), '文件独占锁辅助进程未就绪');
         const rbRun = spawnSync(runnerExe, ['--plan', rbPlan], { encoding: 'utf8', windowsHide: true });
         assert.notEqual(rbRun.status, 0, '遇锁文件时 ak-updater.exe 应失败并返回非 0');
       } finally {
@@ -658,11 +732,12 @@ async function run() {
       assert.equal(fs.existsSync(path.join(rbResources, 'app', 'removed-before-fail.js')), false);
       assert.match(fs.readFileSync(rbStatus, 'utf8'), /status=ok/);
 
-      // 4c) 路径穿越、盘符根目录 BACKUP_DIR、重叠目录计划必须直接被拦截（exit 2）
+      // 4c) 路径穿越、盘符根目录 BACKUP_DIR、重叠目录、\\?\ 设备命名空间与未知键必须直接被拦截（exit 2）
       const badCases = [
         `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=${rbBackup}\nAPPLY=../escape.txt\n`,
         `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=C:\\\nAPPLY=app/a.js\n`,
         `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=${rbResources}\nAPPLY=app/a.js\n`,
+        `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=\\\\?\\${rbResources}\nAPPLY=app/a.js\n`,
         `VERSION=1\nPID=0\nRESOURCES_DIR=${rbResources}\nSTAGE_DIR=${rbStage}\nBACKUP_DIR=${rbBackup}\nUNKNOWN_KEY=1\nAPPLY=app/a.js\n`,
       ];
       for (let i = 0; i < badCases.length; i++) {

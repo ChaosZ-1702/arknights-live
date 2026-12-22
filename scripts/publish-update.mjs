@@ -507,8 +507,16 @@ async function fetchRemoteKnownHashesForClient(client, channel, fetchFn, log) {
   return known;
 }
 
+const VALID_TARGETS = new Set(['cos', 'r2']);
+
 export function resolveClientsFromEnv(env, { targets = null, fetchFn = fetch } = {}) {
   const wanted = targets ? new Set(targets.map((t) => t.toLowerCase())) : null;
+  if (wanted) {
+    const unknown = [...wanted].filter((t) => !VALID_TARGETS.has(t));
+    if (unknown.length > 0) {
+      throw new Error(`未知发布目标: ${unknown.join(', ')}（仅支持 cos, r2）`);
+    }
+  }
   const clients = [];
 
   const cosRequired = ['COS_BUCKET', 'COS_REGION', 'COS_SECRET_ID', 'COS_SECRET_KEY'];
@@ -615,11 +623,15 @@ export async function publishUpdate(opts = {}) {
   }
 
   const defaultPortablePath = path.join(projectRoot, 'release', `arknights-live-${version}-win-x64.zip`);
-  const portableZipPath = opts.portableZipPath
-    ? path.resolve(opts.portableZipPath)
-    : fs.existsSync(defaultPortablePath)
-      ? defaultPortablePath
-      : '';
+  let portableZipPath = '';
+  if (opts.portableZipPath) {
+    portableZipPath = path.resolve(opts.portableZipPath);
+    if (!fs.existsSync(portableZipPath)) {
+      throw new Error(`指定的完整便携包不存在: ${portableZipPath}`);
+    }
+  } else if (fs.existsSync(defaultPortablePath)) {
+    portableZipPath = defaultPortablePath;
+  }
   const quarkShareUrl = !isPlaceholder(env.QUARK_SHARE_URL) ? String(env.QUARK_SHARE_URL).trim() : '';
   const githubReleaseUrl = `${GITHUB_RELEASES_BASE}/v${version}`;
   let portableZipInfo = null;
@@ -740,18 +752,12 @@ export async function publishUpdate(opts = {}) {
     });
 
     if (patchZipInfo && patchZipBuf) {
-      let skipPatch = false;
-      if (skipExisting) {
-        const existing = await client.headObject(verPatchKey);
-        if (existing && existing.size === patchZipBuf.length) skipPatch = true;
-      }
-      if (!skipPatch) {
-        await client.putObject(verPatchKey, patchZipBuf, {
-          contentType: 'application/zip',
-          cacheControl: 'public, max-age=31536000, immutable',
-        });
-        uploadedBytes += patchZipBuf.length;
-      }
+      // 版本化 patchZip 与 app-manifest.json 始终覆盖上传，避免同版本重打恰巧同字节数时远端残留旧包与新 sha256 不匹配
+      await client.putObject(verPatchKey, patchZipBuf, {
+        contentType: 'application/zip',
+        cacheControl: 'public, max-age=31536000, immutable',
+      });
+      uploadedBytes += patchZipBuf.length;
     }
 
     await client.putObject(verManifestKey, manifestBuf, {
