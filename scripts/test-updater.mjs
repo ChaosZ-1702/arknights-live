@@ -281,9 +281,11 @@ async function run() {
         ...extra,
       });
 
-    // 3a) up-to-date
+    // 3a) up-to-date（同时验证 latestUrls 主入口 404 时自动回退备用入口）
     currentLatest = makeFeed({ version: '0.3.0' });
-    const sUpToDate = await createSvc().checkForUpdates();
+    const sUpToDate = await createSvc({
+      latestUrls: [`${cosServer.baseUrl}/broken/latest.json`, `${r2Server.baseUrl}/stable/latest.json`],
+    }).checkForUpdates();
     assert.equal(sUpToDate.status, 'up-to-date');
 
     // 3b) Electron 底座升级 -> full-required

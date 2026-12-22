@@ -15,6 +15,10 @@ import * as path from 'node:path';
 import * as zlib from 'node:zlib';
 
 export const DEFAULT_UPDATE_LATEST_URL = 'https://update.954642.xyz/stable/latest.json';
+export const DEFAULT_UPDATE_LATEST_URLS = [
+  DEFAULT_UPDATE_LATEST_URL,
+  'https://arknights-live-1312864400.cos.ap-shanghai.myqcloud.com/stable/latest.json',
+];
 
 export interface AppManifestFileEntry {
   size: number;
@@ -453,7 +457,9 @@ export class UpdaterService extends EventEmitter {
     this.latestUrls =
       options.latestUrls && options.latestUrls.length > 0
         ? options.latestUrls
-        : [envUrl || DEFAULT_UPDATE_LATEST_URL];
+        : envUrl
+          ? [envUrl]
+          : [...DEFAULT_UPDATE_LATEST_URLS];
 
     this.state = {
       status: 'idle',
