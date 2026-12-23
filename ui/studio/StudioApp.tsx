@@ -18,8 +18,14 @@ import type {
 } from './types';
 import type { RoundMark, Step } from '../../src/engine/engine';
 import type { SimPreferences } from '../../src/main/sim-service';
-import type { UpdateState } from '../../src/main/updater';
 import type { VideoPreferences } from '../../src/live/video-prefs';
+import {
+  INITIAL_UPDATER_UI_STATE,
+  reduceUpdaterApplyResult,
+  reduceUpdaterDownloadResult,
+  reduceUpdaterStatePush,
+  type UpdaterBannerUiState,
+} from '@shared/updater-ui';
 import { Career } from './career/Career';
 import type { CompanionProps } from './career/Companion';
 import { ReplayView } from './components/ReplayView';
@@ -113,10 +119,7 @@ export function StudioApp() {
   const [videoPrefs, setVideoPrefs] = useState<VideoPreferences | null>(null);
   const [overlayStatus, setOverlayStatus] = useState<OverlayRuntimeStatus | null>(null);
   const [overlayPrefs, setOverlayPrefs] = useState<OverlayPreferences | null>(null);
-  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
-  const [updateApplyError, setUpdateApplyError] = useState('');
-  const [dismissedUpdateKey, setDismissedUpdateKey] = useState('');
-  const [showUpdateErrorBar, setShowUpdateErrorBar] = useState(false);
+  const [updateUi, setUpdateUi] = useState<UpdaterBannerUiState>(INITIAL_UPDATER_UI_STATE);
 
   const [routeData, setRouteData] = useState<unknown>(null);
   const [terrainBundle, setTerrainBundle] = useState<TerrainBundle | null>(null);
@@ -228,9 +231,7 @@ export function StudioApp() {
         ? [
             api.onUpdaterState((st) => {
               gotUpdaterPush = true;
-              setUpdateState(st);
-              if (st.status !== 'ready' && st.status !== 'full-required') setUpdateApplyError('');
-              if (st.status !== 'error') setShowUpdateErrorBar(false);
+              setUpdateUi((prev) => reduceUpdaterStatePush(prev, st));
             }),
           ]
         : []),
@@ -269,7 +270,7 @@ export function StudioApp() {
       if (sp) setSimPrefs(sp);
     }).catch(() => {});
     void api.updaterState?.().then((st) => {
-      if (st && !gotUpdaterPush) setUpdateState(st);
+      if (st && !gotUpdaterPush) setUpdateUi((prev) => reduceUpdaterStatePush(prev, st));
     }).catch(() => {});
     void refreshLiveSources();
     void api.ready();
@@ -439,42 +440,40 @@ export function StudioApp() {
 
   const handleUpdateCheck = async () => {
     if (!api?.updaterCheck) return;
-    setUpdateApplyError('');
-    setDismissedUpdateKey('');
-    setShowUpdateErrorBar(false);
+    setUpdateUi((prev) => ({ ...prev, applyError: '', dismissedKey: '', showErrorBar: false }));
     try {
       const st = await api.updaterCheck();
-      if (st) setUpdateState(st);
+      if (st) setUpdateUi((prev) => reduceUpdaterStatePush(prev, st));
     } catch (err) {
       const msg = err instanceof Error ? err.message : '检查更新失败，请稍后重试';
-      setUpdateState((prev) => (prev ? { ...prev, status: 'error', error: msg } : prev));
+      setUpdateUi((prev) =>
+        prev.updateState ? { ...prev, updateState: { ...prev.updateState, status: 'error', error: msg } } : prev,
+      );
     }
   };
 
   const handleUpdateDownload = async () => {
     if (!api?.updaterDownload) return;
-    setUpdateApplyError('');
-    setDismissedUpdateKey('');
-    setShowUpdateErrorBar(true);
+    setUpdateUi((prev) => ({ ...prev, applyError: '', dismissedKey: '', showErrorBar: true }));
     try {
       const st = await api.updaterDownload();
-      if (st) {
-        setUpdateState(st);
-        if (st.status !== 'error') setShowUpdateErrorBar(false);
-      }
+      if (st) setUpdateUi((prev) => reduceUpdaterDownloadResult(prev, st));
     } catch (err) {
       const msg = err instanceof Error ? err.message : '下载更新失败，请稍后重试';
-      setUpdateState((prev) => (prev ? { ...prev, status: 'error', error: msg } : prev));
-      setShowUpdateErrorBar(true);
+      setUpdateUi((prev) => ({
+        ...prev,
+        updateState: prev.updateState ? { ...prev.updateState, status: 'error', error: msg } : prev.updateState,
+        showErrorBar: true,
+      }));
     }
   };
 
   const handleUpdateCancel = async () => {
     if (!api?.updaterCancel) return;
-    setShowUpdateErrorBar(false);
+    setUpdateUi((prev) => ({ ...prev, showErrorBar: false }));
     try {
       const st = await api.updaterCancel();
-      if (st) setUpdateState(st);
+      if (st) setUpdateUi((prev) => reduceUpdaterStatePush(prev, st));
     } catch {
       /* 忽略取消时的 IPC 异常 */
     }
@@ -482,33 +481,29 @@ export function StudioApp() {
 
   const handleUpdateApply = async () => {
     if (!api?.updaterApply) return;
-    setUpdateApplyError('');
-    setShowUpdateErrorBar(true);
+    setUpdateUi((prev) => ({ ...prev, applyError: '', showErrorBar: true }));
     try {
       const res = await api.updaterApply();
       if (res && !res.ok) {
         const latest = await api.updaterState?.().catch(() => null);
-        if (latest) setUpdateState(latest);
-        if (res.deferred || latest?.status === 'ready') {
-          setUpdateApplyError(res.reason || '当前暂无法立即重启更新');
-          setShowUpdateErrorBar(false);
-        } else {
-          setShowUpdateErrorBar(true);
-        }
+        setUpdateUi((prev) => reduceUpdaterApplyResult(prev, res, latest ?? null));
+      } else if (res?.ok) {
+        setUpdateUi((prev) => reduceUpdaterApplyResult(prev, res, prev.updateState));
       }
     } catch (err) {
-      setUpdateApplyError(err instanceof Error ? err.message : '启动更新程序失败');
+      const msg = err instanceof Error ? err.message : '启动更新程序失败';
+      setUpdateUi((prev) => ({ ...prev, applyError: msg, showErrorBar: prev.updateState?.status === 'error' }));
     }
   };
 
   const handleUpdateOpenUrl = (url: string) => {
-    setUpdateApplyError('');
+    setUpdateUi((prev) => ({ ...prev, applyError: '' }));
     void api?.updaterOpenUrl?.(url)
       .then((opened) => {
-        if (!opened) setUpdateApplyError('无法打开该下载链接，请重新检查更新后再试');
+        if (!opened) setUpdateUi((prev) => ({ ...prev, applyError: '无法打开该下载链接，请重新检查更新后再试' }));
       })
       .catch(() => {
-        setUpdateApplyError('打开外部下载链接失败，请手动复制或稍后重试');
+        setUpdateUi((prev) => ({ ...prev, applyError: '打开外部下载链接失败，请手动复制或稍后重试' }));
       });
   };
 
@@ -562,17 +557,17 @@ export function StudioApp() {
     onVideoPrefsPatch: (p) => void handleVideoPrefsPatch(p),
     simPrefs,
     onSimPrefsPatch: (p) => void handleSimPrefsPatch(p),
-    updateState,
-    updateApplyError,
-    dismissedUpdateKey,
-    showUpdateErrorBar,
+    updateState: updateUi.updateState,
+    updateApplyError: updateUi.applyError,
+    dismissedUpdateKey: updateUi.dismissedKey,
+    showUpdateErrorBar: updateUi.showErrorBar,
     onUpdateCheck: () => void handleUpdateCheck(),
     onUpdateDownload: () => void handleUpdateDownload(),
     onUpdateCancel: () => void handleUpdateCancel(),
     onUpdateApply: () => void handleUpdateApply(),
     onUpdateOpenUrl: handleUpdateOpenUrl,
-    onDismissUpdate: setDismissedUpdateKey,
-    onDismissUpdateError: () => setShowUpdateErrorBar(false),
+    onDismissUpdate: (key) => setUpdateUi((prev) => ({ ...prev, dismissedKey: key })),
+    onDismissUpdateError: () => setUpdateUi((prev) => ({ ...prev, showErrorBar: false })),
     devMode: effectiveDevMode,
     onToggleDevMode: handleToggleDevMode,
   };

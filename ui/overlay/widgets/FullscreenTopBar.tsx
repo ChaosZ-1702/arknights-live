@@ -56,6 +56,7 @@ export function FullscreenTopBar({
 }: Props) {
   const [hoveredBond, setHoveredBond] = useState<BanBondView | null>(null);
   const pendingOpacityRef = useRef<number | null | undefined>(undefined);
+  const lastCommittedOpacityRef = useRef<number | null | undefined>(undefined);
   const draggingOpacityRef = useRef(false);
   const commitOpacityRef = useRef(onCommitPanelOpacity);
   const dragChangeRef = useRef(onOpacityDragChange);
@@ -87,6 +88,7 @@ export function FullscreenTopBar({
       if (pendingOpacityRef.current !== undefined) {
         const val = pendingOpacityRef.current;
         pendingOpacityRef.current = undefined;
+        lastCommittedOpacityRef.current = val;
         commitOpacityRef.current(val);
       }
       if (draggingOpacityRef.current) {
@@ -104,16 +106,24 @@ export function FullscreenTopBar({
       if (pendingOpacityRef.current !== undefined) {
         const val = pendingOpacityRef.current;
         pendingOpacityRef.current = undefined;
+        lastCommittedOpacityRef.current = val;
         commitOpacityRef.current(val);
       }
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) flushDragEnd();
+    };
     window.addEventListener('pointerup', flushDragEnd);
+    window.addEventListener('pointercancel', flushDragEnd);
     window.addEventListener('mouseup', flushDragEnd);
     window.addEventListener('blur', flushDragEnd);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('pointerup', flushDragEnd);
+      window.removeEventListener('pointercancel', flushDragEnd);
       window.removeEventListener('mouseup', flushDragEnd);
       window.removeEventListener('blur', flushDragEnd);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       flushDragEnd();
     };
   }, []);
@@ -203,26 +213,35 @@ export function FullscreenTopBar({
                 data-direct-click="1"
                 onPointerDown={() => {
                   draggingOpacityRef.current = true;
+                  lastCommittedOpacityRef.current = undefined;
                   dragChangeRef.current?.(true);
                 }}
                 onMouseDown={() => {
                   draggingOpacityRef.current = true;
+                  lastCommittedOpacityRef.current = undefined;
                   dragChangeRef.current?.(true);
                 }}
                 onInput={(e) => {
                   const next = parseOpacityValue((e.currentTarget as HTMLInputElement).value);
                   if (next == null) return;
                   pendingOpacityRef.current = next;
+                  lastCommittedOpacityRef.current = undefined;
                   onPreviewPanelOpacity(next);
                 }}
                 onChange={(e) => {
                   const next = parseOpacityValue((e.currentTarget as HTMLInputElement).value);
                   if (next == null) return;
+                  const hadPending = pendingOpacityRef.current !== undefined;
                   pendingOpacityRef.current = undefined;
                   if (draggingOpacityRef.current) {
                     draggingOpacityRef.current = false;
                     dragChangeRef.current?.(false);
                   }
+                  if (!hadPending && lastCommittedOpacityRef.current === next) {
+                    lastCommittedOpacityRef.current = undefined;
+                    return;
+                  }
+                  lastCommittedOpacityRef.current = next;
                   onCommitPanelOpacity(next);
                 }}
               />
@@ -233,6 +252,7 @@ export function FullscreenTopBar({
                 disabled={panelOpacity == null}
                 onClick={() => {
                   pendingOpacityRef.current = undefined;
+                  lastCommittedOpacityRef.current = undefined;
                   if (draggingOpacityRef.current) {
                     draggingOpacityRef.current = false;
                     dragChangeRef.current?.(false);

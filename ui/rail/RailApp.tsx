@@ -21,6 +21,7 @@ export function RailApp() {
   const [prefs, setPrefs] = useState<OverlayPreferences>(DEFAULT_OVERLAY_PREFERENCES);
   const draggingOpacityRef = useRef(false);
   const pendingOpacityRef = useRef<number | null | undefined>(undefined);
+  const lastCommittedOpacityRef = useRef<number | null | undefined>(undefined);
 
   useEffect(() => {
     if (!api) return;
@@ -36,6 +37,7 @@ export function RailApp() {
       api.onStatus((st) => setStatus(st)),
       api.onPreferences((p) => {
         gotPrefsPush = true;
+        if (!draggingOpacityRef.current) lastCommittedOpacityRef.current = undefined;
         setPrefs((prev) => (draggingOpacityRef.current ? { ...p, panelOpacity: prev.panelOpacity } : p));
       }),
     ];
@@ -50,6 +52,7 @@ export function RailApp() {
   }, [api]);
 
   const unlocked = Boolean(status?.unlocked);
+  const railVisible = Boolean(status?.railVisible);
   const calibrating = Boolean(status?.calibrating);
 
   useEffect(() => {
@@ -59,30 +62,39 @@ export function RailApp() {
       if (pendingOpacityRef.current !== undefined) {
         const val = pendingOpacityRef.current;
         pendingOpacityRef.current = undefined;
+        lastCommittedOpacityRef.current = val;
         void api?.setPreferences?.({ panelOpacity: val });
       }
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) flushDragEnd();
+    };
     window.addEventListener('pointerup', flushDragEnd);
+    window.addEventListener('pointercancel', flushDragEnd);
     window.addEventListener('mouseup', flushDragEnd);
     window.addEventListener('blur', flushDragEnd);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('pointerup', flushDragEnd);
+      window.removeEventListener('pointercancel', flushDragEnd);
       window.removeEventListener('mouseup', flushDragEnd);
       window.removeEventListener('blur', flushDragEnd);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       flushDragEnd();
     };
   }, [api]);
 
   useEffect(() => {
-    if (!unlocked) {
+    if (!unlocked || !railVisible) {
       draggingOpacityRef.current = false;
       if (pendingOpacityRef.current !== undefined) {
         const val = pendingOpacityRef.current;
         pendingOpacityRef.current = undefined;
+        lastCommittedOpacityRef.current = val;
         void api?.setPreferences?.({ panelOpacity: val });
       }
     }
-  }, [api, unlocked]);
+  }, [api, unlocked, railVisible]);
 
   const panelOpacity = prefs.panelOpacity ?? null;
   const opacityPct = panelOpacity == null ? 85 : Math.round(Math.max(0, Math.min(1, panelOpacity)) * 100);
@@ -93,12 +105,19 @@ export function RailApp() {
   };
   const handlePanelOpacityInput = (next: number | null) => {
     pendingOpacityRef.current = next;
+    lastCommittedOpacityRef.current = undefined;
     setPrefs((prev) => ({ ...prev, panelOpacity: next }));
     void api?.setPreferences?.({ panelOpacity: next }, { deferSave: true });
   };
-  const handlePanelOpacityCommit = (next: number | null) => {
+  const handlePanelOpacityCommit = (next: number | null, fromChange = false) => {
+    const hadPending = pendingOpacityRef.current !== undefined;
     pendingOpacityRef.current = undefined;
     draggingOpacityRef.current = false;
+    if (fromChange && !hadPending && lastCommittedOpacityRef.current === next) {
+      lastCommittedOpacityRef.current = undefined;
+      return;
+    }
+    lastCommittedOpacityRef.current = fromChange ? next : undefined;
     setPrefs((prev) => ({ ...prev, panelOpacity: next }));
     void api?.setPreferences?.({ panelOpacity: next });
   };
@@ -186,9 +205,11 @@ export function RailApp() {
               aria-label="悬浮窗底色不透明度"
               onPointerDown={() => {
                 draggingOpacityRef.current = true;
+                lastCommittedOpacityRef.current = undefined;
               }}
               onMouseDown={() => {
                 draggingOpacityRef.current = true;
+                lastCommittedOpacityRef.current = undefined;
               }}
               onInput={(e) => {
                 const next = parseOpacityValue((e.currentTarget as HTMLInputElement).value);
@@ -196,7 +217,7 @@ export function RailApp() {
               }}
               onChange={(e) => {
                 const next = parseOpacityValue((e.currentTarget as HTMLInputElement).value);
-                if (next != null) handlePanelOpacityCommit(next);
+                if (next != null) handlePanelOpacityCommit(next, true);
               }}
             />
           </div>

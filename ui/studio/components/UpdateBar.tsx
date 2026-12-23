@@ -1,4 +1,5 @@
 import type { UpdateState } from '../../../src/main/updater';
+import { getUpdateDismissKey, isUpdateBarVisible } from '@shared/updater-ui';
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -35,26 +36,20 @@ export function UpdateBar({
   onDismiss,
   onDismissError,
 }: UpdateBarProps) {
-  if (!state) return null;
-  const { status, latestVersion } = state;
-  const isErrorVisible = status === 'error' && showError;
-  const visible =
-    status === 'available' ||
-    status === 'downloading' ||
-    status === 'ready' ||
-    status === 'full-required' ||
-    status === 'applying' ||
-    isErrorVisible;
-  if (!visible) return null;
-
-  const currentDismissKey = latestVersion ? `${status}:${latestVersion}` : '';
   if (
-    (status === 'available' || status === 'ready' || status === 'full-required') &&
-    currentDismissKey &&
-    dismissedKey === currentDismissKey
+    !state ||
+    !isUpdateBarVisible({
+      updateState: state,
+      dismissedKey,
+      showErrorBar: showError,
+      applyError,
+    })
   ) {
     return null;
   }
+  const { status, latestVersion } = state;
+  const isErrorVisible = status === 'error' && showError;
+  const currentDismissKey = getUpdateDismissKey(state);
 
   const verText = latestVersion ? `v${latestVersion}` : '新版本';
   const notesTitle = state.releaseNotes.length ? state.releaseNotes.join('\n') : undefined;

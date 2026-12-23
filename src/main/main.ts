@@ -1776,6 +1776,12 @@ app.whenReady().then(() => {
   const updateLatestUrls = rawUpdateUrls
     ? rawUpdateUrls.split(',').map((s) => s.trim()).filter(Boolean)
     : undefined;
+  const clearAutoUpdateTimer = () => {
+    if (autoUpdateTimer) {
+      clearTimeout(autoUpdateTimer);
+      autoUpdateTimer = null;
+    }
+  };
   updaterService = new UpdaterService({
     currentVersion: readPackageVersion(),
     electronVersion: process.versions.electron || '0.0.0',
@@ -1792,10 +1798,7 @@ app.whenReady().then(() => {
       applyingUpdate = true;
       forceQuit = true;
       closingConfirmed = true;
-      if (autoUpdateTimer) {
-        clearTimeout(autoUpdateTimer);
-        autoUpdateTimer = null;
-      }
+      clearAutoUpdateTimer();
       if (tray && !tray.isDestroyed()) tray.destroy();
       tray = null;
       overlayController?.dispose();
@@ -1810,8 +1813,14 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('updater:state', () => updaterService?.getState() ?? null);
-  ipcMain.handle('updater:check', () => updaterService?.checkForUpdates() ?? null);
-  ipcMain.handle('updater:download', () => updaterService?.downloadUpdate() ?? null);
+  ipcMain.handle('updater:check', () => {
+    clearAutoUpdateTimer();
+    return updaterService?.checkForUpdates() ?? null;
+  });
+  ipcMain.handle('updater:download', () => {
+    clearAutoUpdateTimer();
+    return updaterService?.downloadUpdate() ?? null;
+  });
   ipcMain.handle('updater:cancel', () => {
     updaterService?.cancelDownload();
     return updaterService?.getState() ?? null;
@@ -1835,7 +1844,9 @@ app.whenReady().then(() => {
   if (!isAutomatedShot && (appPaths.isPackaged || Boolean(rawUpdateUrls))) {
     autoUpdateTimer = setTimeout(() => {
       autoUpdateTimer = null;
-      void updaterService?.checkForUpdates();
+      if (applyingUpdate || forceQuit) return;
+      if (updaterService?.getState().status !== 'idle') return;
+      void updaterService.checkForUpdates();
     }, 4000);
     autoUpdateTimer.unref?.();
   }
