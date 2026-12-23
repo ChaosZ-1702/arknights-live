@@ -30,7 +30,7 @@ const frame = () => last('frame');
 const display = { workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
 let session, overlay, menu, trashed, shownCount = 0;
 class Window extends EventEmitter {
-  webContents = { send: (name, payload) => messages.push({ name, payload: structuredClone(payload) }) };
+  webContents = { on() {}, send: (name, payload) => messages.push({ name, payload: structuredClone(payload) }) };
   isDestroyed() { return false; }
   isMaximized() { return false; }
   isMinimized() { return false; }
@@ -90,6 +90,7 @@ class Session extends EventEmitter {
     return this.current;
   }
   hasElevatedHotkeys() { return false; }
+  captureLogFile() { return null; }
   begin(batch) {
     this.current = { ...this.current, phase: 'playing', dir: matchDir, frames: 0 };
     this.emit('match-start', { prematchFrames: [] });
@@ -312,7 +313,7 @@ try {
   assert.equal(frame().state.round, 0);
   assert.equal(frame().history.length, 0);
   console.log('[PASS 7] delete open replay / preserve live engine / stop returns live view to empty');
-  invoke('studio:mode:set', 'compact');
+  invoke('studio:mode:set', 'career');
   invoke('live:start', {});
   assert.equal(frame().source, 'live');
   assert.equal(frame().listening, true);
@@ -345,7 +346,7 @@ try {
   console.log('[PASS 8] fresh start / open during battle / mirrored preferences / auto resumes in waiting');
 
   // 启动失败回滚：关闭悬浮层、向 frame 与 live:status 同时广播 error 阶段与完整报错，并唤回主窗口展示
-  invoke('studio:mode:set', 'compact');
+  invoke('studio:mode:set', 'career');
   invoke('studio:source:set', 'live');
   const shownBefore = shownCount;
   nextStartError = new Error('等待管理员授权超时');

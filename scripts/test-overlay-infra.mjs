@@ -24,6 +24,7 @@ const { resolveBuildFeatures } = require(path.join(root, 'dist/main/features.js'
 
 // Node 22.17 需启用 NODE_OPTIONS=--experimental-strip-types，Node 24 默认支持。
 const phaseMod = await import('../ui/shared/phase-layout.ts');
+const updaterUiMod = await import('../ui/shared/updater-ui.ts');
 const enemyExpandMod = await import('../ui/shared/enemy-expand.ts');
 const enemyIconMod = await import('../ui/shared/enemy-icon.ts');
 const projMod = await import('../ui/shared/board-projection.ts');
@@ -114,7 +115,7 @@ function createMockWindow(handleNum) {
   return win;
 }
 
-test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 探针、非抢焦侧栏与全屏状态联动', () => {
+await testAsync('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 探针、非抢焦侧栏与全屏状态联动', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-ov-test-'));
   const prefsFile = path.join(tmpDir, 'overlay-prefs.json');
   const created = [];
@@ -334,11 +335,38 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   ctrl.setPreferences({ scaleOverrides: { boss_combat: { boss_damage: 0.85 } } });
   assert.deepEqual(ctrl.getPreferences().scaleOverrides, { boss_combat: { boss_damage: 0.85 } }, '清空单个挂件缩放后不得回弹旧值');
   assert.ok(fs.existsSync(prefsFile));
+
+  // deferSave=true 仅更新内存并即时广播，不立即同步落盘；resetLayout()、防抖到期、dispose() 均须正确落盘
+  ctrl.setPreferences({ panelOpacity: 0.25 });
+  assert.equal(JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity, 0.25);
+  const prevPrefsPush = overlayWin.sent.filter((m) => m.ch === 'overlay:prefs').length;
+  ctrl.setPreferences({ panelOpacity: 0.55 }, { deferSave: true });
+  assert.equal(ctrl.getPreferences().panelOpacity, 0.55, 'deferSave 应立刻更新内存态');
+  assert.equal(
+    overlayWin.sent.filter((m) => m.ch === 'overlay:prefs').length,
+    prevPrefsPush + 1,
+    'deferSave 仍应实时广播给悬浮窗预览',
+  );
+  assert.equal(
+    JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity,
+    0.25,
+    'deferSave 期间不应立即触发同步磁盘写入',
+  );
   ctrl.resetLayout();
+  assert.equal(
+    JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity,
+    0.55,
+    'resetLayout 应取消延迟定时器并保留已调的 panelOpacity 同步落盘',
+  );
   assert.deepEqual(ctrl.getPreferences().positionOverrides, {});
   assert.deepEqual(ctrl.getPreferences().scaleOverrides, {}, '重置布局时应清空所有单挂件缩放覆写');
   assert.deepEqual(ctrl.getPreferences().boardQuad, DEFAULT_OVERLAY_PREFERENCES.boardQuad);
   assert.equal(ctrl.getPreferences().readyBoardQuad, null, '重置布局时应清空手动准备态校准，回归自动透视推导');
+  ctrl.setPreferences({ panelOpacity: 0.7 }, { deferSave: true });
+  assert.equal(JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity, 0.55);
+  await new Promise((r) => setTimeout(r, 320));
+  assert.equal(JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity, 0.7, '防抖到期后应自动落盘');
+  ctrl.setPreferences({ panelOpacity: null });
 
   // 7) 预览模式限幅在 workArea 内（不压任务栏），复用窗口时主动重推帧与预览状态
   const prematchPayload = { state: { round: 0, phase: 'prematch', banPool: { source: 'prematch', bonds: [{ id: 'iberiaShip' }], options: [] } } };
@@ -350,8 +378,23 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   assert.ok(overlayWin._bounds.y + overlayWin._bounds.height <= 1040, '预览窗口底边不得超出 workArea 被任务栏遮挡');
   assert.ok(overlayWin.sent.filter((m) => m.ch === 'overlay:frame').length > prevFrameCount, '预览模式应同步最新帧数据');
   assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:status').at(-1)?.payload?.targetTitle, previewSt.targetTitle);
+  assert.equal(previewSt.preview, true);
+  // 预览前在跟随游戏：退出预览（含重复点开预览）后恢复跟随；直接停止则不恢复
+  ctrl.stop();
+  assert.equal(ctrl.startPreview().preview, true);
+  assert.deepEqual([ctrl.stopPreview().preview, ctrl.isActive()], [false, false], '预览前未启动，退出后应回到空闲');
+  ctrl.start('12345');
+  ctrl.startPreview();
+  ctrl.startPreview();
+  assert.deepEqual([ctrl.stopPreview().preview, ctrl.isActive(), ctrl.getTargetWindow()?.hwnd], [false, true, '12345']);
+  ctrl.startPreview();
+  ctrl.stop();
+  assert.equal(ctrl.stopPreview().mode, 'idle', '停止使用后不应恢复跟随');
 
+  ctrl.setPreferences({ panelOpacity: 0.4 }, { deferSave: true });
+  assert.equal(JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity, null, 'dispose 前 deferSave 尚未同步落盘');
   ctrl.dispose();
+  assert.equal(JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity, 0.4, 'dispose() 应把待落盘的 deferSave 改动刷盘');
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -1388,13 +1431,86 @@ test('operator-avatars-coverage: 全量自选干员（含莫菲丝/罗兰/初旬
   const names = JSON.parse(fs.readFileSync(path.join(root, 'data/char-names.zh_CN.json'), 'utf8'));
   const avDir = path.join(root, 'assets/operator-avatars');
   const missing = [];
-  for (const charId of Object.keys(names)) {
+  // 阿米娅在卫戍协议里是医疗形态，不在通用名单里
+  for (const charId of [...Object.keys(names), 'char_1037_amiya3']) {
     const file = path.join(avDir, `${charId}.png`);
     if (!fs.existsSync(file) || fs.statSync(file).size < 100) {
       missing.push(`${charId}(${names[charId]})`);
     }
   }
   assert.deepEqual(missing, [], `缺少干员头像：${missing.join(', ')}`);
+});
+
+test('updater-ui: 主动下载失败错误条保活、对局延后自动清理与阶段维度稍后关闭', () => {
+  const {
+    INITIAL_UPDATER_UI_STATE,
+    reduceUpdaterStatePush,
+    reduceUpdaterDownloadResult,
+    reduceUpdaterApplyResult,
+    isUpdateBarVisible,
+    getUpdateDismissKey,
+  } = updaterUiMod;
+
+  const mk = (patch) => ({
+    status: 'idle',
+    currentVersion: '0.3.0',
+    latestVersion: '0.3.1',
+    electronVersion: '45.3.2',
+    releaseNotes: ['修复若干问题'],
+    filesTotal: 2,
+    filesDone: 0,
+    bytesTotal: 1024,
+    bytesDone: 0,
+    percent: 0,
+    removedCount: 0,
+    ...patch,
+  });
+
+  // 1) 后台静默检查失败不打扰顶栏
+  let ui = INITIAL_UPDATER_UI_STATE;
+  ui = reduceUpdaterStatePush(ui, mk({ status: 'checking' }));
+  ui = reduceUpdaterStatePush(ui, mk({ status: 'error', error: 'timeout' }));
+  assert.equal(ui.showErrorBar, false);
+  assert.equal(isUpdateBarVisible(ui), false, '静默检查失败不得弹出顶栏错误条');
+
+  // 2) 用户点击「立即更新 / 重试」后，经历 checking -> downloading -> error，错误条必须全程保活可见
+  ui = { ...reduceUpdaterStatePush(ui, mk({ status: 'available' })), showErrorBar: true, dismissedKey: '', applyError: '' };
+  ui = reduceUpdaterStatePush(ui, mk({ status: 'checking' }));
+  ui = reduceUpdaterStatePush(ui, mk({ status: 'downloading', percent: 35 }));
+  assert.equal(ui.showErrorBar, true, 'downloading 过渡态不得清空用户主动触发的 showErrorBar');
+  const errState = mk({ status: 'error', error: 'SHA-256 校验失败' });
+  ui = reduceUpdaterStatePush(ui, errState);
+  ui = reduceUpdaterDownloadResult(ui, errState);
+  assert.equal(ui.showErrorBar, true);
+  assert.equal(isUpdateBarVisible(ui), true, '主动下载失败后顶栏必须展示错误与重试按钮');
+
+  // 3) 重试成功后回到 ready，收起错误条；若此前稍后关闭了 available:0.3.1，ready:0.3.1 仍须正常展示
+  ui = { ...ui, dismissedKey: getUpdateDismissKey(mk({ status: 'available' })), showErrorBar: true };
+  const readyState = mk({ status: 'ready', percent: 100 });
+  ui = reduceUpdaterStatePush(ui, readyState);
+  ui = reduceUpdaterDownloadResult(ui, readyState);
+  assert.equal(ui.showErrorBar, false);
+  assert.equal(isUpdateBarVisible(ui), true, 'available 阶段点稍后不得隐藏 ready 阶段');
+
+  // 4) 对局监听中点重启被延后：原因托管于 deferredReason，不写死 applyError；停止监听清空后前端立即恢复干净文案
+  const deferredState = mk({ status: 'ready', percent: 100, deferredReason: '当前正在监听对局，请等待本局结束并停止监听后再重启更新' });
+  ui = reduceUpdaterStatePush(ui, deferredState);
+  ui = reduceUpdaterApplyResult(ui, { ok: false, deferred: true, reason: deferredState.deferredReason }, deferredState);
+  assert.equal(ui.applyError, '', '对局延后不应重复写入 applyError 覆盖 deferredReason');
+  assert.equal(ui.showErrorBar, false);
+  ui = reduceUpdaterStatePush(ui, mk({ status: 'ready', percent: 100, deferredReason: undefined }));
+  assert.equal(ui.applyError, '');
+  assert.equal(ui.updateState.deferredReason, undefined, 'finishLive 清理 deferredReason 后前端不得残留旧提示');
+
+  // 5) 非延后 ready 失败（如开发态限制）写入 applyError；进入 error 态（如缺少更新器）开启顶栏错误条
+  ui = reduceUpdaterApplyResult(ui, { ok: false, reason: '开发模式不执行原地覆盖更新' }, readyState);
+  assert.equal(ui.applyError, '开发模式不执行原地覆盖更新');
+  assert.equal(ui.showErrorBar, false);
+  const missingExeErr = mk({ status: 'error', error: '缺少内置更新程序' });
+  ui = reduceUpdaterApplyResult(ui, { ok: false, reason: '缺少内置更新程序' }, missingExeErr);
+  assert.equal(ui.applyError, '');
+  assert.equal(ui.showErrorBar, true);
+  assert.equal(isUpdateBarVisible(ui), true);
 });
 
 console.log(`\n全部通过：${passed} / ${passed}`);

@@ -106,7 +106,8 @@ const splitIds = (s) => String(s ?? '').split(',').map((x) => x.trim()).filter(B
 
 function normalizeAvatarId(charId) {
   const id = String(charId || '');
-  if (id === 'char_1037_amiya3') return 'char_002_amiya';
+  // 卫戍协议里的阿米娅固定是医疗形态
+  if (id === 'char_002_amiya') return 'char_1037_amiya3';
   return id;
 }
 
@@ -1535,7 +1536,7 @@ async function handleRun(msg) {
           agg = {
             uid: us.uid,
             chessId: meta?.chessId || us.defId || '',
-            charId: meta?.charId || '',
+            charId: normalizeAvatarId(meta?.charId),
             name: meta?.name || us.name || us.defId,
             elite: meta?.elite ?? String(us.defId || '').endsWith('_b'),
             dmg: 0,

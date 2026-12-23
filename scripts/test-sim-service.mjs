@@ -12,13 +12,18 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import {
+  computeScaleFromEnemyEffects,
+  resolveEnemyScaleForSnapshot,
+  loadSimModules,
+} from './sim-spec-builder.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { readRecord } = require(path.join(ROOT, 'dist/engine/record.js'));
 const { loadChessData } = require(path.join(ROOT, 'dist/engine/chess.js'));
 const { resolveChessData } = require(path.join(ROOT, 'dist/engine/version.js'));
-const { LiveEngine, detectSeat } = require(path.join(ROOT, 'dist/engine/engine.js'));
+const { LiveEngine, detectSeat, extractEnemyEffectTokens } = require(path.join(ROOT, 'dist/engine/engine.js'));
 const { parseGamePhase } = require(path.join(ROOT, 'dist/engine/parsers.js'));
 const { SimService, SimWorkerHostClient } = require(path.join(ROOT, 'dist/main/sim-service.js'));
 const {
@@ -273,7 +278,7 @@ try {
         const sum = u.capBoosts.reduce((s, b) => s + b.delta, 0);
         assert.equal((u.baseCap ?? 0) + sum, u.cap, `${label} R${round} ${u.name} baseCap + sum(capBoosts) must equal cap`);
         for (const b of u.capBoosts) {
-          assert.ok(b.delta > 0 && b.charId && b.charId !== 'char_1037_amiya3', `${label} R${round} invalid boost meta: ${JSON.stringify(b)}`);
+          assert.ok(b.delta > 0 && b.charId && b.charId !== 'char_002_amiya', `${label} R${round} invalid boost meta: ${JSON.stringify(b)}`);
         }
         assert.ok(u.capDetail && u.capDetail.length > 0, `${label} R${round} ${u.name} should carry capDetail`);
       }
@@ -396,9 +401,9 @@ try {
     [
       ['bondstackmax', 'Mon3tr', 'char_4179_monstr', false, 6],
       ['command', '坚雷·正直教官', 'char_260_durnar', false, 10],
-      ['extra', '阿米娅', 'char_002_amiya', false, 18],
+      ['extra', '阿米娅', 'char_1037_amiya3', false, 18],
     ],
-    '纯烬艾雅法拉应完整拆解三源上限加成且使用坚雷头像 char_260_durnar 与归一阿米娅头像 char_002_amiya',
+    '纯烬艾雅法拉应完整拆解三源上限加成且使用坚雷头像 char_260_durnar 与医疗阿米娅头像 char_1037_amiya3',
   );
   assert.ok(eyjaStat?.capDetail?.includes('受999上限截断') && eyjaStat?.capDetail?.includes('坚雷·正直教官'), 'capDetail 应包含 999 截断与坚雷拆解');
   assert.equal(eyjaStat?.avgLayers, 63, '实战满触应精确打满 63/63（聚合+54 + 莱塔尼亚+9）');
@@ -753,8 +758,8 @@ try {
   assert.equal(stats2WA.find((u) => u.uid === 9101)?.baseCap, 14, '多轮累加合并后应保留 baseCap');
   assert.deepEqual(
     stats2WA.find((u) => u.uid === 9101)?.capBoosts?.map((b) => [b.kind, b.name, b.charId, b.delta]),
-    [['extra', '阿米娅', 'char_002_amiya', 8]],
-    '多轮累加合并后应保留 capBoosts 且 char_1037_amiya3 归一为 char_002_amiya',
+    [['extra', '阿米娅', 'char_1037_amiya3', 8]],
+    '多轮累加合并后应保留 capBoosts 且 阿米娅使用医疗形态头像 char_1037_amiya3',
   );
   assert.ok(stats2WA.find((u) => u.uid === 9101)?.capDetail, '多轮累加合并后应保留 capDetail');
   assert.equal(stats2WA.find((u) => u.uid === 9102)?.warnText, '不叠上限', '多轮累加合并后应保留 warnText');
@@ -1012,6 +1017,83 @@ try {
     high.dispose();
     low.dispose();
     host.dispose();
+  }
+
+  // 21. 2026-12-23 热更实机 302 敌方倍率实时对齐、历史回放保留与未来回合预告
+  {
+    const mods = await loadSimModules(spRoot);
+    const raw311 = mods.getVersionData('act3autochess@V3_1_1');
+    const gdAbyss = new mods.GameData(raw311, 'mode_multi_abyss');
+    const gdHard = new mods.GameData(raw311, 'mode_multi_hard');
+
+    // Length-prefixed binary extraction
+    const mkTok = (s) => Buffer.concat([Buffer.from([s.length]), Buffer.from(s, 'ascii')]);
+    const bin = Buffer.concat([mkTok('aceffect_enemy_47'), Buffer.from([0x01]), mkTok('aceffect_enemy_7'), mkTok('aceffect_enemy_47'), mkTok('aceffect_enemy_48')]);
+    assert.deepEqual(extractEnemyEffectTokens(bin), [
+      { id: 'aceffect_enemy_47', count: 2 },
+      { id: 'aceffect_enemy_48', count: 1 },
+      { id: 'aceffect_enemy_7', count: 1 },
+    ]);
+
+    // R3 live 302: 47 + 7 + 48 => hp=1.512, atk=1.21, speed=1.15, aspdAdd=10, supplyHp=1.26
+    const r3Live = computeScaleFromEnemyEffects([
+      { id: 'aceffect_enemy_47', count: 1 },
+      { id: 'aceffect_enemy_7', count: 1 },
+      { id: 'aceffect_enemy_48', count: 1 },
+    ], raw311.effects);
+    assert.equal(r3Live.hpMul, 1.512);
+    assert.equal(r3Live.atkMul, 1.21);
+    assert.equal(r3Live.speedMul, 1.15);
+    assert.equal(r3Live.aspdAdd, 10);
+    assert.equal(r3Live.supplyHpMul, 1.26);
+    assert.equal(r3Live.roundEnemyExcludeEffect, 'aceffect_enemy_3');
+    assert.deepEqual(r3Live.unknownIds, []);
+
+    // Current round uses live-302
+    const curRes = resolveEnemyScaleForSnapshot(
+      { round: 3, currentRound: 3, isFutureWave: false, enemyEffects: [{ id: 'aceffect_enemy_47', count: 1 }, { id: 'aceffect_enemy_7', count: 1 }, { id: 'aceffect_enemy_48', count: 1 }] },
+      gdAbyss, raw311.effects, 'mode_multi_abyss', 'act3autochess@V3_1_1',
+    );
+    assert.equal(curRes.source, 'live-302');
+    assert.equal(curRes.scale.speedMul, 1.15);
+    assert.equal(curRes.scale.aspdAdd, 10);
+
+    // Future wave on 2026-12-23 new curve -> uses measured 15-round schedule
+    const futNew = resolveEnemyScaleForSnapshot(
+      { round: 15, currentRound: 13, isFutureWave: true, currentEnemyEffects: [{ id: 'aceffect_enemy_47', count: 2 }] },
+      gdAbyss, raw311.effects, 'mode_multi_abyss', 'act3autochess@V3_1_1',
+    );
+    assert.equal(futNew.source, 'future-schedule-20261223');
+    assert.ok(Math.abs(futNew.scale.hpMul - 13.341068) < 1e-4);
+    assert.ok(Math.abs(futNew.scale.atkMul - 2.153345) < 1e-4);
+    assert.equal(futNew.scale.speedMul, 1.15);
+    assert.equal(futNew.scale.aspdAdd, 15);
+
+    // Future wave on historical Dec-2026 V3_1_1 match -> preserves static old curve
+    const futOld = resolveEnemyScaleForSnapshot(
+      { round: 11, currentRound: 10, isFutureWave: true, currentEnemyEffects: [{ id: 'aceffect_enemy_7', count: 4 }, { id: 'aceffect_enemy_2', count: 2 }, { id: 'aceffect_enemy_2_3', count: 1 }, { id: 'aceffect_enemy_11', count: 1 }, { id: 'aceffect_enemy_16', count: 1 }, { id: 'aceffect_enemy_38', count: 1 }] },
+      gdAbyss, raw311.effects, 'mode_multi_abyss', 'act3autochess@V3_1_1',
+    );
+    assert.equal(futOld.source, 'static');
+    assert.equal(futOld.scale.speedMul, 1);
+    assert.equal(futOld.scale.aspdAdd, undefined);
+
+    // Future wave on another tweaked mode -> extrapolates from observed 302 scale
+    const futExtrap = resolveEnemyScaleForSnapshot(
+      { round: 4, currentRound: 3, isFutureWave: true, currentEnemyEffects: [{ id: 'aceffect_enemy_47', count: 1 }, { id: 'aceffect_enemy_7', count: 1 }, { id: 'aceffect_enemy_48', count: 1 }] },
+      gdHard, raw311.effects, 'mode_multi_hard', 'act3autochess@V3_1_1',
+    );
+    assert.equal(futExtrap.source, 'future-extrapolated');
+    assert.equal(futExtrap.scale.speedMul, 1.15);
+    assert.equal(futExtrap.scale.aspdAdd, 10);
+
+    // Verify LiveEngine snapshot wiring on real records
+    const sCur = eng1205.buildSimSnapshot({ seat: eng1205.seatUsed });
+    assert.ok(Array.isArray(sCur.enemyEffects) && sCur.enemyEffects.length > 0, '当前回合快照应携带 s2c:302 敌方词缀');
+    const sFut = eng1205.buildSimSnapshot({ seat: eng1205.seatUsed, targetRound: 11 });
+    assert.equal(sFut.enemyEffects, undefined);
+    assert.ok(Array.isArray(sFut.currentEnemyEffects) && sFut.currentEnemyEffects.length > 0, '未来回合预告快照应携带当前已观测敌方词缀');
+    console.log('[PASS 21] live s2c:302 enemy scale (aceffect_enemy_40..51), future preview schedule & historical preservation');
   }
 
   console.log('\nALL SIM SERVICE TESTS PASSED!');

@@ -487,6 +487,8 @@ function snapshotSig(s: SimSnapshot, seeds: number): string {
     uses: s.cmdUses,
     rs: s.roundStats,
     wave: s.waveActions,
+    enemyEffects: s.enemyEffects,
+    currentEnemyEffects: s.currentEnemyEffects,
     board: s.board.map((u) => [u.uid, u.chessId, u.x, u.y, u.dir, u.items, u.loadout?.skillIndex, u.loadout?.currentEquip, u.loadout?.potentialRank, u.loadout?.cultivateEffectId, u.loadout?.charId, u.loadout?.charType]),
     bench: s.bench.map((u) => [u.uid, u.chessId, u.slot, u.items, u.loadout?.charId, u.loadout?.charType]),
     summons: s.summons,
@@ -711,7 +713,7 @@ export class SimWorkerHostClient {
     }
   }
 
-  dispose(): void {
+  dispose(immediate = false): void {
     if (this.disposed) return;
     this.disposed = true;
     const jobs = this.queue.splice(0);
@@ -719,12 +721,16 @@ export class SimWorkerHostClient {
     this.active = null;
     const ch = this.child;
     if (ch && !ch.killed) {
-      this.sendToChild({ cmd: 'shutdown' });
-      const killer = setTimeout(() => {
-        try { if (!ch.killed) ch.kill(); } catch { /* ignore */ }
-      }, 500);
-      killer.unref();
-      ch.once('close', () => clearTimeout(killer));
+      if (immediate) {
+        try { ch.kill(); } catch { /* ignore */ }
+      } else {
+        this.sendToChild({ cmd: 'shutdown' });
+        const killer = setTimeout(() => {
+          try { if (!ch.killed) ch.kill(); } catch { /* ignore */ }
+        }, 500);
+        killer.unref();
+        ch.once('close', () => clearTimeout(killer));
+      }
     }
     this.child = null;
     this.childReady = false;
