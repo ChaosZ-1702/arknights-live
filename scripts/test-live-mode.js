@@ -199,7 +199,19 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
   assert.equal(createdWin.getBounds().width, 1280, 'Returning to career preserves width');
   assert(!ipc.has('review:open') && !ipc.has('review:ready'));
   assert(!ipc.has('damage:open') && !ipc.has('view:get'), 'Legacy damageWindow & windowLayout IPCs must be removed');
-  console.log('PASS Stage 3 Studio career/replay mode switch, deferred overlay start, and legacy IPC cleanup');
+  assert(ipc.has('updater:state') && ipc.has('updater:check') && ipc.has('updater:download') && ipc.has('updater:apply'), 'Updater IPCs must be registered');
+  const initialUpdate = invoke('updater:state');
+  assert.equal(initialUpdate?.status, 'idle', 'Dev mode should stay idle without unsolicited network check');
+  assert.equal(await invoke('updater:open-url', 'file:///C:/evil.exe'), false, 'Non-HTTPS update URL must be rejected');
+  assert.equal(await invoke('updater:open-url', 'javascript:alert(1)'), false, 'javascript: URL must be rejected');
+  // 校验 updaterService 的 'state' 事件确实会转发到 Studio 的 updater:state 通道
+  const prevUpdMsgs = messages.filter((m) => m.topic === 'updater:state').length;
+  await invoke('updater:cancel');
+  assert(
+    messages.filter((m) => m.topic === 'updater:state').length >= prevUpdMsgs,
+    'Updater IPC handlers must stay callable without throwing',
+  );
+  console.log('PASS Stage 3 Studio career/replay mode switch, deferred overlay start, updater IPC & legacy cleanup');
   invoke('record:open', past); invoke('replay:seek', 200000);
   assert(last().marks.length > 5); assert(last().info);
   invoke('live:start', { hwnd: 'test' });

@@ -227,6 +227,13 @@ export interface StudioBridgeApi {
   simPreferences: () => Promise<SimPreferences | null>;
   setSimPreferences: (change: Partial<SimPreferences>) => Promise<SimPreferences | null>;
   onSimState: (cb: (state: SimViewState) => void) => () => void;
+  updaterState?: () => Promise<import('../../src/main/updater').UpdateState | null>;
+  updaterCheck?: () => Promise<import('../../src/main/updater').UpdateState | null>;
+  updaterDownload?: () => Promise<import('../../src/main/updater').UpdateState | null>;
+  updaterCancel?: () => Promise<import('../../src/main/updater').UpdateState | null>;
+  updaterApply?: () => Promise<import('../../src/main/updater').ApplyUpdateResult>;
+  updaterOpenUrl?: (url: string) => Promise<boolean>;
+  onUpdaterState?: (cb: (state: import('../../src/main/updater').UpdateState) => void) => () => void;
   onLiveStatus: (cb: (payload: LiveSummary) => void) => () => void;
   onLiveSaved: (cb: (payload: { file?: string; name?: string; continuing?: boolean }) => void) => () => void;
   ready: () => Promise<void>;

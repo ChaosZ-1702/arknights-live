@@ -49,8 +49,15 @@ import { collectRecordCleanupPlan, executeRecordFullDelete, formatBytes, isStric
 import { CareerIndex, listCareerRecords, ReviewReader } from './career-index';
 import { normalizeStudioPrefs, studioDefaults, type StudioPrefs } from './studio-prefs';
 import { extractVideoFrame, getVideoMeta, localImageToFileUrl } from './video-frames';
+import {
+  DEFAULT_UPDATE_LATEST_URLS,
+  UpdaterService,
+  isAllowedUpdateUrl,
+} from './updater';
 
 const careerIndex = new CareerIndex();
+let updaterService: UpdaterService | null = null;
+let autoUpdateTimer: NodeJS.Timeout | null = null;
 let studioPrefs = studioDefaults;
 const ROOT = path.resolve(__dirname, '..', '..');
 let appPaths: AppPaths = resolveAppPaths({
@@ -1754,6 +1761,53 @@ app.whenReady().then(() => {
     refreshStudio();
   });
 
+  const rawUpdateUrls = process.env.AK_UPDATE_LATEST_URL?.trim();
+  const updateLatestUrls = rawUpdateUrls
+    ? rawUpdateUrls.split(',').map((s) => s.trim()).filter(Boolean)
+    : DEFAULT_UPDATE_LATEST_URLS;
+  updaterService = new UpdaterService({
+    currentVersion: readPackageVersion(),
+    electronVersion: process.versions.electron || '0.0.0',
+    isPackaged: appPaths.isPackaged,
+    resourcesDir: appPaths.runtimeRoot,
+    manifestFile: appPaths.manifestFile,
+    updatesDir: appPaths.updatesDir,
+    updaterExe: appPaths.updaterExe,
+    restartExe: process.execPath,
+    logsDir: appPaths.logsDir,
+    latestUrls: updateLatestUrls,
+    isLiveActive: () => Boolean(live),
+    quitApp: () => {
+      forceQuit = true;
+      closingConfirmed = true;
+      app.quit();
+    },
+    log: appLogger.scoped('updater'),
+  });
+  updaterService.on('state', (st) => {
+    sendStudio('updater:state', st);
+  });
+
+  ipcMain.handle('updater:state', () => updaterService?.getState() ?? null);
+  ipcMain.handle('updater:check', () => updaterService?.checkForUpdates() ?? null);
+  ipcMain.handle('updater:download', () => updaterService?.downloadUpdate() ?? null);
+  ipcMain.handle('updater:cancel', () => updaterService?.cancelDownload() ?? null);
+  ipcMain.handle('updater:apply', () => updaterService?.applyAndRestart() ?? { ok: false, reason: '更新服务未就绪' });
+  ipcMain.handle('updater:open-url', async (_e, url: unknown) => {
+    if (typeof url !== 'string' || !isAllowedUpdateUrl(url)) return false;
+    await shell.openExternal(url.trim());
+    return true;
+  });
+
+  // 打包发行版（或显式配置测试源时）启动后静默检查一次更新，失败不打扰；开发态默认不主动联网。
+  if (!isAutomatedShot && (appPaths.isPackaged || Boolean(rawUpdateUrls))) {
+    autoUpdateTimer = setTimeout(() => {
+      autoUpdateTimer = null;
+      void updaterService?.checkForUpdates();
+    }, 4000);
+    autoUpdateTimer.unref?.();
+  }
+
   // 初始化热键托管（离线态由 Electron globalShortcut 管理；监听中自动无缝交接给提权 ak-cap.exe RegisterHotKey）
   syncManagedHotkeys();
 
@@ -1777,6 +1831,11 @@ app.on('before-quit', (e) => {
 });
 
 app.on('will-quit', () => {
+  if (autoUpdateTimer) {
+    clearTimeout(autoUpdateTimer);
+    autoUpdateTimer = null;
+  }
+  updaterService?.cancelDownload();
   careerIndex.stop();
   clearHotkeyRetry();
   if (tray && !tray.isDestroyed()) tray.destroy();

@@ -18,6 +18,7 @@ import type {
 } from './types';
 import type { RoundMark, Step } from '../../src/engine/engine';
 import type { SimPreferences } from '../../src/main/sim-service';
+import type { UpdateState } from '../../src/main/updater';
 import type { VideoPreferences } from '../../src/live/video-prefs';
 import { Career } from './career/Career';
 import type { CompanionProps } from './career/Companion';
@@ -112,6 +113,9 @@ export function StudioApp() {
   const [videoPrefs, setVideoPrefs] = useState<VideoPreferences | null>(null);
   const [overlayStatus, setOverlayStatus] = useState<OverlayRuntimeStatus | null>(null);
   const [overlayPrefs, setOverlayPrefs] = useState<OverlayPreferences | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [updateApplyError, setUpdateApplyError] = useState('');
+  const [dismissedUpdateVer, setDismissedUpdateVer] = useState('');
 
   const [routeData, setRouteData] = useState<unknown>(null);
   const [terrainBundle, setTerrainBundle] = useState<TerrainBundle | null>(null);
@@ -214,6 +218,14 @@ export function StudioApp() {
       api.onSimState((s) => setSim(s)),
       api.onOverlayStatus((st) => setOverlayStatus(st)),
       api.onOverlayPrefs((p) => setOverlayPrefs(p)),
+      ...(api.onUpdaterState
+        ? [
+            api.onUpdaterState((st) => {
+              setUpdateState(st);
+              if (st.status !== 'ready') setUpdateApplyError('');
+            }),
+          ]
+        : []),
       api.onRecordsChanged((payload) => {
         if (Array.isArray(payload.records)) {
           ++listRequest.current;
@@ -247,6 +259,9 @@ export function StudioApp() {
     });
     void api.simPreferences().then((sp) => {
       if (sp) setSimPrefs(sp);
+    });
+    void api.updaterState?.().then((st) => {
+      if (st) setUpdateState(st);
     });
     void refreshLiveSources();
     void api.ready();
@@ -414,6 +429,40 @@ export function StudioApp() {
     if (updated) setSimPrefs(updated);
   };
 
+  const handleUpdateCheck = async () => {
+    if (!api?.updaterCheck) return;
+    setUpdateApplyError('');
+    setDismissedUpdateVer('');
+    const st = await api.updaterCheck();
+    if (st) setUpdateState(st);
+  };
+
+  const handleUpdateDownload = async () => {
+    if (!api?.updaterDownload) return;
+    setUpdateApplyError('');
+    const st = await api.updaterDownload();
+    if (st) setUpdateState(st);
+  };
+
+  const handleUpdateCancel = async () => {
+    if (!api?.updaterCancel) return;
+    const st = await api.updaterCancel();
+    if (st) setUpdateState(st);
+  };
+
+  const handleUpdateApply = async () => {
+    if (!api?.updaterApply) return;
+    setUpdateApplyError('');
+    const res = await api.updaterApply();
+    if (res && !res.ok && res.reason) {
+      setUpdateApplyError(res.reason);
+    }
+  };
+
+  const handleUpdateOpenUrl = (url: string) => {
+    void api?.updaterOpenUrl?.(url);
+  };
+
   const devFeatures = Boolean(appInfo?.devFeatures);
   const effectiveDevMode = devFeatures && devMode;
 
@@ -464,6 +513,15 @@ export function StudioApp() {
     onVideoPrefsPatch: (p) => void handleVideoPrefsPatch(p),
     simPrefs,
     onSimPrefsPatch: (p) => void handleSimPrefsPatch(p),
+    updateState,
+    updateApplyError,
+    dismissedUpdateVer,
+    onUpdateCheck: () => void handleUpdateCheck(),
+    onUpdateDownload: () => void handleUpdateDownload(),
+    onUpdateCancel: () => void handleUpdateCancel(),
+    onUpdateApply: () => void handleUpdateApply(),
+    onUpdateOpenUrl: handleUpdateOpenUrl,
+    onDismissUpdate: setDismissedUpdateVer,
     devMode: effectiveDevMode,
     onToggleDevMode: handleToggleDevMode,
   };

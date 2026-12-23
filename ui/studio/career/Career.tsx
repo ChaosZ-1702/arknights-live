@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { MatchReview, LocalHistoryMatchItem } from '@engine/review';
 import { Companion, Settings, type CompanionProps } from './Companion';
 import { PreviewBar } from '../components/PreviewBar';
+import { UpdateBar } from '../components/UpdateBar';
 import { GuidePage } from './GuidePage';
 import type { RecordSummary } from '../types';
 import { Detail, MatchBar } from './Detail';
@@ -492,6 +493,16 @@ export function Career(props: Props) {
           </div>
         </header>
         <PreviewBar status={l.overlayStatus} onExit={l.onOverlayPreviewStop} />
+        <UpdateBar
+          state={l.updateState}
+          dismissedVersion={l.dismissedUpdateVer}
+          applyError={l.updateApplyError}
+          onDownload={l.onUpdateDownload}
+          onCancel={l.onUpdateCancel}
+          onApply={l.onUpdateApply}
+          onOpenUrl={l.onUpdateOpenUrl}
+          onDismiss={l.onDismissUpdate}
+        />
         <div class="app-body">
           {notice && records.some((r) => r.file === notice) && (
             <div class="notice" role="status">

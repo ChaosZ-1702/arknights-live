@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import type { LiveStatus, OverlayPreferences, OverlayRuntimeStatus } from '@shared/types';
 import type { SimPreferences } from '../../../src/main/sim-service';
+import type { UpdateState } from '../../../src/main/updater';
 import type { VideoPreferences, VideoPresetId } from '../../../src/live/video-prefs';
 import type { AppInfo, CaptureBackend, LiveWindowsResult, NicItem } from '../types';
 
@@ -42,6 +43,15 @@ export interface CompanionProps {
   onVideoPrefsPatch: (patch: Partial<VideoPreferences>) => void;
   simPrefs: SimPreferences | null;
   onSimPrefsPatch: (patch: Partial<SimPreferences>) => void;
+  updateState: UpdateState | null;
+  updateApplyError: string;
+  dismissedUpdateVer: string;
+  onUpdateCheck: () => void;
+  onUpdateDownload: () => void;
+  onUpdateCancel: () => void;
+  onUpdateApply: () => void;
+  onUpdateOpenUrl: (url: string) => void;
+  onDismissUpdate: (version: string) => void;
   devMode: boolean;
   onToggleDevMode: (on: boolean) => void;
 }
@@ -568,6 +578,16 @@ export function Settings({ children, ...props }: CompanionProps & { children?: C
             {appInfo?.spCommit && ' · 模拟器 ' + appInfo.spCommit.slice(0, 7)}
           </span>
         </div>
+        <UpdateSettingsRow
+          state={props.updateState}
+          applyError={props.updateApplyError}
+          currentVersion={appInfo?.version}
+          onCheck={props.onUpdateCheck}
+          onDownload={props.onUpdateDownload}
+          onCancel={props.onUpdateCancel}
+          onApply={props.onUpdateApply}
+          onOpenUrl={props.onUpdateOpenUrl}
+        />
         <Row title="生涯统计" hint="重新扫描本地记录并重算摘要，保留原始文件">
           <button class="btn-ghost" data-rebuild onClick={props.rebuild}>
             重建统计
@@ -592,5 +612,107 @@ export function Settings({ children, ...props }: CompanionProps & { children?: C
         {children}
       </section>
     </div>
+  );
+}
+
+function formatUpdateBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 1 : 2)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.round(bytes)} B`;
+}
+
+function UpdateSettingsRow({
+  state,
+  applyError,
+  currentVersion,
+  onCheck,
+  onDownload,
+  onCancel,
+  onApply,
+  onOpenUrl,
+}: {
+  state: UpdateState | null;
+  applyError: string;
+  currentVersion?: string;
+  onCheck: () => void;
+  onDownload: () => void;
+  onCancel: () => void;
+  onApply: () => void;
+  onOpenUrl: (url: string) => void;
+}) {
+  const status = state?.status ?? 'idle';
+  const ver = state?.latestVersion ? `v${state.latestVersion}` : '新版本';
+  const cur = currentVersion ? `v${currentVersion}` : state?.currentVersion ? `v${state.currentVersion}` : '当前版本';
+  const sizeHint = state && state.bytesTotal > 0 ? formatUpdateBytes(state.bytesTotal) : '';
+  const checkedClock = state?.checkedAt
+    ? new Date(state.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : '';
+
+  let hint = `${cur} · 支持腾讯云 COS + Cloudflare R2 在线增量更新`;
+  if (status === 'checking') {
+    hint = '正在检查新版本…';
+  } else if (status === 'up-to-date') {
+    hint = `已是最新版本（${cur}）${checkedClock ? ` · ${checkedClock} 已检查` : ''}`;
+  } else if (status === 'available') {
+    const firstNote = state?.releaseNotes?.[0] ? ` · ${state.releaseNotes[0]}` : '';
+    hint = `发现新版本 ${ver}${sizeHint ? `（增量 ${sizeHint}）` : ''}${firstNote}`;
+  } else if (status === 'downloading') {
+    const done = state && state.bytesTotal > 0 ? ` · ${formatUpdateBytes(state.bytesDone)} / ${sizeHint}` : '';
+    const src = state?.activeSourceLabel ? ` · ${state.activeSourceLabel}` : '';
+    hint = `正在下载 ${ver}（${state?.percent ?? 0}%${done}${src}）`;
+  } else if (status === 'ready') {
+    hint = applyError || state?.deferredReason || `${ver} 已下载就绪，重启后自动完成增量替换`;
+  } else if (status === 'full-required') {
+    hint = `${ver}：${state?.fullRequiredReason || '需要下载新版完整便携包'}`;
+  } else if (status === 'applying') {
+    hint = '正在启动更新程序并退出…';
+  } else if (status === 'error') {
+    hint = state?.error ? `检查/下载失败：${state.error}` : '检查更新失败，请稍后重试';
+  }
+
+  return (
+    <Row title="软件更新" hint={hint}>
+      {status === 'available' && (
+        <button type="button" class="btn-accent" data-update-download onClick={onDownload}>
+          立即更新
+        </button>
+      )}
+      {status === 'downloading' && (
+        <button type="button" class="btn-ghost" data-update-cancel onClick={onCancel}>
+          取消下载
+        </button>
+      )}
+      {status === 'ready' && (
+        <button type="button" class="btn-accent" data-update-apply onClick={onApply}>
+          重启并更新
+        </button>
+      )}
+      {status === 'full-required' && (
+        <>
+          {state?.portableZip?.url && (
+            <button type="button" class="btn-accent" onClick={() => onOpenUrl(state.portableZip!.url)}>
+              国内高速下载 ↗
+            </button>
+          )}
+          {state?.portableZip?.fallbackUrl && (
+            <button type="button" class="btn-ghost" onClick={() => onOpenUrl(state.portableZip!.fallbackUrl!)}>
+              GitHub ↗
+            </button>
+          )}
+        </>
+      )}
+      {status !== 'downloading' && status !== 'applying' && (
+        <button
+          type="button"
+          class="btn-ghost"
+          data-update-check
+          disabled={status === 'checking'}
+          onClick={onCheck}
+        >
+          {status === 'checking' ? '检查中…' : '检查更新'}
+        </button>
+      )}
+    </Row>
   );
 }

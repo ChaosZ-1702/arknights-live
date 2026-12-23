@@ -2597,3 +2597,123 @@ body,
   border: 0;
   cursor: pointer;
 }
+
+/* ---------- 顶栏下方非侵入式增量更新提示条 ---------- */
+.st-update-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  font-size: 12.5px;
+  color: #e6edf5;
+  background: linear-gradient(90deg, rgba(14, 34, 48, 0.96), rgba(19, 25, 34, 0.96));
+  border-bottom: 1px solid rgba(56, 189, 248, 0.34);
+}
+
+.st-update-bar.is-ready {
+  background: linear-gradient(90deg, rgba(12, 42, 34, 0.96), rgba(18, 26, 28, 0.96));
+  border-bottom-color: rgba(52, 211, 153, 0.42);
+}
+
+.st-update-bar.is-full-required {
+  background: linear-gradient(90deg, rgba(48, 34, 12, 0.96), rgba(26, 22, 16, 0.96));
+  border-bottom-color: rgba(251, 191, 36, 0.42);
+}
+
+.st-update-bar-main {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.st-update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+}
+
+.st-update-bar.is-ready .st-update-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
+}
+
+.st-update-bar.is-full-required .st-update-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+}
+
+.st-update-bar strong {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.st-update-meta {
+  flex-shrink: 0;
+  color: #93c5fd;
+  font-size: 12px;
+}
+
+.st-update-note {
+  color: #a9b4c2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-update-progress {
+  width: 120px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.st-update-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transition: width 160ms ease;
+}
+
+.st-update-bar-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-update-btn {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-update-btn:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.st-update-btn.primary {
+  color: #0b1118;
+  background: #ffcc00;
+  border-color: #ffcc00;
+}
+
+.st-update-btn.primary:hover {
+  background: #ffd633;
+}
