@@ -63,7 +63,6 @@ let appPaths: AppPaths = resolveAppPaths({
 let appLogger: AppLogger = createAppLogger(appPaths.logsDir);
 let lastNicLogSig = '';
 let lastWinLogSig = '';
-
 const isAutomatedShot = process.argv.includes('--shot');
 // 自动化无头截图或显式指定 AK_DISABLE_GPU=1 时关闭硬件加速以保证 capturePage 稳定；
 // 正常交互态保持开启，确保 Windows 下透明悬浮层（transparent + backdrop-filter）正常合成。
@@ -101,20 +100,22 @@ function readPackageVersion(): string {
   return app.getVersion();
 }
 
-function readSimEngineMeta(): { source: 'builtin' | 'external' | 'none'; commit: string | null; date: string | null } {
+function readSimEngineMeta(): { source: 'builtin' | 'external' | 'none'; version: string | null; commit: string | null; date: string | null } {
   if (!appPaths.spRoot || !fs.existsSync(path.join(appPaths.spRoot, 'server', 'data.js'))) {
-    return { source: 'none', commit: null, date: null };
+    return { source: 'none', version: null, commit: null, date: null };
   }
   const normalized = path.resolve(appPaths.spRoot).toLowerCase();
   const isBuiltin = normalized.endsWith(path.join('vendor', 'stronghold-sim').toLowerCase());
+  let version: string | null = null;
   let commit: string | null = null;
   let date: string | null = null;
   try {
     const up = JSON.parse(fs.readFileSync(path.join(appPaths.spRoot, 'UPSTREAM.json'), 'utf8'));
+    if (typeof up.version === 'string' && up.version.trim()) version = up.version.trim();
     if (typeof up.commit === 'string' && up.commit) commit = up.commit.slice(0, 8);
     if (typeof up.commitDate === 'string' && up.commitDate) date = up.commitDate.slice(0, 10);
   } catch { /* 外部完整仓库没有 UPSTREAM.json 属正常 */ }
-  return { source: isBuiltin ? 'builtin' : 'external', commit, date };
+  return { source: isBuiltin ? 'builtin' : 'external', version, commit, date };
 }
 
 function findRecordCompanionVideo(recordFile: string): string | null {
@@ -943,26 +944,47 @@ app.whenReady().then(() => {
     appLogger.warn('sim', 'invalid SP_ROOT ignored', { selected: appPaths.spRoot || null });
   }
   if (startupSim.source === 'none') appLogger.error('sim', 'no simulation engine found', { builtinRoot });
-  const simOptions = {
+  const simBaseOptions = {
     hostScript: appPaths.simWorkerHostScript,
     spRoot: appPaths.spRoot,
     builtinRoot,
     onLog: appLogger.scoped('sim'),
     onFallback: (root: string) => {
       appPaths.spRoot = root;
+      const meta = readSimEngineMeta();
       liveSimService.invalidateEngineResults();
+      liveSimService.updateCalibrationModel({
+        appVersion: readPackageVersion(),
+        simVersion: meta.version ?? 'unknown',
+        simCommit: meta.commit,
+      });
       replaySimService.invalidateEngineResults();
-      appLogger.info('sim', 'engine changed', { root, ...readSimEngineMeta() });
+      appLogger.info('sim', 'engine changed', { root, ...meta });
     },
     prefsFile: path.join(app.getPath('userData'), 'sim-preferences.json'),
   };
-  simHost = new SimWorkerHostClient(simOptions);
+  const calibrationEnv = process.env.AK_SIM_CALIBRATION_FILE?.trim();
+  const calibrationEnabled = Boolean(calibrationEnv) || process.env.AK_SIM_CALIBRATION === '1';
+  const calibrationFile = calibrationEnv
+    ? path.resolve(calibrationEnv)
+    : path.join(appPaths.writableRoot, 'sim-calibration.jsonl');
+  simHost = new SimWorkerHostClient(simBaseOptions);
   liveSimService = new SimService({
-    ...simOptions, sharedHost: simHost, priority: 'high',
+    ...simBaseOptions, sharedHost: simHost, priority: 'high',
+    ...(calibrationEnabled ? {
+      calibration: {
+        file: calibrationFile,
+        model: {
+          appVersion: readPackageVersion(),
+          simVersion: startupSim.version ?? 'unknown',
+          simCommit: startupSim.commit,
+        },
+      },
+    } : {}),
     onChange: state => routeSim('live', state),
   });
   replaySimService = new SimService({
-    ...simOptions, sharedHost: simHost, priority: 'low', writePrefs: false,
+    ...simBaseOptions, sharedHost: simHost, priority: 'low', writePrefs: false,
     onChange: state => routeSim('replay', state),
   });
   liveStream = new FrameStream(new LiveEngine(chess, 4, false), liveSimService);
@@ -1524,10 +1546,21 @@ app.whenReady().then(() => {
       resetLiveEngine();
       broadcastLive(true);
     });
-    session.on('match-start', (info?: { prematchFrames?: Frame[] }) => {
+    session.on('match-start', (info?: { prematchFrames?: Frame[]; stamp?: string; dir?: string; matchIndex?: number; midJoin?: boolean }) => {
       if (live !== session) return;
       liveStartedAt = Date.now();
       resetLiveEngine();
+      // 中途加入的对局缺少开局配装与前半段漏怪包，不进入校准账本以免伪造 0 漏通关。
+      if (info?.midJoin) {
+        liveSimService.setCalibrationMatchId(null);
+      } else {
+        const matchStamp = typeof info?.stamp === 'string' && info.stamp.trim()
+          ? info.stamp.trim()
+          : info?.dir ? path.basename(info.dir) : '';
+        liveSimService.setCalibrationMatchId(matchStamp
+          ? `live:${matchStamp}`
+          : info?.matchIndex != null ? `live:${info.matchIndex}-${Date.now()}` : null);
+      }
       if (Array.isArray(info?.prematchFrames)) {
         for (const pf of info.prematchFrames) liveStream.pushFrame(pf);
       }
