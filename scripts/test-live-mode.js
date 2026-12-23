@@ -176,6 +176,9 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
         setPreferences(c) { return c; }
         setDeferAuto() {}
         reset() {}
+        invalidateEngineResults() {}
+        setCalibrationMatchId() {}
+        updateCalibrationModel() {}
         recordBattleResult() {}
         setViewTarget() { return null; }
         noteBattleStart() {}
