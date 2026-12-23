@@ -501,9 +501,15 @@ export function MatchBar({ match: m, review, board, dev, synced, onReview, onBoa
     );
   const gaps = roundSpans(m.missing ?? []);
   const strategy = review?.strategy;
-  const transition = strategy?.switched.length
-    ? [...strategy.switched.map((s) => s.band), strategy.band].join(' → ')
-    : m.strategy;
+  const isRandomBand = strategy?.initialBandId === 'band_random';
+  const titleText = isRandomBand
+    ? m.strategy
+    : strategy?.switched.length
+      ? [...strategy.switched.map((s) => s.band), strategy.band].join(' → ')
+      : m.strategy;
+  const titleTip = isRandomBand && strategy?.roundCommands?.length
+    ? `${m.strategy}：${strategy.roundCommands.map((c) => `R${c.round} ${c.band || c.name}`).join(' → ')}`
+    : titleText;
   const durationMs = review?.meta.durationMs ?? m.durationMs;
   const source = m.demo ? '' : m.official ? '森空岛已同步' : m.file && synced ? '森空岛未同步' : '';
   return (
@@ -513,8 +519,8 @@ export function MatchBar({ match: m, review, board, dev, synced, onReview, onBoa
         <span>R{m.max || review?.rounds.at(-1)?.round || 0}</span>
       </div>
       <Strategy name={m.strategy} size={32} />
-      <h1 class="mb-title" title={transition}>
-        {transition}
+      <h1 class="mb-title" title={titleTip}>
+        {titleText}
       </h1>
       <div class="mb-meta">
         {[m.mode, m.difficulty, durationMs ? mmss(durationMs) : '', m.date].filter(Boolean).map((t) => (

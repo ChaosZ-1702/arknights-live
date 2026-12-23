@@ -496,15 +496,19 @@ export function ReplayView(props: Props) {
                 {state?.maxHp ? `/${state.maxHp}` : ''}
               </b>
             </span>
-            {state?.command && (
-              <span class="st-hud-chip" title={state.command.desc}>
-                <label>策略</label>
-                <b style={{ color: 'var(--cover)' }}>
-                  {state.command.band ? `${state.command.band}·` : ''}
-                  {state.command.name}
-                </b>
-              </span>
-            )}
+            {state?.command && (() => {
+              const selfBand = state.players?.find((p) => p.seat === state.mySeat)?.bandName;
+              const cmdLabel =
+                selfBand && state.command.band && selfBand !== state.command.band
+                  ? `${selfBand} → ${state.command.band}·${state.command.name}`
+                  : `${state.command.band ? `${state.command.band}·` : ''}${state.command.name}`;
+              return (
+                <span class="st-hud-chip" title={state.command.desc}>
+                  <label>策略</label>
+                  <b style={{ color: 'var(--cover)' }}>{cmdLabel}</b>
+                </span>
+              );
+            })()}
             {banPool && (
               <button
                 type="button"

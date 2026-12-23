@@ -9,7 +9,7 @@ const bandNameById: Record<string, string> = Object.fromEntries(
 );
 
 export function resolveSklandStrategy(o: Pick<SklandRecordItem, 'initiator' | 'strategyId' | 'strategyName'>): string {
-  return o.initiator || (o.strategyId ? bandNameById[o.strategyId] : '') || o.strategyName;
+  return (o.strategyId ? bandNameById[o.strategyId] : '') || o.initiator || o.strategyName;
 }
 
 export type Bond = LocalHistoryMatchItem['bondDetails'][number];
@@ -200,7 +200,14 @@ export function roundsOf(review: MatchReview): Round[] {
       ...defense(r, review.meta),
       bonds: r.summary.activeBonds.map((b) => ({ id: b.id, name: b.name, stack: b.stackCount })),
       notes: [
-        ...(r.changes.commandChanged ? ['策略切换 · ' + r.changes.commandChanged] : []),
+        ...(review.strategy?.initialBandId === 'band_random'
+          ? (() => {
+              const cmdLabel = r.summary.commandBand || r.summary.commandName;
+              return cmdLabel && cmdLabel !== '“追随者们”' && cmdLabel !== '好多委托！' ? ['指令 · ' + cmdLabel] : [];
+            })()
+          : r.changes.commandChanged
+            ? ['策略切换 · ' + r.changes.commandChanged]
+            : []),
         ...r.changes.newElites.map((n) => '精锐 · ' + n),
         ...r.changes.newEquips,
       ],
@@ -384,18 +391,19 @@ export function withOfficial(local: Match[], recent: SklandRecordItem[]): Match[
   });
   const joined = local.map((m): Match => {
     const official = merged.get(m.id);
-    return official
-      ? {
-          ...m,
-          official,
-          result: official.unknownResult ? m.result : official.success ? 'win' : 'loss',
-          // 本地有未归类差额时，以森空岛的整局消费为准。
-          spent: m.spentGap ? (official.coinCost ?? m.spent) : (m.spent ?? official.coinCost),
-          spentGap: official.coinCost == null ? m.spentGap : undefined,
-          bossKilled: official.bossKilled,
-          secretKilled: official.secretKilled,
-        }
-      : m;
+    if (!official) return m;
+    const officialStrategy = official.strategyId ? resolveSklandStrategy(official) : '';
+    return {
+      ...m,
+      official,
+      strategy: officialStrategy || m.strategy,
+      result: official.unknownResult ? m.result : official.success ? 'win' : 'loss',
+      // 本地有未归类差额时，以森空岛的整局消费为准。
+      spent: m.spentGap ? (official.coinCost ?? m.spent) : (m.spent ?? official.coinCost),
+      spentGap: official.coinCost == null ? m.spentGap : undefined,
+      bossKilled: official.bossKilled,
+      secretKilled: official.secretKilled,
+    };
   });
   return [...joined, ...extra].sort((a, b) => b.date.localeCompare(a.date));
 }

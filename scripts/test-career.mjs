@@ -149,8 +149,28 @@ assert.equal(localMatch(rec,{interrupted:true,cleared:true}).result,'unknown');
 assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_cannot', strategyName: '利滚利' }), '坎诺特');
 assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_prepfin', strategyName: '强制休整' }), '苏苏洛');
 assert.equal(resolveSklandStrategy({ initiator: '阿米娅', strategyId: 'band_amiya', strategyName: '众志合一' }), '阿米娅');
+assert.equal(resolveSklandStrategy({ initiator: '追随者们', strategyId: 'band_random', strategyName: '好多委托！' }), '“追随者们”');
+assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_random', strategyName: '好多委托！' }), '“追随者们”');
 assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_unknown_new', strategyName: '新策略' }), '新策略');
 assert.equal(withOfficial([], [{ ...result, strategyId: 'band_cannot', initiator: '', strategyName: '利滚利' }])[0].strategy, '坎诺特');
+// 本地策略名误记时，合并到森空岛官方记录后以官方 strategyId 规范名校准。
+assert.equal(
+  withOfficial([{ ...paired, strategy: '苏苏洛' }], [{ ...result, strategyId: 'band_random', initiator: '追随者们', strategyName: '好多委托！' }])[0].strategy,
+  '“追随者们”',
+);
+// “追随者们”复盘：每个回合（含 R1）标注当回合抽选的指令，而非策略切换。
+{
+  const [r1] = roundsOf({
+    meta: { modeId: 'mode_multi_normal', mySeat: 4 },
+    strategy: { initialBandId: 'band_random', band: '“追随者们”', name: '好多委托！', switched: [] },
+    rounds: [{
+      round: 1, isBoss: false, preBattleState: { board: [], bench: [] },
+      summary: { activeBonds: [], commandBand: '苏苏洛', commandName: '强制休整' },
+      changes: { decisions: [], newElites: [], newEquips: [], commandChanged: null },
+    }],
+  });
+  assert.deepEqual(r1.notes, ['指令 · 苏苏洛']);
+}
 console.log('PASS source pairing, conflicting costs, ambiguous matches, interruptions and settlement isolation');
 {
  const g=(result,mode,difficulty,strategy,bonds=[])=>({result,mode,difficulty,strategy,bonds});

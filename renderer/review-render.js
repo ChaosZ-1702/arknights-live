@@ -1750,7 +1750,8 @@
       for (const t of tips) lines.push(`- ${t.tag ? `[${t.tag}] ` : ''}${t.text.trim()}`);
       lines.push('');
     }
-    const tags = ['#明日方舟', '#卫戍协议', ...(review.strategy?.band ? [`#${review.strategy.band}`] : []), ...(bonds.slice(0, 2).map((b) => `#${b.replace(/[IⅡV\d()层]+/g, '')}`))];
+    const stratTag = review.strategy?.band ? review.strategy.band.replace(/[“”"]/g, '') : '';
+    const tags = ['#明日方舟', '#卫戍协议', ...(stratTag ? [`#${stratTag}`] : []), ...(bonds.slice(0, 2).map((b) => `#${b.replace(/[IⅡV\d()层]+/g, '')}`))];
     lines.push(tags.join(' '));
     return lines.join('\n');
   }
@@ -1808,7 +1809,8 @@
     }
     if (draft.closingCta?.trim()) { lines.push(''); lines.push(stripMdBold(draft.closingCta.trim())); }
     lines.push('');
-    const tags = ['#明日方舟', '#卫戍协议', ...(review.strategy?.band ? [`#${review.strategy.band}`] : []), ...(bonds.slice(0, 2).map((b) => `#${b.replace(/[IⅡV\d()层]+/g, '')}`))];
+    const stratTag = review.strategy?.band ? review.strategy.band.replace(/[“”"]/g, '') : '';
+    const tags = ['#明日方舟', '#卫戍协议', ...(stratTag ? [`#${stratTag}`] : []), ...(bonds.slice(0, 2).map((b) => `#${b.replace(/[IⅡV\d()层]+/g, '')}`))];
     lines.push(tags.join(' '));
     return lines.join('\n');
   }

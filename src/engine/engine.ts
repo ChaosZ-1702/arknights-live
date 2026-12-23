@@ -38,7 +38,7 @@ import {
   parseShop,
   parseDecisionPool,
   parseHeaderTokens,
-  parseCommandTokens,
+  parseCommandBlock,
   parseDiyMap,
   parseChessHeader,
   parseChessLoadouts,
@@ -53,7 +53,7 @@ import {
   parseTeamSync,
   u32,
 } from './parsers';
-import type { BanPoolSetData, ChessOperatorLoadout, ChessPlayerProfile, CommandToken, GamePhase, WaveEntry } from './parsers';
+import type { BanPoolSetData, ChessOperatorLoadout, ChessPlayerProfile, CommandBlock, CommandToken, GamePhase, WaveEntry } from './parsers';
 import {
   BondState,
   BondTable,
@@ -838,6 +838,7 @@ export class LiveEngine {
   private bondSnapshot: { at: number; rows: Map<number, BondState> } | null = null;
   private teammates = new Map<number, PlayerBoardView>();
   private playerProfiles = new Map<number, PlayerProfileView>();
+  private inferredBandBySeat = new Map<number, string>();
   private playerLoadouts = new Map<number, ChessOperatorLoadout[]>();
   private playerLoadoutByKey = new Map<number, Map<string, ChessOperatorLoadout>>();
   private teammateBonds = new Map<number, { at: number; rows: Map<number, BondState> }>();
@@ -1088,8 +1089,7 @@ export class LiveEngine {
     }
 
     const mateView = this.teammates.get(seat);
-    const profile = this.playerProfiles.get(seat);
-    const bandId = profile?.initialBandId || null;
+    const bandId = this.initialBandIdOf(seat);
     const commandEffectId = isSelf
       ? (this.state.command?.id ?? null)
       : (mateView?.command?.id ?? null);
@@ -1100,9 +1100,10 @@ export class LiveEngine {
     const hpBySeat = new Map<number, number>();
     for (const pl of this.state.players) if (pl.hp != null) hpBySeat.set(pl.seat, pl.hp);
     for (const [s, prof] of this.playerProfiles.entries()) {
-      if (prof.initialBandId && !matchBands.includes(prof.initialBandId)) matchBands.push(prof.initialBandId);
+      const pBandId = this.initialBandIdOf(s) || prof.initialBandId || null;
+      if (pBandId && !matchBands.includes(pBandId)) matchBands.push(pBandId);
       if (s !== seat) {
-        teammateBands.push({ seat: s, bandId: prof.initialBandId || null });
+        teammateBands.push({ seat: s, bandId: pBandId });
         if ((hpBySeat.get(s) ?? 1) <= 0) continue;
         const mRoster = s === this.seatUsed ? this.roster : this.teammateRosters.get(s);
         if (!mRoster) continue;
@@ -1126,6 +1127,11 @@ export class LiveEngine {
           });
         }
       }
+    }
+    for (const [s, inferredBandId] of this.inferredBandBySeat.entries()) {
+      if (this.playerProfiles.has(s)) continue;
+      if (inferredBandId && !matchBands.includes(inferredBandId)) matchBands.push(inferredBandId);
+      if (s !== seat) teammateBands.push({ seat: s, bandId: inferredBandId });
     }
 
     const bounties = (this.seatBounties.get(seat) ?? [])
@@ -1433,6 +1439,7 @@ export class LiveEngine {
     this.state.plannedBosses = normalBoss || hiddenBoss ? { normal: normalBoss, hidden: hiddenBoss } : null;
     this.teammates.clear();
     this.playerProfiles.clear();
+    this.inferredBandBySeat.clear();
     this.playerLoadouts.clear();
     this.playerLoadoutByKey.clear();
     this.baseKeyOf.clear();
@@ -1781,36 +1788,51 @@ export class LiveEngine {
     };
   }
 
+  /** 读取指定座位的开局初始策略 id（优先 s2c:300 档案，缺失时回退本局从指令块推断的策略如 band_random）。 */
+  public initialBandIdOf(seat: number | null): string | null {
+    if (seat == null) return null;
+    return this.playerProfiles.get(seat)?.initialBandId || this.inferredBandBySeat.get(seat) || null;
+  }
+
+  private noteCommandBlock(seat: number | null, block: CommandBlock): void {
+    if (seat == null) return;
+    if (block.choiceEvent === 'skill_change_2' || block.current?.id === 'aceffect_band_72') {
+      this.inferredBandBySeat.set(seat, 'band_random');
+    }
+  }
+
   /**
-   * 从 306 / 354 里读「我」的指令。
+   * 应用解析好的指令块（来自 302 / 306 / 354）。
    *
-   * 正常情况下包里只有 1 条（当前指令）；用投机骰子时会多出 3 条候选，最后一条仍是当前指令。
-   * 所以：**最后一条 = 当前指令**，前面的是候选。
+   * 候选列表（`skill_change_1` 三选一 / `skill_change_2` 二选一）与当前指令由 `parseCommandBlock` 分离。
    */
-  private applyCommands(tokens: CommandToken[], out: Step[], at: number): void {
-    if (!tokens.length) return;
-    const current = this.commandView(tokens[tokens.length - 1]);
-    const choices = tokens.slice(0, -1).map((t) => this.commandView(t, false));
-    this.state.commandChoices = choices.length >= 2 ? choices : null;
+  private applyCommands(block: CommandBlock, out: Step[], at: number): void {
+    if (!block.current && !block.choices.length) return;
     const prevId = this.state.command?.id ?? null;
-    this.state.command = current;
+    const current = block.current ? this.commandView(block.current) : this.state.command;
+    const choices = block.choices.map((t) => this.commandView(t, false));
+    this.state.commandChoices = choices.length >= 2 ? choices : null;
+    if (block.current) this.state.command = current;
     if (this.state.players.length) this.syncPlayers();
-    const sig = `${current.id}|${current.cost}|${choices.map((c) => c.id).join(',')}`;
+    const sig = `${current?.id ?? ''}|${current?.cost ?? 0}|${choices.map((c) => c.id).join(',')}`;
     if (sig === this.commandSig) return;
     this.commandSig = sig;
-    const dup = this.justPicked && this.justPicked.id === current.id && at - this.justPicked.at < 5000;
-    if (dup) this.justPicked = null;
-    // 第一次认出来也记一条：中途开始采集时，这条就是「你这局带的是什么指令」的答案
-    if (prevId !== current.id && !dup) {
-      const kind = current.kind === 'ACTIVE'
-        ? ['主动', current.cost > 0 ? `${current.cost} 金` : '', current.limit > 0 ? `每回合 ${current.limit} 次` : '']
-            .filter(Boolean)
-            .join(' · ')
-        : '被动';
-      this.emit(out, at, 'command', `指令 → ${current.name}`, [kind, this.shortText(current.desc)].filter(Boolean).join(' · '));
+    if (block.current && current) {
+      const dup = this.justPicked && this.justPicked.id === current.id && at - this.justPicked.at < 5000;
+      if (dup) this.justPicked = null;
+      // 第一次认出来也记一条：中途开始采集时，这条就是「你这局带的是什么指令」的答案
+      if (prevId !== current.id && !dup) {
+        const kind = current.kind === 'ACTIVE'
+          ? ['主动', current.cost > 0 ? `${current.cost} 金` : '', current.limit > 0 ? `每回合 ${current.limit} 次` : '']
+              .filter(Boolean)
+              .join(' · ')
+          : '被动';
+        this.emit(out, at, 'command', `指令 → ${current.name}`, [kind, this.shortText(current.desc)].filter(Boolean).join(' · '));
+      }
     }
     if (choices.length >= 2) {
-      this.emit(out, at, 'command', `指令三选一 · ${choices.length} 选 1`, choices.map((c) => c.name).join(' / '));
+      const label = choices.length === 2 ? '指令二选一 · 2 选 1' : `指令三选一 · ${choices.length} 选 1`;
+      this.emit(out, at, 'command', label, choices.map((c) => c.name).join(' / '));
     }
   }
 
@@ -1938,8 +1960,8 @@ export class LiveEngine {
     const signal = parseGamePhase(frame.data);
     const players = parseTeamBondTables(frame.data, this.bondIdentifiers)
       .sort((a, b) => (a.shelf ?? 0) - (b.shelf ?? 0));
-    const allCmds = parseCommandTokens(frame.data);
     const cmdBySeat = new Map<number, CommandView>();
+    const cmdBlockBySeat = new Map<number, CommandBlock>();
     const syncRound = signal?.round ?? (frame.data[2] >= 1 && frame.data[2] <= 30 ? frame.data[2] : this.state.round);
     if (syncRound >= 1) {
       const effs = extractEnemyEffectTokens(frame.data);
@@ -1957,8 +1979,10 @@ export class LiveEngine {
       }
       const nextShelf = i + 1 < players.length ? (players[i + 1].shelf ?? frame.data.length) : frame.data.length;
       const limit = Math.min(nextShelf, p.table.end + 1200);
-      const tk = allCmds.find((c) => c.at >= p.table.end && c.at < limit);
-      if (tk) cmdBySeat.set(p.seat, this.commandView(tk));
+      const block = parseCommandBlock(frame.data, p.table.end, limit, 'first');
+      cmdBlockBySeat.set(p.seat, block);
+      this.noteCommandBlock(p.seat, block);
+      if (block.current) cmdBySeat.set(p.seat, this.commandView(block.current));
     }
     let segs: TeamSeg[] = players.flatMap((player) => {
       if (player.shelf == null) return [];
@@ -2161,13 +2185,24 @@ export class LiveEngine {
     // 好处是开局第一条 302 就能显示指令（306 可能很久以后才来）
     if (mine && mineExact) {
       // 指令尾巴紧跟在**我自己这段的布局之后**（段与段之间没有长度前缀，段尾还可能有
-      // 几十~几百字节的其它字段）。以前取「本段起点 ~ 下一段起点」里的**最后一条**，
-      // 只要段解析短了一点就会读到下一名玩家的指令（2026-11-22 这局 R14 就读成队友的
-      // 【暴躁铁皮】），所以改成「mine.end 之后的第一条」，并限制在合理的尾巴距离内。
-      const after = parseCommandTokens(frame.data).filter(
-        (tk) => tk.at >= mine.end && tk.at - mine.end <= 1200,
-      );
-      if (after.length) this.applyCommands([after[0]], out, frame.t);
+      // 几十~几百字节的其它字段）。用 parseCommandBlock(..., 'first') 跳过候选与干员标记，
+      // 取本段内的当前指令与二/三选一候选，同时防止中间漏段时串读到下一名玩家的指令。
+      let ownBlock = cmdBlockBySeat.get(this.seatUsed);
+      if (!ownBlock) {
+        let nextBoundary = frame.data.length;
+        for (const s of segs) {
+          if (s.offset > mine.end && s.offset < nextBoundary) nextBoundary = s.offset;
+        }
+        for (const pl of players) {
+          if (pl.shelf != null && pl.shelf - 16 > mine.end && pl.shelf - 16 < nextBoundary) {
+            nextBoundary = pl.shelf - 16;
+          }
+        }
+        const limit = Math.min(nextBoundary, mine.end + 1200);
+        ownBlock = parseCommandBlock(frame.data, mine.end, limit, 'first');
+      }
+      this.noteCommandBlock(this.seatUsed, ownBlock);
+      this.applyCommands(ownBlock, out, frame.t);
     }
     if (mine && (mineExact || mine.units.length)) {
       this.layoutKnown = true;
@@ -2179,8 +2214,7 @@ export class LiveEngine {
       this.state.term = h.level;
       this.state.price = h.price;
       this.state.hp = h.hp;
-      const myProf = this.mySeat != null ? this.playerProfiles.get(this.mySeat) : null;
-      this.state.maxHp = this.resolveStrategyMeta(this.state.command?.id, myProf?.initialBandId).maxHp ?? 30;
+      this.state.maxHp = this.resolveStrategyMeta(this.state.command?.id, this.initialBandIdOf(this.mySeat)).maxHp ?? 30;
       this.state.syncedAt = frame.t;
       const offers = parseShop(frame.data, h.shelf);
       if (offers) this.applyShop(offers, out, frame.t, '302');
@@ -2219,8 +2253,9 @@ export class LiveEngine {
           if (extras !== null) this.seatExtraEnemies.set(seat, { round: this.state.round, items: extras });
         }
       }
-      const cmdTok = parseCommandTokens(p).at(-1);
-      const command = cmdTok ? this.commandView(cmdTok) : undefined;
+      const cmdBlock = parseCommandBlock(p, 0, p.length, 'last');
+      this.noteCommandBlock(seat, cmdBlock);
+      const command = cmdBlock.current ? this.commandView(cmdBlock.current) : undefined;
       const contents = parsePlayerContents(p, 12, this.data.charIds, this.data.itemIds);
       if (contents) {
         this.teammateUnits.set(seat, contents.units);
@@ -2259,11 +2294,12 @@ export class LiveEngine {
       this.beginRound(round, frame.t, hpNow, out);
     }
     const bond306 = parsePlayerBondTable(p, 12, this.bondIdentifiers);
-    const cmdTokens306 = parseCommandTokens(p);
+    const cmdBlock306 = parseCommandBlock(p, 0, p.length, 'last');
+    this.noteCommandBlock(this.seatUsed, cmdBlock306);
     const contents = parsePlayerContents(p, 12, this.data.charIds, this.data.itemIds);
     const roster = contents?.roster ?? parseRoster(p, this.data.charIds, this.data.itemIds);
     const nextRoster306 = roster ? this.buildAttrRoster(roster, contents ? contents.units : this.layout) : this.lastServerRoster;
-    const cmdId306 = cmdTokens306.length ? cmdTokens306[cmdTokens306.length - 1].id : (this.state.command?.id ?? null);
+    const cmdId306 = cmdBlock306.current?.id ?? this.state.command?.id ?? null;
     this.attributor.onMetaUpdate(p[4], p[5], cmdId306);
     if (bond306) {
       if (round >= 1) {
@@ -2287,7 +2323,7 @@ export class LiveEngine {
     }
     if (nextRoster306) this.lastServerRoster = nextRoster306;
     this.applyBondTable(bond306, frame.t);
-    this.applyCommands(cmdTokens306, out, frame.t);
+    this.applyCommands(cmdBlock306, out, frame.t);
     if (p[2] <= 50) this.state.hp = p[2];
     this.state.gold = p[5];
     this.state.term = p[4];
@@ -2323,13 +2359,14 @@ export class LiveEngine {
     const structBefore = structSig(this.state);
     const contents = parsePlayerContents(p, 19, this.data.charIds, this.data.itemIds);
     const roster = contents?.roster ?? parseRoster(p, this.data.charIds, this.data.itemIds);
-    const cmdTokens354 = parseCommandTokens(p);
+    const cmdBlock354 = parseCommandBlock(p, 0, p.length, 'last');
+    this.noteCommandBlock(this.mySeat !== null && p[7] === this.seatUsed ? this.seatUsed : null, cmdBlock354);
     const bond354 = this.mySeat !== null && p[7] === this.seatUsed
       ? parsePlayerBondTable(p, 19, this.bondIdentifiers)
       : null;
     if (this.mySeat !== null && p[7] === this.seatUsed) {
       const nextRoster354 = roster ? this.buildAttrRoster(roster, contents ? contents.units : this.layout) : this.lastServerRoster;
-      const cmdId354 = cmdTokens354.length ? cmdTokens354[cmdTokens354.length - 1].id : (this.state.command?.id ?? null);
+      const cmdId354 = cmdBlock354.current?.id ?? this.state.command?.id ?? null;
       this.attributor.onMetaUpdate(p[11], p[12], cmdId354);
       if (bond354) {
         if (this.state.round >= 1) {
@@ -2358,7 +2395,7 @@ export class LiveEngine {
     this.state.term = p[11];
     this.state.price = p[13];
     this.state.syncedAt = frame.t;
-    this.applyCommands(cmdTokens354, out, frame.t);
+    this.applyCommands(cmdBlock354, out, frame.t);
     if (roster) this.applyRoster(roster, out, frame.t);
     if (contents) { this.layoutKnown = true; this.applyLayout(contents.units); }
     const offers = parseShop(p, 19);
@@ -3373,7 +3410,7 @@ export class LiveEngine {
       (typeof sk?.hp === 'number' && sk.hp > 0 ? sk.hp : null) ??
       cmdBand?.totalHp ??
       null;
-    const bandName = sk?.b ?? initBand?.name ?? cmdBand?.name ?? null;
+    const bandName = initBand?.name ?? sk?.b ?? cmdBand?.name ?? null;
     return { maxHp, bandName };
   }
 
@@ -3382,8 +3419,7 @@ export class LiveEngine {
       ? this.buildExtraEnemiesView(this.mySeat, this.state.round)
       : [];
     if (this.mySeat != null) {
-      const myProf = this.playerProfiles.get(this.mySeat) ?? null;
-      const myMeta = this.resolveStrategyMeta(this.state.command?.id, myProf?.initialBandId);
+      const myMeta = this.resolveStrategyMeta(this.state.command?.id, this.initialBandIdOf(this.mySeat));
       if (myMeta.maxHp != null) this.state.maxHp = myMeta.maxHp;
     }
     const seats = new Set<number>(this.teammates.keys());
@@ -3397,7 +3433,7 @@ export class LiveEngine {
       if (seat === this.mySeat && this.layoutKnown) {
         const mate = this.teammates.get(seat);
         const cmd = this.state.command ?? mate?.command ?? null;
-        const meta = this.resolveStrategyMeta(cmd?.id, profile?.initialBandId);
+        const meta = this.resolveStrategyMeta(cmd?.id, this.initialBandIdOf(seat));
         const boardById = new Map(this.state.board.map((u) => [u.id, u]));
         const lineup: UnitCore[] = [];
         if (this.roster) {
@@ -3438,7 +3474,7 @@ export class LiveEngine {
       } else {
         const mate = this.teammates.get(seat);
         if (!mate) continue;
-        const meta = this.resolveStrategyMeta(mate.command?.id, profile?.initialBandId);
+        const meta = this.resolveStrategyMeta(mate.command?.id, this.initialBandIdOf(seat));
         const bondSnap = this.teammateBonds.get(seat) ?? null;
         const covenants = this.computeCovenants(
           mate.lineup.length || mate.rosterSource === '379' ? mate.lineup : mate.board,
