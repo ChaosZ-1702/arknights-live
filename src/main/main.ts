@@ -1067,7 +1067,16 @@ app.whenReady().then(() => {
   if (buildFeatures.devFeatures) {
     const { extractVideoFrame, getVideoMeta, localImageToFileUrl } = require('./video-frames') as typeof import('./video-frames');
     const { SklandClient: SklandClientCtor } = require('./skland') as typeof import('./skland');
-    const sklandClient: SklandClient = new SklandClientCtor(app.getPath('userData'));
+    // 生涯数据库：累积森空岛战绩（接口只回溯最近 100 局），首次启用时接管旧的 JSON 缓存。
+    let careerStore: import('./career-db').CareerStore | undefined;
+    try {
+      const { CareerStore } = require('./career-db') as typeof import('./career-db');
+      careerStore = new CareerStore(app.getPath('userData'), { migrateFiles: true });
+      app.on('will-quit', () => careerStore?.close());
+    } catch (err) {
+      appLogger.error('career', 'career.db unavailable', { message: String(err) });
+    }
+    const sklandClient: SklandClient = new SklandClientCtor(app.getPath('userData'), careerStore);
     const reviewCache = new Map<string, { sig: string; review: MatchReview }>();
     const getCachedReview = (targetFile: string): MatchReview => {
       const resolved = path.resolve(targetFile);

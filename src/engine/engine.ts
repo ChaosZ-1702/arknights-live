@@ -566,7 +566,11 @@ export function detectSeat(frames: Frame[]): number | null {
   return best;
 }
 
+export type ShopProduct = Pick<ShopCell, 'n' | 'chess' | 'av' | 'kind' | 'standInFor'>;
+
 export interface Step {
+  /** 客户端请求的目标，不代表服务端实际扣款。 */
+  product?: ShopProduct;
   id: number;
   at: number;
   kind: string;
@@ -2648,7 +2652,7 @@ export class LiveEngine {
       const name = this.resolveUnit(this.seatUsed, pickedChess ?? 0).name;
       this.state.picked = pickPos >= 0 ? pickPos : null;
       this.emit(out, frame.t, 'pick', `三选一 → ${name}`,
-        `候选 ` + this.state.options?.join(' / '));
+        `候选 ` + this.state.options?.join(' / '), undefined, this.state.shop.find(c => c.i === slot));
       this.candidates = null;
       this.awaitingRestore = true;
       // 候选先留着（选中那张高亮），真实商店随下一份快照回来再复原
@@ -2669,7 +2673,7 @@ export class LiveEngine {
     // 只改快照不够——步进显示的是引擎的实时状态。
     this.placeOptimistic(this.state, cell);
     this.optimisticUntil = frame.t + 1500;
-    this.emit(out, frame.t, 'buy', `买 ${name}`, `-${price} 金`);
+    this.emit(out, frame.t, 'buy', `买 ${name}`, `-${price} 金`, undefined, cell ?? { n: name });
   }
 
   /** 在**展示快照**上把刚买到的东西摆到备战席 / 装备行空位（id 用负数，避免和真实实体号撞） */
@@ -2734,7 +2738,9 @@ export class LiveEngine {
     }
     this.layout = this.layout.filter((u) => !(u.e === e && u.f !== 3));
     if (this.state.gold != null) this.state.gold += 1;
-    this.emit(out, frame.t, 'sell', `卖出 ${name}`, '+1 金');
+    this.emit(out, frame.t, 'sell', `卖出 ${name}`, '+1 金', undefined, {
+      n: name, av: soldUnit?.av, chess: soldUnit?.chess, kind: soldUnit ? 'char' : undefined,
+    });
   }
 
   private onItemAction(frame: Frame, out: Step[]): void {
@@ -3612,11 +3618,13 @@ export class LiveEngine {
     detail: string,
     /** 展示用快照：只影响这一步的画面，不写回引擎状态（买完还没收到回执时用得上） */
     view?: ViewState,
+    product?: ShopProduct,
   ): void {
     if (this.state.round === 0 && kind !== 'start' && kind !== 'prematch') return; // 还没进入对局
     this.lastStepAt = at;
     const step: Step = {
       id: ++this.stepSeq,
+      ...(product ? { product: { ...product } } : {}),
       at,
       kind,
       label,
