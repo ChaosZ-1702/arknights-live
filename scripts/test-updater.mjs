@@ -363,6 +363,8 @@ async function run() {
     let quitCalled = false;
     let spawnedCalls = [];
 
+    const stubUpdaterExe = path.join(workDir, 'ak-updater-stub.exe');
+    fs.writeFileSync(stubUpdaterExe, 'stub-updater', 'utf8');
     const createSvc = (extra = {}) =>
       new UpdaterService({
         currentVersion: '0.3.0',
@@ -371,7 +373,9 @@ async function run() {
         resourcesDir: resDir,
         manifestFile,
         updatesDir,
-        updaterExe: path.join(PROJECT_ROOT, 'bin', 'ak-updater.exe'),
+        updaterExe: fs.existsSync(path.join(PROJECT_ROOT, 'bin', 'ak-updater.exe'))
+          ? path.join(PROJECT_ROOT, 'bin', 'ak-updater.exe')
+          : stubUpdaterExe,
         restartExe: path.join(workDir, 'install', 'arknights-live.exe'),
         latestUrls: [`${r2Server.baseUrl}/stable/latest.json`],
         isLiveActive: () => liveActive,
