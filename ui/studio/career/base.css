@@ -311,6 +311,7 @@ svg {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
   transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
@@ -330,6 +331,7 @@ svg {
   border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: opacity var(--dur) var(--ease);
 }

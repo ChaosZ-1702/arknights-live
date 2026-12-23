@@ -495,13 +495,16 @@ export function Career(props: Props) {
         <PreviewBar status={l.overlayStatus} onExit={l.onOverlayPreviewStop} />
         <UpdateBar
           state={l.updateState}
-          dismissedVersion={l.dismissedUpdateVer}
+          dismissedKey={l.dismissedUpdateKey}
+          showError={l.showUpdateErrorBar}
           applyError={l.updateApplyError}
           onDownload={l.onUpdateDownload}
           onCancel={l.onUpdateCancel}
           onApply={l.onUpdateApply}
+          onRetry={l.onUpdateDownload}
           onOpenUrl={l.onUpdateOpenUrl}
           onDismiss={l.onDismissUpdate}
+          onDismissError={l.onDismissUpdateError}
         />
         <div class="app-body">
           {notice && records.some((r) => r.file === notice) && (

@@ -929,6 +929,13 @@ export class UpdaterService extends EventEmitter {
     }
   }
 
+  /** 监听结束后清理之前因对局进行中而留下的延迟重启提示。 */
+  clearDeferredReason(): void {
+    if (this.state.deferredReason) {
+      this.setState({ deferredReason: undefined });
+    }
+  }
+
   /**
    * 2. 下载差异文件（支持单文件与 patchZip 混合模式、COS→R2 自动回退与逐文件 SHA-256 校验），
    *    并落盘至 staging 目录和生成 ak-updater.exe 所需 plan.txt。
@@ -973,49 +980,51 @@ export class UpdaterService extends EventEmitter {
     this.downloadAbort = ac;
     this.downloadCancelledByUser = false;
 
-    const verDirName = `v${feed.version}`;
-    if (!parseSemver(feed.version) || /[\\/]/.test(verDirName) || !isSafeRelPath(verDirName)) {
-      throw new Error(`非法版本号路径段: ${feed.version}`);
-    }
-    const updatesRootResolved = path.resolve(this.opts.updatesDir);
-    const stagingRoot = path.resolve(updatesRootResolved, 'staging', verDirName);
-    const backupDir = path.resolve(updatesRootResolved, 'backup', verDirName);
-    const stagingPrefix = `${path.resolve(updatesRootResolved, 'staging')}${path.sep}`;
-    const backupPrefix = `${path.resolve(updatesRootResolved, 'backup')}${path.sep}`;
-    if (!stagingRoot.startsWith(stagingPrefix) || !backupDir.startsWith(backupPrefix)) {
-      throw new Error(`更新暂存或备份目录越界: ${verDirName}`);
-    }
-    const stageResourcesDir = path.join(stagingRoot, 'resources');
-    const planPath = path.join(stagingRoot, 'plan.txt');
-    const statusPath = path.join(stagingRoot, 'result.txt');
-
-    fs.rmSync(stagingRoot, { recursive: true, force: true });
-    fs.mkdirSync(stageResourcesDir, { recursive: true });
-
-    const totalFiles = diff.changed.length;
-    const totalBytes = usePatchZip && feed.patchZip ? feed.patchZip.size : Math.max(1, diff.changedBytes);
-    let filesDone = 0;
-    let bytesDone = 0;
-
-    this.setState({
-      status: 'downloading',
-      downloadMode: usePatchZip ? 'patch-zip' : 'files',
-      filesTotal: totalFiles,
-      filesDone: 0,
-      bytesTotal: totalBytes,
-      bytesDone: 0,
-      percent: 0,
-      error: undefined,
-      stagedPlanPath: undefined,
-    });
-
-    const writeStagedFile = (rel: string, data: Buffer) => {
-      const dst = path.join(stageResourcesDir, rel);
-      fs.mkdirSync(path.dirname(dst), { recursive: true });
-      fs.writeFileSync(dst, data);
-    };
-
+    let stagingRoot = '';
     try {
+      const verDirName = `v${feed.version}`;
+      if (!parseSemver(feed.version) || /[\\/]/.test(verDirName) || !isSafeRelPath(verDirName)) {
+        throw new Error(`非法版本号路径段: ${feed.version}`);
+      }
+      const updatesRootResolved = path.resolve(this.opts.updatesDir);
+      stagingRoot = path.resolve(updatesRootResolved, 'staging', verDirName);
+      const backupDir = path.resolve(updatesRootResolved, 'backup', verDirName);
+      const stagingPrefix = `${path.resolve(updatesRootResolved, 'staging')}${path.sep}`;
+      const backupPrefix = `${path.resolve(updatesRootResolved, 'backup')}${path.sep}`;
+      if (!stagingRoot.startsWith(stagingPrefix) || !backupDir.startsWith(backupPrefix)) {
+        throw new Error(`更新暂存或备份目录越界: ${verDirName}`);
+      }
+      const stageResourcesDir = path.join(stagingRoot, 'resources');
+      const planPath = path.join(stagingRoot, 'plan.txt');
+      const statusPath = path.join(stagingRoot, 'result.txt');
+
+      fs.rmSync(stagingRoot, { recursive: true, force: true });
+      fs.mkdirSync(stageResourcesDir, { recursive: true });
+
+      const totalFiles = diff.changed.length;
+      const totalBytes = usePatchZip && feed.patchZip ? feed.patchZip.size : Math.max(1, diff.changedBytes);
+      let filesDone = 0;
+      let bytesDone = 0;
+
+      this.setState({
+        status: 'downloading',
+        downloadMode: usePatchZip ? 'patch-zip' : 'files',
+        filesTotal: totalFiles,
+        filesDone: 0,
+        bytesTotal: totalBytes,
+        bytesDone: 0,
+        percent: 0,
+        error: undefined,
+        deferredReason: undefined,
+        stagedPlanPath: undefined,
+      });
+
+      const writeStagedFile = (rel: string, data: Buffer) => {
+        const dst = path.join(stageResourcesDir, rel);
+        fs.mkdirSync(path.dirname(dst), { recursive: true });
+        fs.writeFileSync(dst, data);
+      };
+
       let remaining = [...diff.changed];
 
       if (usePatchZip && feed.patchZip) {
@@ -1142,7 +1151,13 @@ export class UpdaterService extends EventEmitter {
       const wasCancelled = this.downloadCancelledByUser;
       this.downloadAbort = null;
       this.downloadCancelledByUser = false;
-      fs.rmSync(stagingRoot, { recursive: true, force: true });
+      if (stagingRoot) {
+        try {
+          fs.rmSync(stagingRoot, { recursive: true, force: true });
+        } catch {
+          /* 若暂存目录正被占用，跳过清理避免覆盖原始错误 */
+        }
+      }
       if (wasCancelled) {
         this.log('info', '用户取消了更新下载');
         return this.setState({

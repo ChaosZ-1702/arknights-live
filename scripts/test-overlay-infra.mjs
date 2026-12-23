@@ -328,6 +328,30 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   assert.equal(ctrl.getPreferences().panelOpacity, 1, '其他设置不影响不透明度');
   ctrl.setPreferences({ panelOpacity: null });
   assert.equal(ctrl.getPreferences().panelOpacity, null);
+  // deferSave=true 仅更新内存并即时广播，不立即同步落盘；显式提交或 dispose() 时才落盘
+  ctrl.setPreferences({ panelOpacity: 0.25 });
+  assert.equal(JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity, 0.25);
+  const prevPrefsPush = overlayWin.sent.filter((m) => m.ch === 'overlay:prefs').length;
+  ctrl.setPreferences({ panelOpacity: 0.55 }, { deferSave: true });
+  assert.equal(ctrl.getPreferences().panelOpacity, 0.55, 'deferSave 应立刻更新内存态');
+  assert.equal(
+    overlayWin.sent.filter((m) => m.ch === 'overlay:prefs').length,
+    prevPrefsPush + 1,
+    'deferSave 仍应实时广播给悬浮窗预览',
+  );
+  assert.equal(
+    JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity,
+    0.25,
+    'deferSave 期间不应立即触发同步磁盘写入',
+  );
+  ctrl.setPreferences({ panelOpacity: 0.65 }, { deferSave: true });
+  ctrl.flushPreferencesSave();
+  assert.equal(
+    JSON.parse(fs.readFileSync(prefsFile, 'utf8')).panelOpacity,
+    0.65,
+    'flushPreferencesSave 应把延迟改动刷盘',
+  );
+  ctrl.setPreferences({ panelOpacity: null });
   assert.deepEqual(ctrl.getPreferences().readyBoardQuad, customReadyQuad);
   assert.deepEqual(ctrl.getPreferences().scaleOverrides, { prep: { enemy: 0.8 }, boss_combat: { boss_damage: 0.85 } });
   // 单独复位某个挂件缩放（移除键）后不得残留旧值

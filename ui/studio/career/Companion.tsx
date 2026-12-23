@@ -45,13 +45,15 @@ export interface CompanionProps {
   onSimPrefsPatch: (patch: Partial<SimPreferences>) => void;
   updateState: UpdateState | null;
   updateApplyError: string;
-  dismissedUpdateVer: string;
+  dismissedUpdateKey: string;
+  showUpdateErrorBar: boolean;
   onUpdateCheck: () => void;
   onUpdateDownload: () => void;
   onUpdateCancel: () => void;
   onUpdateApply: () => void;
   onUpdateOpenUrl: (url: string) => void;
-  onDismissUpdate: (version: string) => void;
+  onDismissUpdate: (key: string) => void;
+  onDismissUpdateError: () => void;
   devMode: boolean;
   onToggleDevMode: (on: boolean) => void;
 }
@@ -302,8 +304,8 @@ export function Companion(props: CompanionProps) {
               {appInfo?.assetsHealth?.missingDirs?.length
                 ? ` 缺少 ${appInfo.assetsHealth.missingDirs.join('、')}`
                 : ''}
-              ），敌情与干员头像将无法显示。若刚用增量补丁升级，请保留完整包的 resources/assets
-              目录后再合并覆盖补丁。
+              ），部分图标与界面素材将无法显示。若刚用增量补丁升级，请保留完整包的 resources/assets
+              目录后使用含资源的增量补丁或新版完整便携包覆盖。
             </div>
             <div class="st-row-wrap">
               <button class="st-btn sm" onClick={onOpenAppDir}>
@@ -664,7 +666,7 @@ function UpdateSettingsRow({
   } else if (status === 'ready') {
     hint = applyError || state?.deferredReason || `${ver} 已下载就绪，重启后自动完成增量替换`;
   } else if (status === 'full-required') {
-    hint = `${ver}：${state?.fullRequiredReason || '需要下载新版完整便携包'}`;
+    hint = applyError || `${ver}：${state?.fullRequiredReason || '需要下载新版完整便携包'}`;
   } else if (status === 'applying') {
     hint = '正在启动更新程序并退出…';
   } else if (status === 'error') {

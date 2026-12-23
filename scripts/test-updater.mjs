@@ -472,6 +472,16 @@ async function run() {
     assert.equal(dlBlockedByFull.status, 'full-required', '跨版本二次检查后绝不可复用旧缓存绕过 full-required');
     currentLatest = makeFeed();
 
+    // 暂存根目录准备阶段抛错（如 staging 被同名文件占坑）必须被捕获进入 error 态，不得产生未处理 rejection
+    const stagingPath = path.join(updatesDir, 'staging');
+    fs.rmSync(stagingPath, { recursive: true, force: true });
+    fs.mkdirSync(updatesDir, { recursive: true });
+    fs.writeFileSync(stagingPath, 'blocking-file', 'utf8');
+    const blockedDl = await svcFailover.downloadUpdate();
+    assert.equal(blockedDl.status, 'error', '暂存目录创建失败应优雅进入 error 态而非未捕获异常');
+    assert.ok(blockedDl.error && blockedDl.error.length > 0);
+    fs.unlinkSync(stagingPath);
+
     // 并发 downloadUpdate 复用同一任务
     const [dl1, dl2] = await Promise.all([svcFailover.downloadUpdate(), svcFailover.downloadUpdate()]);
     assert.equal(dl1.status, 'ready');
@@ -481,12 +491,15 @@ async function run() {
     assert.ok(planText.indexOf('REMOVE=app/old.js') < planText.indexOf('APPLY=app/main.js'), 'REMOVE 必须在 APPLY 之前');
     assert.ok(planText.trim().endsWith('APPLY=app-manifest.json'), 'app-manifest.json 必须在最后');
 
-    // 3e) 监听对局中拒绝重启 + spawn 异常时不退出应用
+    // 3e) 监听对局中拒绝重启 + clearDeferredReason 清理提示 + spawn 异常时不退出应用
     liveActive = true;
     const deferred = svcFailover.applyAndRestart();
     assert.equal(deferred.ok, false);
     assert.equal(deferred.deferred, true);
+    assert.ok(svcFailover.getState().deferredReason);
     assert.equal(quitCalled, false);
+    svcFailover.clearDeferredReason();
+    assert.equal(svcFailover.getState().deferredReason, undefined, 'clearDeferredReason 应清理过期延迟提示');
 
     // spawn 抛出异常时不得调用 quitApp
     liveActive = false;

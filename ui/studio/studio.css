@@ -2622,6 +2622,11 @@ body,
   border-bottom-color: rgba(251, 191, 36, 0.42);
 }
 
+.st-update-bar.is-error {
+  background: linear-gradient(90deg, rgba(52, 16, 20, 0.96), rgba(28, 16, 18, 0.96));
+  border-bottom-color: rgba(248, 113, 113, 0.48);
+}
+
 .st-update-bar-main {
   min-width: 0;
   display: flex;
@@ -2649,6 +2654,11 @@ body,
   box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
 }
 
+.st-update-bar.is-error .st-update-dot {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.8);
+}
+
 .st-update-bar strong {
   flex-shrink: 0;
   font-weight: 700;
@@ -2666,6 +2676,10 @@ body,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.st-update-note.is-warn {
+  color: #fecaca;
 }
 
 .st-update-progress {

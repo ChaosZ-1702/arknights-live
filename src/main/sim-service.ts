@@ -711,7 +711,7 @@ export class SimWorkerHostClient {
     }
   }
 
-  dispose(): void {
+  dispose(immediate = false): void {
     if (this.disposed) return;
     this.disposed = true;
     const jobs = this.queue.splice(0);
@@ -719,12 +719,16 @@ export class SimWorkerHostClient {
     this.active = null;
     const ch = this.child;
     if (ch && !ch.killed) {
-      this.sendToChild({ cmd: 'shutdown' });
-      const killer = setTimeout(() => {
-        try { if (!ch.killed) ch.kill(); } catch { /* ignore */ }
-      }, 500);
-      killer.unref();
-      ch.once('close', () => clearTimeout(killer));
+      if (immediate) {
+        try { ch.kill(); } catch { /* ignore */ }
+      } else {
+        this.sendToChild({ cmd: 'shutdown' });
+        const killer = setTimeout(() => {
+          try { if (!ch.killed) ch.kill(); } catch { /* ignore */ }
+        }, 500);
+        killer.unref();
+        ch.once('close', () => clearTimeout(killer));
+      }
     }
     this.child = null;
     this.childReady = false;

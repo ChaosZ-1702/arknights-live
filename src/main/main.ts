@@ -50,7 +50,6 @@ import { CareerIndex, listCareerRecords, ReviewReader } from './career-index';
 import { normalizeStudioPrefs, studioDefaults, type StudioPrefs } from './studio-prefs';
 import { extractVideoFrame, getVideoMeta, localImageToFileUrl } from './video-frames';
 import {
-  DEFAULT_UPDATE_LATEST_URLS,
   UpdaterService,
   isAllowedUpdateUrl,
 } from './updater';
@@ -58,6 +57,7 @@ import {
 const careerIndex = new CareerIndex();
 let updaterService: UpdaterService | null = null;
 let autoUpdateTimer: NodeJS.Timeout | null = null;
+let applyingUpdate = false;
 let studioPrefs = studioDefaults;
 const ROOT = path.resolve(__dirname, '..', '..');
 let appPaths: AppPaths = resolveAppPaths({
@@ -366,12 +366,12 @@ function createWindow(): void {
   });
 }
 
-function disposePipelines(): void {
+function disposePipelines(immediate = false): void {
   if (liveTimer) clearInterval(liveTimer);
   replay?.stopTimer();
   replaySimService?.dispose();
   liveSimService?.dispose();
-  simHost?.dispose();
+  simHost?.dispose(immediate);
 }
 
 function studioPipeline() {
@@ -603,6 +603,7 @@ function finishLive(): void {
   live = null;
   liveStartTask = null;
   liveStartedAt = 0;
+  updaterService?.clearDeferredReason();
   if (liveTimer) clearInterval(liveTimer);
   liveTimer = null;
   syncManagedHotkeys();
@@ -870,6 +871,8 @@ app.whenReady().then(() => {
     enemyIcons: startupAssets.enemyIcons,
     operatorAvatars: startupAssets.operatorAvatars,
     covenantIcons: startupAssets.covenantIcons,
+    strategyIcons: startupAssets.strategyIcons,
+    careerBanners: startupAssets.careerBanners,
     appRoot: appPaths.appRoot,
     writableRoot: appPaths.writableRoot,
   });
@@ -881,6 +884,8 @@ app.whenReady().then(() => {
       enemyIcons: startupAssets.enemyIcons,
       operatorAvatars: startupAssets.operatorAvatars,
       covenantIcons: startupAssets.covenantIcons,
+      strategyIcons: startupAssets.strategyIcons,
+      careerBanners: startupAssets.careerBanners,
     });
   }
   void checkProcessElevated(appPaths.capturerExe).then((elevated) => {
@@ -1073,13 +1078,16 @@ app.whenReady().then(() => {
   ipcMain.handle('rail:ready', () => overlayController?.railRendererReady());
   ipcMain.handle('overlay:status:get', () => overlayController?.getStatus() ?? null);
   ipcMain.handle('overlay:prefs:get', () => overlayController?.getPreferences() ?? null);
-  ipcMain.handle('overlay:prefs:set', (_e, patch: unknown) => overlayController?.setPreferences(patch) ?? null);
+  ipcMain.handle('overlay:prefs:set', (_e, patch: unknown, opts?: { deferSave?: boolean }) =>
+    overlayController?.setPreferences(patch, opts?.deferSave ? { deferSave: true } : undefined) ?? null);
   ipcMain.handle('overlay:layout:reset', () => overlayController?.resetLayout() ?? null);
-  ipcMain.handle('overlay:start', (_e, hwnd?: string, title?: string) => overlayController?.start(hwnd, title) ?? null);
+  ipcMain.handle('overlay:start', (_e, hwnd?: string, title?: string) =>
+    (forceQuit || applyingUpdate ? null : overlayController?.start(hwnd, title) ?? null));
   ipcMain.handle('window:minimize-to-tray', () => {
     hideMainToTray();
   });
-  ipcMain.handle('overlay:preview', () => (buildFeatures.devFeatures ? overlayController?.startPreview() ?? null : null));
+  ipcMain.handle('overlay:preview', () =>
+    (buildFeatures.devFeatures && !forceQuit && !applyingUpdate ? overlayController?.startPreview() ?? null : null));
   ipcMain.handle('overlay:preview:stop', () => overlayController?.stopPreview() ?? null);
   ipcMain.handle('overlay:stop', () => { overlayController?.stop(); return overlayController?.getStatus() ?? null; });
   ipcMain.handle('overlay:unlock:toggle', () => overlayController?.toggleHotkeyUnlock('ui') ?? false);
@@ -1517,6 +1525,9 @@ app.whenReady().then(() => {
     ifName?: string;
     captureBackend?: CaptureBackend;
   }) => {
+    if (forceQuit || applyingUpdate) {
+      throw new Error(applyingUpdate ? '程序正在更新退出，无法启动监听' : '程序正在退出，无法启动监听');
+    }
     if (live) throw new Error('已经在监听中');
     appLogger.info('live', 'live:start requested', {
       hwnd: opts.hwnd ?? 'auto',
@@ -1761,10 +1772,10 @@ app.whenReady().then(() => {
     refreshStudio();
   });
 
-  const rawUpdateUrls = process.env.AK_UPDATE_LATEST_URL?.trim();
+  const rawUpdateUrls = process.env.AK_UPDATE_LATEST_URL?.trim() || process.env.AK_UPDATE_URL?.trim();
   const updateLatestUrls = rawUpdateUrls
     ? rawUpdateUrls.split(',').map((s) => s.trim()).filter(Boolean)
-    : DEFAULT_UPDATE_LATEST_URLS;
+    : undefined;
   updaterService = new UpdaterService({
     currentVersion: readPackageVersion(),
     electronVersion: process.versions.electron || '0.0.0',
@@ -1778,8 +1789,18 @@ app.whenReady().then(() => {
     latestUrls: updateLatestUrls,
     isLiveActive: () => Boolean(live),
     quitApp: () => {
+      applyingUpdate = true;
       forceQuit = true;
       closingConfirmed = true;
+      if (autoUpdateTimer) {
+        clearTimeout(autoUpdateTimer);
+        autoUpdateTimer = null;
+      }
+      if (tray && !tray.isDestroyed()) tray.destroy();
+      tray = null;
+      overlayController?.dispose();
+      careerIndex.stop();
+      disposePipelines(true);
       app.quit();
     },
     log: appLogger.scoped('updater'),
@@ -1791,11 +1812,22 @@ app.whenReady().then(() => {
   ipcMain.handle('updater:state', () => updaterService?.getState() ?? null);
   ipcMain.handle('updater:check', () => updaterService?.checkForUpdates() ?? null);
   ipcMain.handle('updater:download', () => updaterService?.downloadUpdate() ?? null);
-  ipcMain.handle('updater:cancel', () => updaterService?.cancelDownload() ?? null);
+  ipcMain.handle('updater:cancel', () => {
+    updaterService?.cancelDownload();
+    return updaterService?.getState() ?? null;
+  });
   ipcMain.handle('updater:apply', () => updaterService?.applyAndRestart() ?? { ok: false, reason: '更新服务未就绪' });
   ipcMain.handle('updater:open-url', async (_e, url: unknown) => {
     if (typeof url !== 'string' || !isAllowedUpdateUrl(url)) return false;
-    await shell.openExternal(url.trim());
+    const normalized = url.trim();
+    const portable = updaterService?.getState().portableZip;
+    const allowed = new Set(
+      [portable?.url, portable?.fallbackUrl]
+        .filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+        .map((u) => u.trim()),
+    );
+    if (!allowed.has(normalized)) return false;
+    await shell.openExternal(normalized);
     return true;
   });
 

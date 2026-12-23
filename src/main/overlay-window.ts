@@ -125,6 +125,8 @@ export class OverlayController {
   private lastHideLogKey = '';
   private lastDiscoverEmptyLogged = false;
   private lastModeLogSig = '';
+  private prefsSaveTimer: NodeJS.Timeout | null = null;
+  private prefsDirty = false;
 
   constructor(private readonly opts: OverlayControllerOptions) {
     this.prefs = loadOverlayPreferences(opts.preferencesFile);
@@ -134,13 +136,44 @@ export class OverlayController {
     this.opts.onLog?.(level, msg, meta);
   }
 
+  private schedulePreferencesSave(): void {
+    this.prefsDirty = true;
+    if (this.prefsSaveTimer) clearTimeout(this.prefsSaveTimer);
+    this.prefsSaveTimer = setTimeout(() => {
+      this.prefsSaveTimer = null;
+      this.flushPreferencesSave();
+    }, 250);
+    this.prefsSaveTimer.unref?.();
+  }
+
+  flushPreferencesSave(): void {
+    if (this.prefsSaveTimer) {
+      clearTimeout(this.prefsSaveTimer);
+      this.prefsSaveTimer = null;
+    }
+    if (!this.prefsDirty) return;
+    this.prefsDirty = false;
+    this.prefs = saveOverlayPreferences(this.opts.preferencesFile, this.prefs);
+  }
+
   getPreferences(): OverlayPreferences {
     return { ...this.prefs };
   }
 
-  setPreferences(patch: unknown): OverlayPreferences {
+  setPreferences(patch: unknown, opts?: { deferSave?: boolean }): OverlayPreferences {
     const merged = patch && typeof patch === 'object' ? { ...this.prefs, ...(patch as Record<string, unknown>) } : this.prefs;
-    this.prefs = saveOverlayPreferences(this.opts.preferencesFile, normalizeOverlayPreferences(merged, this.prefs));
+    const normalized = normalizeOverlayPreferences(merged, this.prefs);
+    if (opts?.deferSave) {
+      this.prefs = normalized;
+      this.schedulePreferencesSave();
+    } else {
+      if (this.prefsSaveTimer) {
+        clearTimeout(this.prefsSaveTimer);
+        this.prefsSaveTimer = null;
+      }
+      this.prefsDirty = false;
+      this.prefs = saveOverlayPreferences(this.opts.preferencesFile, normalized);
+    }
     this.pushPreferences();
     if (!this.prefs.railEnabled) {
       if (this.railWin && !this.railWin.isDestroyed() && this.railWin.isVisible()) {
@@ -155,6 +188,11 @@ export class OverlayController {
   }
 
   resetLayout(): OverlayPreferences {
+    if (this.prefsSaveTimer) {
+      clearTimeout(this.prefsSaveTimer);
+      this.prefsSaveTimer = null;
+    }
+    this.prefsDirty = false;
     this.prefs = saveOverlayPreferences(this.opts.preferencesFile, {
       ...this.prefs,
       disabledWidgets: {},
@@ -572,6 +610,7 @@ export class OverlayController {
   }
 
   dispose(): void {
+    this.flushPreferencesSave();
     this.stop();
     if (this.overlayWin && !this.overlayWin.isDestroyed()) {
       this.overlayWin.removeAllListeners('close');

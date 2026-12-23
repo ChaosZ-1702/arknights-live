@@ -126,6 +126,8 @@ export interface AssetsHealth {
   enemyIcons: number;
   operatorAvatars: number;
   covenantIcons: number;
+  strategyIcons?: number;
+  careerBanners?: number;
   missingDirs: string[];
 }
 

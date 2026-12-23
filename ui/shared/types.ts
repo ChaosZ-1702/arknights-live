@@ -147,7 +147,7 @@ export interface OverlayBridgeApi {
   assetsBase: string;
   ready: () => Promise<void>;
   getPreferences: () => Promise<OverlayPreferences>;
-  setPreferences: (patch: Partial<OverlayPreferences>) => Promise<OverlayPreferences>;
+  setPreferences: (patch: Partial<OverlayPreferences>, opts?: { deferSave?: boolean }) => Promise<OverlayPreferences>;
   resetLayout: () => Promise<OverlayPreferences>;
   setCalibrating: (on: boolean) => Promise<void>;
   toggleUnlock: () => Promise<boolean>;
@@ -175,7 +175,7 @@ export interface RailBridgeApi {
   assetsBase: string;
   ready: () => Promise<void>;
   getPreferences: () => Promise<OverlayPreferences>;
-  setPreferences: (patch: Partial<OverlayPreferences>) => Promise<OverlayPreferences>;
+  setPreferences: (patch: Partial<OverlayPreferences>, opts?: { deferSave?: boolean }) => Promise<OverlayPreferences>;
   toggleUnlock: () => Promise<boolean>;
   setCalibrating?: (on: boolean) => Promise<void>;
   resetLayout?: () => Promise<OverlayPreferences>;

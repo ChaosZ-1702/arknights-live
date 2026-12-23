@@ -115,7 +115,8 @@ export function StudioApp() {
   const [overlayPrefs, setOverlayPrefs] = useState<OverlayPreferences | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateApplyError, setUpdateApplyError] = useState('');
-  const [dismissedUpdateVer, setDismissedUpdateVer] = useState('');
+  const [dismissedUpdateKey, setDismissedUpdateKey] = useState('');
+  const [showUpdateErrorBar, setShowUpdateErrorBar] = useState(false);
 
   const [routeData, setRouteData] = useState<unknown>(null);
   const [terrainBundle, setTerrainBundle] = useState<TerrainBundle | null>(null);
@@ -187,6 +188,8 @@ export function StudioApp() {
 
   useEffect(() => {
     if (!api) return;
+    let gotOverlayPrefsPush = false;
+    let gotUpdaterPush = false;
     const updateLive = (payload: LiveSummary) => {
       setListening(payload.listening);
       setLive(payload.live);
@@ -217,12 +220,17 @@ export function StudioApp() {
       api.onProgress((p) => setProgress(p)),
       api.onSimState((s) => setSim(s)),
       api.onOverlayStatus((st) => setOverlayStatus(st)),
-      api.onOverlayPrefs((p) => setOverlayPrefs(p)),
+      api.onOverlayPrefs((p) => {
+        gotOverlayPrefsPush = true;
+        setOverlayPrefs(p);
+      }),
       ...(api.onUpdaterState
         ? [
             api.onUpdaterState((st) => {
+              gotUpdaterPush = true;
               setUpdateState(st);
-              if (st.status !== 'ready') setUpdateApplyError('');
+              if (st.status !== 'ready' && st.status !== 'full-required') setUpdateApplyError('');
+              if (st.status !== 'error') setShowUpdateErrorBar(false);
             }),
           ]
         : []),
@@ -252,17 +260,17 @@ export function StudioApp() {
       if (st) setOverlayStatus(st);
     });
     void api.overlayPrefsGet().then((p) => {
-      if (p) setOverlayPrefs(p);
-    });
+      if (p && !gotOverlayPrefsPush) setOverlayPrefs(p);
+    }).catch(() => {});
     void api.videoPreferences().then((vp) => {
       if (vp) setVideoPrefs(vp);
-    });
+    }).catch(() => {});
     void api.simPreferences().then((sp) => {
       if (sp) setSimPrefs(sp);
-    });
+    }).catch(() => {});
     void api.updaterState?.().then((st) => {
-      if (st) setUpdateState(st);
-    });
+      if (st && !gotUpdaterPush) setUpdateState(st);
+    }).catch(() => {});
     void refreshLiveSources();
     void api.ready();
 
@@ -432,35 +440,76 @@ export function StudioApp() {
   const handleUpdateCheck = async () => {
     if (!api?.updaterCheck) return;
     setUpdateApplyError('');
-    setDismissedUpdateVer('');
-    const st = await api.updaterCheck();
-    if (st) setUpdateState(st);
+    setDismissedUpdateKey('');
+    setShowUpdateErrorBar(false);
+    try {
+      const st = await api.updaterCheck();
+      if (st) setUpdateState(st);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '检查更新失败，请稍后重试';
+      setUpdateState((prev) => (prev ? { ...prev, status: 'error', error: msg } : prev));
+    }
   };
 
   const handleUpdateDownload = async () => {
     if (!api?.updaterDownload) return;
     setUpdateApplyError('');
-    const st = await api.updaterDownload();
-    if (st) setUpdateState(st);
+    setDismissedUpdateKey('');
+    setShowUpdateErrorBar(true);
+    try {
+      const st = await api.updaterDownload();
+      if (st) {
+        setUpdateState(st);
+        if (st.status !== 'error') setShowUpdateErrorBar(false);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '下载更新失败，请稍后重试';
+      setUpdateState((prev) => (prev ? { ...prev, status: 'error', error: msg } : prev));
+      setShowUpdateErrorBar(true);
+    }
   };
 
   const handleUpdateCancel = async () => {
     if (!api?.updaterCancel) return;
-    const st = await api.updaterCancel();
-    if (st) setUpdateState(st);
+    setShowUpdateErrorBar(false);
+    try {
+      const st = await api.updaterCancel();
+      if (st) setUpdateState(st);
+    } catch {
+      /* 忽略取消时的 IPC 异常 */
+    }
   };
 
   const handleUpdateApply = async () => {
     if (!api?.updaterApply) return;
     setUpdateApplyError('');
-    const res = await api.updaterApply();
-    if (res && !res.ok && res.reason) {
-      setUpdateApplyError(res.reason);
+    setShowUpdateErrorBar(true);
+    try {
+      const res = await api.updaterApply();
+      if (res && !res.ok) {
+        const latest = await api.updaterState?.().catch(() => null);
+        if (latest) setUpdateState(latest);
+        if (res.deferred || latest?.status === 'ready') {
+          setUpdateApplyError(res.reason || '当前暂无法立即重启更新');
+          setShowUpdateErrorBar(false);
+        } else {
+          setShowUpdateErrorBar(true);
+        }
+      }
+    } catch (err) {
+      setUpdateApplyError(err instanceof Error ? err.message : '启动更新程序失败');
     }
   };
 
   const handleUpdateOpenUrl = (url: string) => {
-    void api?.updaterOpenUrl?.(url);
+    setUpdateApplyError('');
+    void api?.updaterOpenUrl?.(url)
+      .then((opened) => {
+        if (!opened) setUpdateApplyError('无法打开该下载链接，请重新检查更新后再试');
+      })
+      .catch(() => {
+        setUpdateApplyError('打开外部下载链接失败，请手动复制或稍后重试');
+      });
   };
 
   const devFeatures = Boolean(appInfo?.devFeatures);
@@ -515,13 +564,15 @@ export function StudioApp() {
     onSimPrefsPatch: (p) => void handleSimPrefsPatch(p),
     updateState,
     updateApplyError,
-    dismissedUpdateVer,
+    dismissedUpdateKey,
+    showUpdateErrorBar,
     onUpdateCheck: () => void handleUpdateCheck(),
     onUpdateDownload: () => void handleUpdateDownload(),
     onUpdateCancel: () => void handleUpdateCancel(),
     onUpdateApply: () => void handleUpdateApply(),
     onUpdateOpenUrl: handleUpdateOpenUrl,
-    onDismissUpdate: setDismissedUpdateVer,
+    onDismissUpdate: setDismissedUpdateKey,
+    onDismissUpdateError: () => setShowUpdateErrorBar(false),
     devMode: effectiveDevMode,
     onToggleDevMode: handleToggleDevMode,
   };

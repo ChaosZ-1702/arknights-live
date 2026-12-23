@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { LiveStatus, OverlayPreferences, OverlayRuntimeStatus, RailBridgeApi, SimViewState, ViewState } from '@shared/types';
-import { resolveCompanionStatus } from '@shared/phase-layout';
+import { DEFAULT_OVERLAY_PREFERENCES, resolveCompanionStatus } from '@shared/phase-layout';
 import { AssistBalanceWidget, RoundStacksWidget } from '@shared/LiveRailWidgets';
 import { InlineBanChipsWidget, hasPagerShop3Access } from '@shared/BanPoolWidgets';
 
@@ -18,10 +18,14 @@ export function RailApp() {
   const [livePhase, setLivePhase] = useState<LiveStatus['phase'] | null>(null);
   const [sim, setSim] = useState<SimViewState | null>(null);
   const [status, setStatus] = useState<OverlayRuntimeStatus | null>(null);
-  const [prefs, setPrefs] = useState<OverlayPreferences | null>(null);
+  const [prefs, setPrefs] = useState<OverlayPreferences>(DEFAULT_OVERLAY_PREFERENCES);
+  const draggingOpacityRef = useRef(false);
+  const pendingOpacityRef = useRef<number | null | undefined>(undefined);
 
   useEffect(() => {
     if (!api) return;
+    let alive = true;
+    let gotPrefsPush = false;
     const unsubs = [
       api.onFrame((p) => {
         setState(p.state);
@@ -30,26 +34,75 @@ export function RailApp() {
       }),
       api.onSimState((s) => setSim(s)),
       api.onStatus((st) => setStatus(st)),
-      api.onPreferences((p) => setPrefs(p)),
+      api.onPreferences((p) => {
+        gotPrefsPush = true;
+        setPrefs((prev) => (draggingOpacityRef.current ? { ...p, panelOpacity: prev.panelOpacity } : p));
+      }),
     ];
     void api.getPreferences?.().then((p) => {
-      if (p) setPrefs(p);
-    });
+      if (alive && !gotPrefsPush && p) setPrefs(p);
+    }).catch(() => {});
     void api.ready();
     return () => {
+      alive = false;
       unsubs.forEach((u) => u());
     };
   }, [api]);
 
-  const panelOpacity = prefs?.panelOpacity ?? null;
+  const unlocked = Boolean(status?.unlocked);
+  const calibrating = Boolean(status?.calibrating);
+
+  useEffect(() => {
+    const flushDragEnd = () => {
+      if (!draggingOpacityRef.current) return;
+      draggingOpacityRef.current = false;
+      if (pendingOpacityRef.current !== undefined) {
+        const val = pendingOpacityRef.current;
+        pendingOpacityRef.current = undefined;
+        void api?.setPreferences?.({ panelOpacity: val });
+      }
+    };
+    window.addEventListener('pointerup', flushDragEnd);
+    window.addEventListener('mouseup', flushDragEnd);
+    window.addEventListener('blur', flushDragEnd);
+    return () => {
+      window.removeEventListener('pointerup', flushDragEnd);
+      window.removeEventListener('mouseup', flushDragEnd);
+      window.removeEventListener('blur', flushDragEnd);
+      flushDragEnd();
+    };
+  }, [api]);
+
+  useEffect(() => {
+    if (!unlocked) {
+      draggingOpacityRef.current = false;
+      if (pendingOpacityRef.current !== undefined) {
+        const val = pendingOpacityRef.current;
+        pendingOpacityRef.current = undefined;
+        void api?.setPreferences?.({ panelOpacity: val });
+      }
+    }
+  }, [api, unlocked]);
+
+  const panelOpacity = prefs.panelOpacity ?? null;
   const opacityPct = panelOpacity == null ? 85 : Math.round(Math.max(0, Math.min(1, panelOpacity)) * 100);
-  const handlePanelOpacityChange = (next: number | null) => {
-    setPrefs((prev) => (prev ? { ...prev, panelOpacity: next } : prev));
+  const parseOpacityValue = (rawStr: string): number | null => {
+    const raw = Number(rawStr);
+    if (!Number.isFinite(raw)) return null;
+    return Math.round(Math.max(0, Math.min(100, raw))) / 100;
+  };
+  const handlePanelOpacityInput = (next: number | null) => {
+    pendingOpacityRef.current = next;
+    setPrefs((prev) => ({ ...prev, panelOpacity: next }));
+    void api?.setPreferences?.({ panelOpacity: next }, { deferSave: true });
+  };
+  const handlePanelOpacityCommit = (next: number | null) => {
+    pendingOpacityRef.current = undefined;
+    draggingOpacityRef.current = false;
+    setPrefs((prev) => ({ ...prev, panelOpacity: next }));
     void api?.setPreferences?.({ panelOpacity: next });
   };
 
-  const unlocked = Boolean(status?.unlocked);
-  const calibrating = Boolean(status?.calibrating);
   const simRunning = sim?.status === 'running';
   const isPrematch = state?.phase === 'prematch' && (!state.round || state.round <= 0);
   const showInGameBan = Boolean(!isPrematch && state?.banPool?.bonds?.length);
@@ -108,12 +161,22 @@ export function RailApp() {
               重置布局
             </button>
           </div>
-          <label
+          <div
             class="rail-opacity-row"
-            onDblClick={() => handlePanelOpacityChange(null)}
-            title="拖动实时调节游戏内悬浮窗底色不透明度（0–100%），双击恢复默认"
+            title="拖动实时调节游戏内悬浮窗底色不透明度（0–100%）"
           >
-            <span class="rail-opacity-label">底色</span>
+            <div class="rail-opacity-head">
+              <span class="rail-opacity-label">底色</span>
+              <button
+                type="button"
+                class="mono rail-opacity-reset"
+                disabled={panelOpacity == null}
+                onClick={() => handlePanelOpacityCommit(null)}
+                title={panelOpacity == null ? '当前为默认不透明度' : '点击恢复默认底色不透明度'}
+              >
+                {panelOpacity == null ? '默认' : `${opacityPct}% ↺`}
+              </button>
+            </div>
             <input
               type="range"
               min={0}
@@ -121,13 +184,22 @@ export function RailApp() {
               step={5}
               value={opacityPct}
               aria-label="悬浮窗底色不透明度"
+              onPointerDown={() => {
+                draggingOpacityRef.current = true;
+              }}
+              onMouseDown={() => {
+                draggingOpacityRef.current = true;
+              }}
               onInput={(e) => {
-                const raw = Number((e.currentTarget as HTMLInputElement).value);
-                if (Number.isFinite(raw)) handlePanelOpacityChange(Math.round(Math.max(0, Math.min(100, raw))) / 100);
+                const next = parseOpacityValue((e.currentTarget as HTMLInputElement).value);
+                if (next != null) handlePanelOpacityInput(next);
+              }}
+              onChange={(e) => {
+                const next = parseOpacityValue((e.currentTarget as HTMLInputElement).value);
+                if (next != null) handlePanelOpacityCommit(next);
               }}
             />
-            <span class="mono rail-opacity-val">{panelOpacity == null ? '默认' : `${opacityPct}%`}</span>
-          </label>
+          </div>
         </div>
       )}
 
