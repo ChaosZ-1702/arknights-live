@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { LiveStatus, OverlayRuntimeStatus, RailBridgeApi, SimViewState, ViewState } from '@shared/types';
+import type { LiveStatus, OverlayPreferences, OverlayRuntimeStatus, RailBridgeApi, SimViewState, ViewState } from '@shared/types';
 import { resolveCompanionStatus } from '@shared/phase-layout';
 import { AssistBalanceWidget, RoundStacksWidget } from '@shared/LiveRailWidgets';
 import { InlineBanChipsWidget, hasPagerShop3Access } from '@shared/BanPoolWidgets';
@@ -18,6 +18,7 @@ export function RailApp() {
   const [livePhase, setLivePhase] = useState<LiveStatus['phase'] | null>(null);
   const [sim, setSim] = useState<SimViewState | null>(null);
   const [status, setStatus] = useState<OverlayRuntimeStatus | null>(null);
+  const [prefs, setPrefs] = useState<OverlayPreferences | null>(null);
 
   useEffect(() => {
     if (!api) return;
@@ -29,12 +30,23 @@ export function RailApp() {
       }),
       api.onSimState((s) => setSim(s)),
       api.onStatus((st) => setStatus(st)),
+      api.onPreferences((p) => setPrefs(p)),
     ];
+    void api.getPreferences?.().then((p) => {
+      if (p) setPrefs(p);
+    });
     void api.ready();
     return () => {
       unsubs.forEach((u) => u());
     };
   }, [api]);
+
+  const panelOpacity = prefs?.panelOpacity ?? null;
+  const opacityPct = panelOpacity == null ? 85 : Math.round(Math.max(0, Math.min(1, panelOpacity)) * 100);
+  const handlePanelOpacityChange = (next: number | null) => {
+    setPrefs((prev) => (prev ? { ...prev, panelOpacity: next } : prev));
+    void api?.setPreferences?.({ panelOpacity: next });
+  };
 
   const unlocked = Boolean(status?.unlocked);
   const calibrating = Boolean(status?.calibrating);
@@ -75,25 +87,47 @@ export function RailApp() {
         </button>
       </div>
 
-      {/* 仅在解锁布局态时，侧栏内联提供极简校准/重置入口，不再在游戏下方弹出大排按钮 */}
+      {/* 仅在解锁布局态时，侧栏内联提供极简校准/重置/底色不透明度入口，不再在游戏下方弹出大排按钮 */}
       {unlocked && (
-        <div class="rail-edit-row">
-          <button
-            class={`rail-sub-btn ${calibrating ? 'active' : ''}`}
-            onClick={() => {
-              void api?.setCalibrating?.(!calibrating);
-            }}
+        <div class="rail-edit-panel">
+          <div class="rail-edit-row">
+            <button
+              class={`rail-sub-btn ${calibrating ? 'active' : ''}`}
+              onClick={() => {
+                void api?.setCalibrating?.(!calibrating);
+              }}
+            >
+              {calibrating ? '完成校准' : '4角校准'}
+            </button>
+            <button
+              class="rail-sub-btn"
+              onClick={() => {
+                void api?.resetLayout?.();
+              }}
+            >
+              重置布局
+            </button>
+          </div>
+          <label
+            class="rail-opacity-row"
+            onDblClick={() => handlePanelOpacityChange(null)}
+            title="拖动实时调节游戏内悬浮窗底色不透明度（0–100%），双击恢复默认"
           >
-            {calibrating ? '完成校准' : '4角校准'}
-          </button>
-          <button
-            class="rail-sub-btn"
-            onClick={() => {
-              void api?.resetLayout?.();
-            }}
-          >
-            重置布局
-          </button>
+            <span class="rail-opacity-label">底色</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={opacityPct}
+              aria-label="悬浮窗底色不透明度"
+              onInput={(e) => {
+                const raw = Number((e.currentTarget as HTMLInputElement).value);
+                if (Number.isFinite(raw)) handlePanelOpacityChange(Math.round(Math.max(0, Math.min(100, raw))) / 100);
+              }}
+            />
+            <span class="mono rail-opacity-val">{panelOpacity == null ? '默认' : `${opacityPct}%`}</span>
+          </label>
         </div>
       )}
 

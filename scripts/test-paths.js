@@ -113,7 +113,13 @@ const { inspectAssetsHealth, resolveAppPaths } = require('../dist/main/paths');
   const realAssets = inspectAssetsHealth(path.resolve(__dirname, '..', 'assets'));
   assert.equal(realAssets.ok, true, '仓库根目录 assets 应通过完整性检测');
   assert.equal(realAssets.exists, true);
-  assert(realAssets.enemyIcons > 0 && realAssets.operatorAvatars > 0 && realAssets.covenantIcons > 0);
+  assert(
+    realAssets.enemyIcons > 0 &&
+      realAssets.operatorAvatars > 0 &&
+      realAssets.covenantIcons > 0 &&
+      realAssets.strategyIcons > 0 &&
+      realAssets.careerBanners > 0,
+  );
   assert.deepEqual(realAssets.missingDirs, []);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ak-assets-health-'));
@@ -121,20 +127,30 @@ const { inspectAssetsHealth, resolveAppPaths } = require('../dist/main/paths');
     const missingAll = inspectAssetsHealth(path.join(tmpDir, 'nonexistent'));
     assert.equal(missingAll.ok, false);
     assert.equal(missingAll.exists, false);
-    assert.deepEqual(missingAll.missingDirs, ['enemy-icons', 'operator-avatars', 'covenant-icons']);
+    assert.deepEqual(missingAll.missingDirs, [
+      'enemy-icons',
+      'operator-avatars',
+      'covenant-icons',
+      'strategy-icons',
+      'career',
+    ]);
 
     const partialDir = path.join(tmpDir, 'partial');
     fs.mkdirSync(path.join(partialDir, 'operator-avatars'), { recursive: true });
     fs.mkdirSync(path.join(partialDir, 'covenant-icons'), { recursive: true });
+    fs.mkdirSync(path.join(partialDir, 'strategy-icons'), { recursive: true });
     fs.writeFileSync(path.join(partialDir, 'operator-avatars', 'char_a.png'), 'x');
     fs.writeFileSync(path.join(partialDir, 'covenant-icons', 'cov_a.png'), 'x');
+    fs.writeFileSync(path.join(partialDir, 'strategy-icons', 'band_a.webp'), 'x');
     const partial = inspectAssetsHealth(partialDir);
     assert.equal(partial.ok, false);
     assert.equal(partial.exists, true);
     assert.equal(partial.enemyIcons, 0);
     assert.equal(partial.operatorAvatars, 1);
     assert.equal(partial.covenantIcons, 1);
-    assert.deepEqual(partial.missingDirs, ['enemy-icons']);
+    assert.equal(partial.strategyIcons, 1);
+    assert.equal(partial.careerBanners, 0);
+    assert.deepEqual(partial.missingDirs, ['enemy-icons', 'career']);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

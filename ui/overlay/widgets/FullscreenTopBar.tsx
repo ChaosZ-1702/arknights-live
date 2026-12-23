@@ -12,11 +12,13 @@ interface Props {
   state: ViewState | null;
   sim: SimViewState | null;
   status: OverlayRuntimeStatus;
+  panelOpacity: number | null;
   assetsBase: string;
   onToggleOpen: () => void;
   onClose: () => void;
   onToggleUnlock: () => void;
   onSetCalibrating: (on: boolean) => void;
+  onChangePanelOpacity: (next: number | null) => void;
   onResetLayout: () => void;
   onRerunSim: () => void;
 }
@@ -38,15 +40,18 @@ export function FullscreenTopBar({
   state,
   sim,
   status,
+  panelOpacity,
   assetsBase,
   onToggleOpen,
   onClose,
   onToggleUnlock,
   onSetCalibrating,
+  onChangePanelOpacity,
   onResetLayout,
   onRerunSim,
 }: Props) {
   const [hoveredBond, setHoveredBond] = useState<BanBondView | null>(null);
+  const opacityPct = panelOpacity == null ? 85 : Math.round(Math.max(0, Math.min(1, panelOpacity)) * 100);
   const isPrematch = state?.phase === 'prematch' && (!state.round || state.round <= 0);
   const badge = resolveCompanionStatus(state, listening, livePhase);
   const dotCls = badge.dot === 'idle' ? '' : badge.dot;
@@ -95,6 +100,31 @@ export function FullscreenTopBar({
             <span class={`ov-top-dot ${mode === 'calib_bar' ? 'live' : 'waiting'}`} />
             <span>{mode === 'calib_bar' ? '4角校准' : '界面编辑'}</span>
           </span>
+          {mode === 'edit_bar' && (
+            <label
+              class="ov-top-opacity"
+              data-direct-click="1"
+              onMouseDown={(e) => e.stopPropagation()}
+              onDblClick={() => onChangePanelOpacity(null)}
+              title="拖动实时调节悬浮窗底色不透明度（0–100%），双击恢复默认"
+            >
+              <span>底色</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={opacityPct}
+                aria-label="悬浮窗底色不透明度"
+                data-direct-click="1"
+                onInput={(e) => {
+                  const raw = Number((e.currentTarget as HTMLInputElement).value);
+                  if (Number.isFinite(raw)) onChangePanelOpacity(Math.round(Math.max(0, Math.min(100, raw))) / 100);
+                }}
+              />
+              <span class="mono ov-top-opacity-val">{panelOpacity == null ? '默认' : `${opacityPct}%`}</span>
+            </label>
+          )}
           <button
             type="button"
             class={`ov-top-edit-btn ${mode === 'calib_bar' ? 'is-calib-done' : ''}`}

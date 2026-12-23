@@ -1476,6 +1476,33 @@ body,
   color: #a7f3d0;
 }
 
+.ov-top-opacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10.5px;
+  color: #cbd5e1;
+  user-select: none;
+}
+
+.ov-top-opacity input[type='range'] {
+  width: 62px;
+  height: 12px;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.ov-top-opacity-val {
+  min-width: 28px;
+  text-align: right;
+  font-size: 10.5px;
+  color: #fde68a;
+}
+
 .ov-top-edit-btn {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.07);

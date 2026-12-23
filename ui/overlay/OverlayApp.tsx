@@ -938,7 +938,12 @@ export function OverlayApp() {
           state={state}
           sim={sim}
           status={status}
+          panelOpacity={prefs.panelOpacity}
           assetsBase={assetsBase}
+          onChangePanelOpacity={(next) => {
+            setPrefs((prev) => ({ ...prev, panelOpacity: next }));
+            void api?.setPreferences({ panelOpacity: next });
+          }}
           onToggleOpen={() => {
             clearTopTimers();
             suppressTopHoverRef.current = false;

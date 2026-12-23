@@ -152,14 +152,50 @@ body,
   color: #7dd3fc;
 }
 
-.rail-edit-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.rail-edit-panel {
+  display: flex;
+  flex-direction: column;
   gap: 5px;
   padding: 5px;
   border-radius: 5px;
   background: rgba(245, 158, 11, 0.08);
   border: 1px dashed rgba(251, 191, 36, 0.45);
+}
+
+.rail-edit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rail-opacity-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.rail-opacity-label {
+  flex-shrink: 0;
+}
+
+.rail-opacity-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.rail-opacity-val {
+  flex-shrink: 0;
+  min-width: 26px;
+  text-align: right;
+  color: var(--ak-amber-soft);
 }
 
 .rail-sub-btn {

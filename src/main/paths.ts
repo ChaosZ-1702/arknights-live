@@ -166,6 +166,8 @@ export interface AssetsHealth {
   enemyIcons: number;
   operatorAvatars: number;
   covenantIcons: number;
+  strategyIcons: number;
+  careerBanners: number;
   missingDirs: string[];
 }
 
@@ -194,10 +196,14 @@ export function inspectAssetsHealth(assetsDir: string): AssetsHealth {
   const enemyIcons = exists ? countImageFiles(path.join(resolved, 'enemy-icons')) : 0;
   const operatorAvatars = exists ? countImageFiles(path.join(resolved, 'operator-avatars')) : 0;
   const covenantIcons = exists ? countImageFiles(path.join(resolved, 'covenant-icons')) : 0;
+  const strategyIcons = exists ? countImageFiles(path.join(resolved, 'strategy-icons')) : 0;
+  const careerBanners = exists ? countImageFiles(path.join(resolved, 'career')) : 0;
   const missingDirs: string[] = [];
   if (enemyIcons === 0) missingDirs.push('enemy-icons');
   if (operatorAvatars === 0) missingDirs.push('operator-avatars');
   if (covenantIcons === 0) missingDirs.push('covenant-icons');
+  if (strategyIcons === 0) missingDirs.push('strategy-icons');
+  if (careerBanners === 0) missingDirs.push('career');
   return {
     ok: exists && missingDirs.length === 0,
     assetsDir: resolved,
@@ -205,6 +211,8 @@ export function inspectAssetsHealth(assetsDir: string): AssetsHealth {
     enemyIcons,
     operatorAvatars,
     covenantIcons,
+    strategyIcons,
+    careerBanners,
     missingDirs,
   };
 }
