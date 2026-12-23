@@ -24,8 +24,9 @@
 
 账本**默认关闭，不创建也不写入文件**。仅在显式设置以下环境变量之一时，实时 `SimService` 才启用记录：
 
-- `AK_SIM_CALIBRATION=1`：启用，写到默认路径。打包/发行态为 `<userData>/sim-calibration.jsonl`（通常 `%APPDATA%\arknights-live\sim-calibration.jsonl`），开发态为 `<repo>/sim-calibration.jsonl`。
+- `AK_SIM_CALIBRATION=1`：启用，写到默认路径（即 `writableRoot/sim-calibration.jsonl`：若设置了 `AK_DATA_DIR` 则在该目录下；否则打包/发行态为 `<userData>/sim-calibration.jsonl`，开发态为 `<repo>/sim-calibration.jsonl`）。
 - `AK_SIM_CALIBRATION_FILE=<path>`：启用并写到指定路径（优先于 `AK_SIM_CALIBRATION=1`）。
+- 中途加入抓包（`midJoin`）或尚未确认本机座位的残缺对局自动跳过，避免缺少前半段漏怪包伪造 0 漏通关。
 
 回放实例始终不挂账本。查看已有账本可使用 `--file`，不会改变记录开关。
 
@@ -46,7 +47,7 @@
   "mapId": "...",
   "snapshotDigest": "<64 hex>",
   "hasLoadouts": true,
-  "model": { "appVersion": "0.2.6", "simVersion": "0.4.2", "simCommit": "fde0305e" },
+  "model": { "appVersion": "0.3.0", "simVersion": "0.4.2", "simCommit": "fde0305e" },
   "result": {
     "seeds": 10,
     "clearCount": 8,
@@ -62,7 +63,7 @@
 }
 ```
 
-对应的 outcome 是 `sim-calibration/outcome`，含同一 `predictionId`、`observedAt/recordedAt` 和 `actual: { cleared, leaks, kills, loss }`。
+对应的 outcome 是 `sim-calibration/outcome`，含同一 `predictionId`、`observedAt/recordedAt` 和本场自身作战实绩 `actual: { cleared, leaks, kills }`（不含多人协防后的队伍扣血 `loss`）。
 
 ## 运行与查看
 

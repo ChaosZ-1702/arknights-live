@@ -60,7 +60,6 @@ function outcome(round = 1, overrides = {}) {
     observedAt: '2026-12-21T03:02:00.000Z',
     leaks: 0,
     kills: 12,
-    loss: 0,
     ...overrides,
   };
 }
@@ -78,6 +77,8 @@ try {
       'Wilson boundaries must stay in [0,1]',
     );
     assert.equal(wilsonInterval(0, 0), null);
+    assert.equal(wilsonInterval(5, 10, 0), null);
+    assert.equal(wilsonInterval(5, 10, Number.NaN), null);
 
     const file = path.join(tmp, 'unit.jsonl');
     const ledger = new SimCalibrationLedger(file, MODEL);
@@ -95,6 +96,24 @@ try {
     assert.equal(reread.events[1].type, SIM_CALIBRATION_OUTCOME);
     assert.equal(reread.events[1].predictionId, reread.events[0].predictionId);
     assert.equal(reread.events[1].actual.cleared, true);
+    assert.equal('loss' in reread.events[1].actual, false, 'outcome 不得记录未含协防扣血的失真 loss');
+
+    // 畸形 JSONL（合法 JSON 但缺字段/非法值域）计入 invalidLines 且不导致汇总崩溃或 NaN
+    const malformedFile = path.join(tmp, 'malformed.jsonl');
+    fs.writeFileSync(malformedFile, [
+      JSON.stringify(reread.events[0]),
+      JSON.stringify(reread.events[1]),
+      JSON.stringify({ type: SIM_CALIBRATION_PREDICTION, schemaVersion: 1, predictionId: 'p_missing_result', matchId: 'm', round: 1, seat: 1 }),
+      JSON.stringify({ type: SIM_CALIBRATION_PREDICTION, schemaVersion: 1, predictionId: 'p_zero_seeds', matchId: 'm', round: 2, seat: 1, result: { seeds: 0, clearCount: 0 } }),
+      JSON.stringify({ type: SIM_CALIBRATION_OUTCOME, schemaVersion: 1, predictionId: 'p_missing_actual', matchId: 'm', round: 1, seat: 1 }),
+      '{bad json',
+    ].join('\n') + '\n', 'utf8');
+    const badRead = readCalibrationEvents(malformedFile);
+    assert.equal(badRead.events.length, 2);
+    assert.equal(badRead.invalidLines, 4);
+    const badSummary = summarizeCalibration(badRead.events);
+    assert.equal(badSummary.paired, 1);
+    assert.equal(Number.isFinite(badSummary.brierScore), true);
 
     const reopened = new SimCalibrationLedger(file, MODEL);
     assert.equal(reopened.recordPrediction(prediction()).recorded, false, '重新打开后应识别旧记录');
@@ -212,18 +231,19 @@ try {
       actualBattle: null,
       ...overrides,
     });
-    const makeEngine = (snap) => {
-      const view = { round: snap.round, mapId: snap.mapId, phase: 'prep', viewingSeat: null, players: [{ seat: 1, hp: 20 }], battle: null };
+    const makeEngine = (snap, mySeat = 1) => {
+      const view = { round: snap.round, mapId: snap.mapId, phase: 'prep', mySeat, viewingSeat: null, players: [{ seat: 1, hp: 20 }], battle: null };
       return {
-        seatUsed: 1,
+        seatUsed: mySeat ?? 4,
         current: view,
         buildSimSnapshot: () => snap,
       };
     };
-    const battleView = (snap, battle = null) => ({
+    const battleView = (snap, battle = null, mySeat = 1) => ({
       round: snap.round,
       mapId: snap.mapId,
       phase: 'battle',
+      mySeat,
       viewingSeat: null,
       players: [{ seat: 1, hp: 20 }],
       battle,
@@ -284,7 +304,11 @@ try {
     svc.recordBattleResult(2, { kills: 9, leaks: 0, loss: 0 });
     assert.equal(readCalibrationEvents(ledgerFile).events.length, 2, 'prediction 未到时先排队，不写孤立 outcome');
     svc.onEngineUpdate(eng2, battleView(snap2), { listening: true, playing: false });
-    host.reply(makeResult(2, { clearProb: 0.5, meanLeaks: 1 }));
+    // 传入 raw 覆盖 fromAcc 精确统计分支（5/10 零漏，优先于 clearProb）
+    host.reply(
+      makeResult(2, { clearProb: 0.9, meanLeaks: 1 }),
+      { seeds: 10, leaksList: [0, 0, 0, 0, 0, 2, 2, 2, 2, 2], lprList: [0, 0, 0, 0, 0, 2, 2, 2, 2, 2], killsList: Array(10).fill(9), timeList: Array(10).fill(20), leakedCounts: {}, layerGains: [], unitStats: [], errors: 0, elapsedMs: 5 },
+    );
     ({ events } = readCalibrationEvents(ledgerFile));
     assert.equal(events.length, 4);
     assert.equal(events[2].type, SIM_CALIBRATION_PREDICTION);
@@ -344,6 +368,15 @@ try {
     assert.match(reportText.stdout, /样本量提示/);
     assert.match(reportText.stdout, /预测区间/);
 
+    // 显式 --file 不存在时必须报错退出，绝不能静默回退读取其他默认账本
+    const missingFile = path.join(tmp, 'does-not-exist.jsonl');
+    const reportMissing = spawnSync(process.execPath, [reportScript, '--file', missingFile], {
+      encoding: 'utf8',
+      env: { ...process.env, AK_SIM_CALIBRATION_FILE: ledgerFile },
+    });
+    assert.notEqual(reportMissing.status, 0, '显式 --file 不存在时不得静默回退');
+    assert.match(reportMissing.stderr, /找不到指定的校准账本/);
+
     // 3f) 定稿签名不一致（例如旧阵容结果迟到）不能入账；一致时即使缓存命中也能记。
     svc.reset();
     svc.setCalibrationMatchId('live:match-sig');
@@ -384,6 +417,63 @@ try {
     svc.onEngineUpdate(engOld, { ...battleView(snapOld), round: 7 }, { listening: true, playing: false });
     assert.equal(svc.pendingCalibration, null, '切回合后上一轮 pending 必须清空');
     assert.equal(readCalibrationEvents(ledgerFile).events.length, 7, '切回合后旧定稿不得入账');
+
+    // 3i) 开战推演中途切视角取消或改偏好清空后，战后手动重算不得顶替定稿。
+    svc.reset();
+    svc.setCalibrationMatchId('live:match-cancel');
+    const snapCancel = makeSnap(7, { funds: 5 });
+    const engCancel = makeEngine(snapCancel);
+    svc.noteBattleStart(engCancel);
+    svc.onEngineUpdate(engCancel, battleView(snapCancel), { listening: true, playing: false });
+    assert.ok(host.lastJob);
+    // 改偏好取消开战任务
+    svc.setPreferences({ seeds: 20 });
+    svc.setPreferences({ seeds: 10 });
+    assert.equal(svc.pendingCalibration, null, '改偏好必须清空 pendingCalibration');
+    svc.runManual(engCancel, { seeds: 10, force: true });
+    host.reply(makeResult(7));
+    assert.equal(readCalibrationEvents(ledgerFile).events.length, 7, '取消后的手动重算不得入账');
+
+    // 3j) 未确认 mySeat（中途入局残缺态）不得记录定稿或 outcome。
+    svc.reset();
+    svc.setCalibrationMatchId('live:match-unconfirmed-seat');
+    const snapNoSeat = makeSnap(8, { funds: 6 });
+    const engNoSeat = makeEngine(snapNoSeat, null);
+    svc.noteBattleStart(engNoSeat);
+    assert.equal(svc.pendingCalibration, null, '未确认 mySeat 不得建立 pendingCalibration');
+    svc.onEngineUpdate(engNoSeat, battleView(snapNoSeat, { kills: 5, leaks: 0, loss: 0 }, null), { listening: true, playing: false });
+    assert.equal(readCalibrationEvents(ledgerFile).events.length, 7, '未确认 mySeat 不得写账本');
+
+    // 3k) 推演关闭时不往 queuedOutcomes 写垃圾，且同回合 60ms 重复广播不重复提交 outcome、切局清空暂存。
+    svc.reset();
+    svc.setCalibrationMatchId('live:match-dedup');
+    const snapDedup = makeSnap(9, { funds: 7 });
+    const engDedup = makeEngine(snapDedup);
+    svc.setPreferences({ enabled: false });
+    svc.onEngineUpdate(engDedup, battleView(snapDedup, { kills: 6, leaks: 1, loss: 0 }), { listening: true, playing: false });
+    assert.equal(svc.calibrationLedger.queuedOutcomes.size, 0, '推演关闭时不得累积 queuedOutcomes');
+    svc.setPreferences({ enabled: true });
+    svc.onEngineUpdate(engDedup, battleView(snapDedup, { kills: 6, leaks: 1, loss: 0 }), { listening: true, playing: false });
+    assert.equal(svc.calibrationLedger.queuedOutcomes.size, 1);
+    const firstObservedAt = [...svc.calibrationLedger.queuedOutcomes.values()][0].observedAt;
+    svc.onEngineUpdate(engDedup, battleView(snapDedup, { kills: 6, leaks: 1, loss: 0 }), { listening: true, playing: false });
+    assert.equal([...svc.calibrationLedger.queuedOutcomes.values()][0].observedAt, firstObservedAt, '60ms 重复广播不得刷新 observedAt');
+    svc.setCalibrationMatchId('live:match-next');
+    assert.equal(svc.calibrationLedger.queuedOutcomes.size, 0, '切局必须清空旧局未配对 queuedOutcomes');
+
+    // 3l) 默认未传 calibration 配置时零文件 I/O。
+    const disabledSvc = new SimService({
+      hostScript: path.join(ROOT, 'scripts', 'sim-worker-host.mjs'),
+      spRoot: path.join(ROOT, 'vendor', 'stronghold-sim'),
+      prefsFile: path.join(tmp, 'prefs-off.json'),
+      sharedHost: host,
+      writePrefs: false,
+      onChange: () => {},
+    });
+    disabledSvc.setCalibrationMatchId('live:off');
+    disabledSvc.noteBattleStart(eng1);
+    assert.equal(disabledSvc.pendingCalibration, null);
+    disabledSvc.dispose();
 
     svc.dispose();
     console.log('PASS 3: SimService 定稿快照才冻结；out-of-order 绑定；汇总只取成对样本');

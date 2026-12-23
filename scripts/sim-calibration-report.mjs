@@ -24,8 +24,11 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     if (arg === '--json') out.json = true;
-    else if (arg === '--file' || arg === '-f') out.file = argv[++index] ?? '';
-    else if (arg === '--help' || arg === '-h') out.help = true;
+    else if (arg === '--file' || arg === '-f') {
+      const next = argv[++index];
+      if (!next || next.startsWith('-')) throw new Error(`${arg} 缺少文件路径参数`);
+      out.file = next;
+    } else if (arg === '--help' || arg === '-h') out.help = true;
     else if (!arg.startsWith('-') && !out.file) out.file = arg;
     else throw new Error(`不认识的参数：${arg}`);
   }
@@ -38,18 +41,28 @@ if (args.help) {
   process.exit(0);
 }
 
-const candidates = [
-  args.file,
-  process.env.AK_SIM_CALIBRATION_FILE,
-  path.join(ROOT, 'sim-calibration.jsonl'),
-  process.env.APPDATA ? path.join(process.env.APPDATA, 'arknights-live', 'sim-calibration.jsonl') : '',
-].filter(Boolean).map((file) => path.resolve(file));
-const file = candidates.find((candidate) => fs.existsSync(candidate));
-if (!file) {
-  console.error('还没有校准账本。请先用带账本的构建监听一局，或用 --file 指定路径。');
-  console.error('尝试过：');
-  for (const candidate of [...new Set(candidates)]) console.error(`  ${candidate}`);
-  process.exit(1);
+const explicitFile = args.file || process.env.AK_SIM_CALIBRATION_FILE?.trim() || '';
+let file = '';
+if (explicitFile) {
+  const resolved = path.resolve(explicitFile);
+  if (!fs.existsSync(resolved)) {
+    console.error(`找不到指定的校准账本：${resolved}`);
+    process.exit(1);
+  }
+  file = resolved;
+} else {
+  const candidates = [
+    process.env.AK_DATA_DIR?.trim() ? path.join(process.env.AK_DATA_DIR.trim(), 'sim-calibration.jsonl') : '',
+    path.join(ROOT, 'sim-calibration.jsonl'),
+    process.env.APPDATA ? path.join(process.env.APPDATA, 'arknights-live', 'sim-calibration.jsonl') : '',
+  ].filter(Boolean).map((item) => path.resolve(item));
+  file = candidates.find((candidate) => fs.existsSync(candidate)) || '';
+  if (!file) {
+    console.error('还没有校准账本。请先设置 AK_SIM_CALIBRATION=1（或 AK_SIM_CALIBRATION_FILE）监听一局，或用 --file 指定路径。');
+    console.error('尝试过：');
+    for (const candidate of [...new Set(candidates)]) console.error(`  ${candidate}`);
+    process.exit(1);
+  }
 }
 
 const { events, invalidLines } = readCalibrationEvents(file);

@@ -977,13 +977,18 @@ app.whenReady().then(() => {
     onLog: appLogger.scoped('sim'),
     onFallback: (root: string) => {
       appPaths.spRoot = root;
+      const meta = readSimEngineMeta();
       liveSimService.invalidateEngineResults();
+      liveSimService.updateCalibrationModel({
+        appVersion: readPackageVersion(),
+        simVersion: meta.version ?? 'unknown',
+        simCommit: meta.commit,
+      });
       replaySimService.invalidateEngineResults();
-      appLogger.info('sim', 'engine changed', { root, ...readSimEngineMeta() });
+      appLogger.info('sim', 'engine changed', { root, ...meta });
     },
     prefsFile: path.join(app.getPath('userData'), 'sim-preferences.json'),
   };
-  const simEngineMeta = readSimEngineMeta();
   const calibrationEnv = process.env.AK_SIM_CALIBRATION_FILE?.trim();
   const calibrationEnabled = Boolean(calibrationEnv) || process.env.AK_SIM_CALIBRATION === '1';
   const calibrationFile = calibrationEnv
@@ -997,8 +1002,8 @@ app.whenReady().then(() => {
         file: calibrationFile,
         model: {
           appVersion: readPackageVersion(),
-          simVersion: simEngineMeta.version ?? 'unknown',
-          simCommit: simEngineMeta.commit,
+          simVersion: startupSim.version ?? 'unknown',
+          simCommit: startupSim.commit,
         },
       },
     } : {}),
@@ -1557,16 +1562,21 @@ app.whenReady().then(() => {
       resetLiveEngine();
       broadcastLive(true);
     });
-    session.on('match-start', (info?: { prematchFrames?: Frame[]; stamp?: string; dir?: string; matchIndex?: number }) => {
+    session.on('match-start', (info?: { prematchFrames?: Frame[]; stamp?: string; dir?: string; matchIndex?: number; midJoin?: boolean }) => {
       if (live !== session) return;
       liveStartedAt = Date.now();
       resetLiveEngine();
-      const matchStamp = typeof info?.stamp === 'string' && info.stamp.trim()
-        ? info.stamp.trim()
-        : info?.dir ? path.basename(info.dir) : '';
-      liveSimService.setCalibrationMatchId(matchStamp
-        ? `live:${matchStamp}`
-        : info?.matchIndex != null ? `live:${info.matchIndex}-${Date.now()}` : null);
+      // 中途加入的对局缺少开局配装与前半段漏怪包，不进入校准账本以免伪造 0 漏通关。
+      if (info?.midJoin) {
+        liveSimService.setCalibrationMatchId(null);
+      } else {
+        const matchStamp = typeof info?.stamp === 'string' && info.stamp.trim()
+          ? info.stamp.trim()
+          : info?.dir ? path.basename(info.dir) : '';
+        liveSimService.setCalibrationMatchId(matchStamp
+          ? `live:${matchStamp}`
+          : info?.matchIndex != null ? `live:${info.matchIndex}-${Date.now()}` : null);
+      }
       if (Array.isArray(info?.prematchFrames)) {
         for (const pf of info.prematchFrames) liveStream.pushFrame(pf);
       }

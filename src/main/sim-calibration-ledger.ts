@@ -36,9 +36,22 @@ function round4(value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
-/** 二项比例的 Wilson 区间；小样本比正态近似稳，0/0 返回 null。 */
+function finiteNumber(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** 二项比例的 Wilson 区间；小样本比正态近似稳，0/0 或非法参数返回 null。 */
 export function wilsonInterval(successes: number, total: number, z = 1.959963984540054): WilsonInterval | null {
-  if (!Number.isFinite(successes) || !Number.isFinite(total) || total <= 0 || successes < 0 || successes > total) {
+  if (
+    !Number.isFinite(successes) ||
+    !Number.isFinite(total) ||
+    !Number.isFinite(z) ||
+    z <= 0 ||
+    total <= 0 ||
+    successes < 0 ||
+    successes > total
+  ) {
     return null;
   }
   const p = successes / total;
@@ -106,7 +119,6 @@ export interface SimCalibrationOutcomeInput {
   observedAt: string;
   leaks: number;
   kills: number;
-  loss: number;
 }
 
 export interface SimCalibrationOutcomeEvent {
@@ -118,11 +130,11 @@ export interface SimCalibrationOutcomeEvent {
   seat: number;
   observedAt: string;
   recordedAt: string;
+  /** 本场自身作战结算（不含多人协防后的队伍扣血，因此不记录协防前恒为 0 的 loss）。 */
   actual: {
     cleared: boolean;
     leaks: number;
     kills: number;
-    loss: number;
   };
 }
 
@@ -141,10 +153,28 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
 }
 
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1;
+}
+
 function isCalibrationEvent(value: unknown): value is SimCalibrationEvent {
   if (!isObject(value) || value.schemaVersion !== SIM_CALIBRATION_SCHEMA_VERSION) return false;
-  if (value.type === SIM_CALIBRATION_PREDICTION) return typeof value.predictionId === 'string';
-  if (value.type === SIM_CALIBRATION_OUTCOME) return typeof value.predictionId === 'string';
+  if (typeof value.predictionId !== 'string' || !value.predictionId.trim()) return false;
+  if (typeof value.matchId !== 'string' || !value.matchId.trim()) return false;
+  if (!isPositiveInt(value.round) || value.round > 13 || !isPositiveInt(value.seat)) return false;
+  if (value.type === SIM_CALIBRATION_PREDICTION) {
+    if (!isObject(value.result)) return false;
+    const { seeds, clearCount } = value.result;
+    if (!isPositiveInt(seeds)) return false;
+    if (typeof clearCount !== 'number' || !Number.isInteger(clearCount) || clearCount < 0 || clearCount > seeds) {
+      return false;
+    }
+    return true;
+  }
+  if (value.type === SIM_CALIBRATION_OUTCOME) {
+    if (!isObject(value.actual)) return false;
+    return typeof value.actual.cleared === 'boolean';
+  }
   return false;
 }
 
@@ -181,9 +211,16 @@ export class SimCalibrationLedger {
   private readonly predictionIds = new Set<string>();
   private readonly outcomeIds = new Set<string>();
   private readonly queuedOutcomes = new Map<string, SimCalibrationOutcomeEvent>();
+  private modelInfo: SimCalibrationModelInfo;
   public lastError: string | null = null;
+  private reportedError: string | null = null;
 
-  constructor(readonly filePath: string, readonly model: SimCalibrationModelInfo) {
+  constructor(
+    readonly filePath: string,
+    model: SimCalibrationModelInfo,
+    private readonly onError?: (error: string) => void,
+  ) {
+    this.modelInfo = { ...model };
     try {
       const existing = readCalibrationEvents(filePath);
       for (const event of existing.events) {
@@ -191,7 +228,28 @@ export class SimCalibrationLedger {
         else this.outcomeIds.add(event.predictionId);
       }
     } catch (error) {
-      this.lastError = error instanceof Error ? error.message : String(error);
+      this.reportError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  get model(): SimCalibrationModelInfo {
+    return { ...this.modelInfo };
+  }
+
+  setModel(model: SimCalibrationModelInfo): void {
+    this.modelInfo = { ...model };
+  }
+
+  /** 切局或重置监听时清空尚未配对的暂存 outcome，避免长时挂机内存累积。 */
+  clearQueuedOutcomes(): void {
+    this.queuedOutcomes.clear();
+  }
+
+  private reportError(msg: string): void {
+    this.lastError = msg;
+    if (this.reportedError !== msg) {
+      this.reportedError = msg;
+      this.onError?.(msg);
     }
   }
 
@@ -200,9 +258,10 @@ export class SimCalibrationLedger {
       fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
       fs.appendFileSync(this.filePath, `${JSON.stringify(event)}\n`, 'utf8');
       this.lastError = null;
+      this.reportedError = null;
       return true;
     } catch (error) {
-      this.lastError = error instanceof Error ? error.message : String(error);
+      this.reportError(error instanceof Error ? error.message : String(error));
       return false;
     }
   }
@@ -235,18 +294,18 @@ export class SimCalibrationLedger {
       mapId: input.mapId,
       snapshotDigest: input.snapshotDigest,
       hasLoadouts: Boolean(input.hasLoadouts),
-      model: { ...this.model },
+      model: { ...this.modelInfo },
       result: {
         seeds,
         clearCount,
         clearProbability: clearCount / seeds,
         wilson95: wilsonInterval(clearCount, seeds),
-        meanLeaks: Number(input.meanLeaks) || 0,
-        medianLeaks: Number(input.medianLeaks) || 0,
-        minLeaks: Number(input.minLeaks) || 0,
-        maxLeaks: Number(input.maxLeaks) || 0,
+        meanLeaks: finiteNumber(input.meanLeaks),
+        medianLeaks: finiteNumber(input.medianLeaks),
+        minLeaks: finiteNumber(input.minLeaks),
+        maxLeaks: finiteNumber(input.maxLeaks),
         diagnosisKind: input.diagnosisKind ?? null,
-        simErrors: Math.max(0, Math.trunc(Number(input.simErrors) || 0)),
+        simErrors: Math.max(0, Math.trunc(finiteNumber(input.simErrors))),
       },
     };
     if (!this.append(event)) return { recorded: false, predictionId };
@@ -275,7 +334,7 @@ export class SimCalibrationLedger {
     }
     if (this.outcomeIds.has(predictionId)) return { recorded: false, predictionId };
 
-    const leaks = Math.max(0, Math.trunc(Number(input.leaks) || 0));
+    const leaks = Math.max(0, Math.trunc(finiteNumber(input.leaks)));
     const event: SimCalibrationOutcomeEvent = {
       type: SIM_CALIBRATION_OUTCOME,
       schemaVersion: SIM_CALIBRATION_SCHEMA_VERSION,
@@ -288,8 +347,7 @@ export class SimCalibrationLedger {
       actual: {
         cleared: leaks === 0,
         leaks,
-        kills: Math.max(0, Math.trunc(Number(input.kills) || 0)),
-        loss: Math.trunc(Number(input.loss) || 0),
+        kills: Math.max(0, Math.trunc(finiteNumber(input.kills))),
       },
     };
     if (!this.predictionIds.has(predictionId)) {
