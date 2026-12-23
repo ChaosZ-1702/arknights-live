@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { examples } from '../ui/studio/career/demo.ts';
-import { withOfficial,localMatch, localHighlights, layerValue, matchesQuery, rate, roundsOf, damageText, roundDamage, shopGroups, roundSpans, blankReason } from '../ui/studio/career/model.ts';
+import { withOfficial, localMatch, localHighlights, layerValue, matchesQuery, rate, roundsOf, damageText, roundDamage, shopGroups, roundSpans, blankReason, resolveSklandStrategy } from '../ui/studio/career/model.ts';
 
 assert.equal(examples.length, 20);
 assert.ok(examples.every(m => !m.file && m.demo.length && m.id.startsWith('sample-')));
@@ -145,6 +145,12 @@ assert.equal(withOfficial([paired,{...paired,id:'second'}],[result]).length,3);
 assert.equal(withOfficial([paired],[result,{...result,id:'second'}]).length,3);
 assert.equal(withOfficial([],[result])[0].file,undefined);
 assert.equal(localMatch(rec,{interrupted:true,cleared:true}).result,'unknown');
+// 旧版森空岛缓存无 initiator 字段时，通过 strategyId 反查 bands.json 还原策略名（确保图标展示且与本地局合并）。
+assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_cannot', strategyName: '利滚利' }), '坎诺特');
+assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_prepfin', strategyName: '强制休整' }), '苏苏洛');
+assert.equal(resolveSklandStrategy({ initiator: '阿米娅', strategyId: 'band_amiya', strategyName: '众志合一' }), '阿米娅');
+assert.equal(resolveSklandStrategy({ initiator: '', strategyId: 'band_unknown_new', strategyName: '新策略' }), '新策略');
+assert.equal(withOfficial([], [{ ...result, strategyId: 'band_cannot', initiator: '', strategyName: '利滚利' }])[0].strategy, '坎诺特');
 console.log('PASS source pairing, conflicting costs, ambiguous matches, interruptions and settlement isolation');
 {
  const g=(result,mode,difficulty,strategy,bonds=[])=>({result,mode,difficulty,strategy,bonds});

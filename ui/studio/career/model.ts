@@ -2,6 +2,15 @@ import type { SklandRecordItem } from '../../../src/main/skland';
 import type { LocalHistoryMatchItem, MatchReview } from '@engine/review';
 import type { ViewState } from '@shared/types';
 import type { RecordSummary } from '../types';
+import bands from './bands.json' with { type: 'json' };
+
+const bandNameById: Record<string, string> = Object.fromEntries(
+  Object.entries(bands as Record<string, string>).map(([name, id]) => [id, name]),
+);
+
+export function resolveSklandStrategy(o: Pick<SklandRecordItem, 'initiator' | 'strategyId' | 'strategyName'>): string {
+  return o.initiator || (o.strategyId ? bandNameById[o.strategyId] : '') || o.strategyName;
+}
 
 export type Bond = LocalHistoryMatchItem['bondDetails'][number];
 export interface Unit {
@@ -360,7 +369,7 @@ export function withOfficial(local: Match[], recent: SklandRecordItem[]): Match[
         id: 'skland-' + (o.id || o.ts) + '-' + i,
         official: o,
         date: o.date || '日期未知',
-        strategy: o.initiator || o.strategyName,
+        strategy: resolveSklandStrategy(o),
         mode: mode(o),
         difficulty: o.difficultyLabel,
         result: o.unknownResult ? 'unknown' : o.success ? 'win' : 'loss',

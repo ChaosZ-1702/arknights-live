@@ -524,7 +524,48 @@ export interface SimSnapshot {
   cmdUses: SimCommandUse[];
   roundStats: { refreshes: number; buys: number; sells: number; spent: number; gainedChess: number; arts: number };
   waveActions: Array<{ id: string; count: number; index: number }>;
+  /** 当前回合服务器 s2c:302 下发的实机敌方词缀（供模拟器实时对齐难度倍率，兼容游戏热更与历史回放） */
+  enemyEffects?: Array<{ id: string; count: number }>;
+  /** 预告未来回合时附带当前已观测回合的实机敌方词缀（用于识别当前对局所属难度曲线） */
+  currentEnemyEffects?: Array<{ id: string; count: number }>;
   actualBattle: { kills: number; leaks: number; loss: number } | null;
+}
+
+const ENEMY_EFFECT_PREFIX = Buffer.from('aceffect_enemy_', 'ascii');
+
+/** 从 s2c:302 帧提取当前生效的 aceffect_enemy_* 敌方强化词缀（优先按前导长度字节精确截取）。 */
+export function extractEnemyEffectTokens(buf: Buffer | null | undefined): Array<{ id: string; count: number }> {
+  if (!buf || !buf.length) return [];
+  const counts = new Map<string, number>();
+  let off = 0;
+  while (off < buf.length) {
+    const idx = buf.indexOf(ENEMY_EFFECT_PREFIX, off);
+    if (idx < 0) break;
+    const lenByte = idx > 0 ? buf[idx - 1] : 0;
+    let id = '';
+    if (lenByte >= ENEMY_EFFECT_PREFIX.length && idx + lenByte <= buf.length) {
+      const cand = buf.subarray(idx, idx + lenByte).toString('ascii');
+      if (/^aceffect_enemy_[0-9A-Za-z_]+$/.test(cand)) id = cand;
+    }
+    if (!id) {
+      let end = idx + ENEMY_EFFECT_PREFIX.length;
+      while (end < buf.length) {
+        const c = buf[end];
+        if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95) end++;
+        else break;
+      }
+      id = buf.subarray(idx, end).toString('ascii');
+    }
+    if (id.length > ENEMY_EFFECT_PREFIX.length) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      off = idx + id.length;
+    } else {
+      off = idx + ENEMY_EFFECT_PREFIX.length;
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([id, count]) => ({ id, count }));
 }
 
 /**
@@ -815,6 +856,7 @@ export class LiveEngine {
   private enemyPoolTypes: string[] = [];
   private enemyPoolFromStart = false;
   private roundEnemyTypes = new Map<number, string>();
+  private roundEnemyEffects = new Map<number, Array<{ id: string; count: number }>>();
   private versionLocked = false;
 
   constructor(
@@ -1094,6 +1136,8 @@ export class LiveEngine {
     const extraRec = !isFutureWave ? this.seatExtraEnemies.get(seat) : undefined;
     const hasExtraEnemiesSync = Boolean(extraRec && extraRec.round === round);
     const extraEnemies = hasExtraEnemiesSync ? extraRec!.items.map((e) => ({ ...e })) : [];
+    const roundEnemyEffs = !isFutureWave ? this.roundEnemyEffects.get(round) : undefined;
+    const currentEnemyEffs = isFutureWave ? this.roundEnemyEffects.get(currentRound) : undefined;
 
     return {
       gameVersion: this.state.gameVersion,
@@ -1127,6 +1171,8 @@ export class LiveEngine {
         ? { ...this.roundActionStats }
         : { refreshes: 0, buys: 0, sells: 0, spent: 0, gainedChess: 0, arts: 0 },
       waveActions: waveActions.map((a) => ({ id: a.id, count: a.count, index: a.index })),
+      ...(roundEnemyEffs?.length ? { enemyEffects: roundEnemyEffs.map((e) => ({ ...e })) } : {}),
+      ...(currentEnemyEffs?.length ? { currentEnemyEffects: currentEnemyEffs.map((e) => ({ ...e })) } : {}),
       actualBattle: isSelf && !isFutureWave && this.state.battle ? { ...this.state.battle } : null,
     };
   }
@@ -1416,6 +1462,7 @@ export class LiveEngine {
     this.enemyPoolTypes = parsedTypes;
     this.enemyPoolFromStart = parsedTypes.length > 0;
     this.roundEnemyTypes.clear();
+    this.roundEnemyEffects.clear();
     this.refreshEnemyPool();
     const map = parseDiyMap(frame.data);
     // 300 是这一局的棋子表：先清空，避免上一局的自选映射残留（槽位编号是每局重新分配的）
@@ -1880,6 +1927,10 @@ export class LiveEngine {
     const allCmds = parseCommandTokens(frame.data);
     const cmdBySeat = new Map<number, CommandView>();
     const syncRound = signal?.round ?? (frame.data[2] >= 1 && frame.data[2] <= 30 ? frame.data[2] : this.state.round);
+    if (syncRound >= 1) {
+      const effs = extractEnemyEffectTokens(frame.data);
+      if (effs.length) this.roundEnemyEffects.set(syncRound, effs);
+    }
     for (let i = 0; i < players.length; i++) {
       const p = players[i];
       this.teammateBonds.set(p.seat, {
@@ -3806,11 +3857,12 @@ export function buildBanOptionView(set: BanPoolSetData, data: ChessData) {
   phoneCombos.sort((a, b) => {
     const aUp = a.carrierTier < a.targetTier ? 0 : 1;
     const bUp = b.carrierTier < b.targetTier ? 0 : 1;
-    return aUp - bUp
+    return a.minShop - b.minShop
+      || a.maxShop - b.maxShop
+      || aUp - bUp
       || b.targetTier - a.targetTier
       || Number(a.isSelf) - Number(b.isSelf)
       || a.carrierTier - b.carrierTier
-      || a.minShop - b.minShop
       || Number(b.isBannedFirstBond) - Number(a.isBannedFirstBond)
       || a.carrier.localeCompare(b.carrier, 'zh-CN')
       || a.target.localeCompare(b.target, 'zh-CN');
@@ -3818,10 +3870,11 @@ export function buildBanOptionView(set: BanPoolSetData, data: ChessData) {
   pagerCombos.sort((a, b) => {
     const aKind = a.isSelf ? 2 : a.carrierTier < a.targetTier ? 0 : 1;
     const bKind = b.isSelf ? 2 : b.carrierTier < b.targetTier ? 0 : 1;
-    return b.targetTier - a.targetTier
+    return a.minShop - b.minShop
+      || a.maxShop - b.maxShop
+      || b.targetTier - a.targetTier
       || aKind - bKind
       || a.carrierTier - b.carrierTier
-      || a.minShop - b.minShop
       || Number(b.isBannedFirstBond) - Number(a.isBannedFirstBond)
       || a.carrier.localeCompare(b.carrier, 'zh-CN')
       || a.target.localeCompare(b.target, 'zh-CN');

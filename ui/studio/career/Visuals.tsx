@@ -19,7 +19,7 @@ export function Icon({ name, src, size, cls = '' }: { name: string; src?: string
   );
 }
 export function Strategy({ name, size = 36 }: { name: string; size?: number }) {
-  const id = (bands as Record<string, string>)[name];
+  const id = (bands as Record<string, string>)[name] ?? (/^band_[a-z0-9_]+$/i.test(name) ? name : undefined);
   const src = id ? base + '/strategy-icons/' + encodeURIComponent(id) + '.webp' : undefined;
   const [bad, setBad] = useState('');
   return (

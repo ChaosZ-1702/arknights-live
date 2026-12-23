@@ -49,9 +49,16 @@ function assertPhoneOrder(phoneCombos, ctx) {
     const cur = phoneCombos[i];
     const prevUp = prev.carrierTier < prev.targetTier ? 0 : 1;
     const curUp = cur.carrierTier < cur.targetTier ? 0 : 1;
+    const ok = prev.minShop < cur.minShop
+      || (prev.minShop === cur.minShop && (
+        prev.maxShop < cur.maxShop
+        || (prev.maxShop === cur.maxShop && (
+          prevUp < curUp || (prevUp === curUp && prev.targetTier >= cur.targetTier)
+        ))
+      ));
     assert(
-      prevUp < curUp || (prevUp === curUp && prev.targetTier >= cur.targetTier),
-      `${ctx}: 电话机必出排序应优先低本→高本且高本越高越前，实际 ${prev.carrier}(${prev.carrierTier})→${prev.target}(${prev.targetTier}) 在 ${cur.carrier}(${cur.carrierTier})→${cur.target}(${cur.targetTier}) 之前`,
+      ok,
+      `${ctx}: 电话机必出应按升本顺序(minShop 升序)排列，同本内低打高/高阶目标优先，实际 ${prev.minShop}本 ${prev.carrier}(${prev.carrierTier})→${prev.target}(${prev.targetTier}) 在 ${cur.minShop}本 ${cur.carrier}(${cur.carrierTier})→${cur.target}(${cur.targetTier}) 之前`,
     );
   }
 }
@@ -66,9 +73,16 @@ function assertPagerOrder(pagerCombos, ctx) {
     const cur = pagerCombos[i];
     const prevKind = prev.isSelf ? 2 : prev.carrierTier < prev.targetTier ? 0 : 1;
     const curKind = cur.isSelf ? 2 : cur.carrierTier < cur.targetTier ? 0 : 1;
+    const ok = prev.minShop < cur.minShop
+      || (prev.minShop === cur.minShop && (
+        prev.maxShop < cur.maxShop
+        || (prev.maxShop === cur.maxShop && (
+          prev.targetTier > cur.targetTier || (prev.targetTier === cur.targetTier && prevKind <= curKind)
+        ))
+      ));
     assert(
-      prev.targetTier > cur.targetTier || (prev.targetTier === cur.targetTier && prevKind <= curKind),
-      `${ctx}: 寻呼必出排序应优先高阶目标与低找高/同找他/自印顺序，实际 ${prev.carrier}(${prev.carrierTier})→${prev.target}(${prev.targetTier}) 在 ${cur.carrier}(${cur.carrierTier})→${cur.target}(${cur.targetTier}) 之前`,
+      ok,
+      `${ctx}: 寻呼必出应按升本顺序(minShop 升序)排列，同本内优先高阶目标与低找高/同找他/自印，实际 ${prev.minShop}本 ${prev.carrier}(${prev.carrierTier})→${prev.target}(${prev.targetTier}) 在 ${cur.minShop}本 ${cur.carrier}(${cur.carrierTier})→${cur.target}(${cur.targetTier}) 之前`,
     );
   }
 }
