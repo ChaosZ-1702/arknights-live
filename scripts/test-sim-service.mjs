@@ -273,7 +273,7 @@ try {
         const sum = u.capBoosts.reduce((s, b) => s + b.delta, 0);
         assert.equal((u.baseCap ?? 0) + sum, u.cap, `${label} R${round} ${u.name} baseCap + sum(capBoosts) must equal cap`);
         for (const b of u.capBoosts) {
-          assert.ok(b.delta > 0 && b.charId && b.charId !== 'char_1037_amiya3', `${label} R${round} invalid boost meta: ${JSON.stringify(b)}`);
+          assert.ok(b.delta > 0 && b.charId && b.charId !== 'char_002_amiya', `${label} R${round} invalid boost meta: ${JSON.stringify(b)}`);
         }
         assert.ok(u.capDetail && u.capDetail.length > 0, `${label} R${round} ${u.name} should carry capDetail`);
       }
@@ -396,9 +396,9 @@ try {
     [
       ['bondstackmax', 'Mon3tr', 'char_4179_monstr', false, 6],
       ['command', '坚雷·正直教官', 'char_260_durnar', false, 10],
-      ['extra', '阿米娅', 'char_002_amiya', false, 18],
+      ['extra', '阿米娅', 'char_1037_amiya3', false, 18],
     ],
-    '纯烬艾雅法拉应完整拆解三源上限加成且使用坚雷头像 char_260_durnar 与归一阿米娅头像 char_002_amiya',
+    '纯烬艾雅法拉应完整拆解三源上限加成且使用坚雷头像 char_260_durnar 与医疗阿米娅头像 char_1037_amiya3',
   );
   assert.ok(eyjaStat?.capDetail?.includes('受999上限截断') && eyjaStat?.capDetail?.includes('坚雷·正直教官'), 'capDetail 应包含 999 截断与坚雷拆解');
   assert.equal(eyjaStat?.avgLayers, 63, '实战满触应精确打满 63/63（聚合+54 + 莱塔尼亚+9）');
@@ -753,8 +753,8 @@ try {
   assert.equal(stats2WA.find((u) => u.uid === 9101)?.baseCap, 14, '多轮累加合并后应保留 baseCap');
   assert.deepEqual(
     stats2WA.find((u) => u.uid === 9101)?.capBoosts?.map((b) => [b.kind, b.name, b.charId, b.delta]),
-    [['extra', '阿米娅', 'char_002_amiya', 8]],
-    '多轮累加合并后应保留 capBoosts 且 char_1037_amiya3 归一为 char_002_amiya',
+    [['extra', '阿米娅', 'char_1037_amiya3', 8]],
+    '多轮累加合并后应保留 capBoosts 且 阿米娅使用医疗形态头像 char_1037_amiya3',
   );
   assert.ok(stats2WA.find((u) => u.uid === 9101)?.capDetail, '多轮累加合并后应保留 capDetail');
   assert.equal(stats2WA.find((u) => u.uid === 9102)?.warnText, '不叠上限', '多轮累加合并后应保留 warnText');

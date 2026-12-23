@@ -186,16 +186,17 @@ const last = () => messages.filter(m => m.topic === 'frame').at(-1).payload;
     },
   }, { setInterval: () => 1, clearInterval() {} });
   await settle();
-  // 启动即进入精简启动页（~452×700），待点击「开始使用」后随监听启动悬浮跟随，且可无痛切换回放大窗与精简面板。
+  // 复盘主页和回放共用同一个大窗，监听与悬浮仍需主动启动。
   assert(createdWin && createdWin.loaded.endsWith(path.join('studio', 'index.html')), 'Main window must load Studio UI');
-  assert.equal(createdWin.getBounds().width, 452, 'Default launcher window should open compact (452px)');
+  assert.equal(createdWin.getBounds().width, 1280, 'Default Studio width');
   assert.equal(overlayStarts.length, 0, 'Overlay follow should wait until live:start');
   assert.equal(invoke('studio:mode:set', 'replay'), 'replay');
-  assert(createdWin.getBounds().width >= 960, 'Replay mode should expand window width');
-  assert.equal(invoke('studio:mode:set', 'compact'), 'compact');
-  assert.equal(createdWin.getBounds().width, 452, 'Compact mode should restore compact width');
+  assert.equal(createdWin.getBounds().width, 1280);
+  assert.equal(invoke('studio:mode:set', 'career'), 'career');
+  assert.equal(createdWin.getBounds().width, 1280, 'Returning to career preserves width');
+  assert(!ipc.has('review:open') && !ipc.has('review:ready'));
   assert(!ipc.has('damage:open') && !ipc.has('view:get'), 'Legacy damageWindow & windowLayout IPCs must be removed');
-  console.log('PASS Stage 3 Studio compact/replay mode switch, deferred overlay start, and legacy IPC cleanup');
+  console.log('PASS Stage 3 Studio career/replay mode switch, deferred overlay start, and legacy IPC cleanup');
   invoke('record:open', past); invoke('replay:seek', 200000);
   assert(last().marks.length > 5); assert(last().info);
   invoke('live:start', { hwnd: 'test' });

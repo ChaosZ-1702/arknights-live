@@ -45,6 +45,7 @@ declare global {
 }
 
 const DEFAULT_STATUS: OverlayRuntimeStatus = {
+  preview: false,
   attached: false,
   mode: 'idle',
   railVisible: false,

@@ -350,6 +350,18 @@ test('OverlayController: 默认 forward 穿透、无 Alt 误触、F8/F9/F10/Esc 
   assert.ok(overlayWin._bounds.y + overlayWin._bounds.height <= 1040, '预览窗口底边不得超出 workArea 被任务栏遮挡');
   assert.ok(overlayWin.sent.filter((m) => m.ch === 'overlay:frame').length > prevFrameCount, '预览模式应同步最新帧数据');
   assert.equal(overlayWin.sent.filter((m) => m.ch === 'overlay:status').at(-1)?.payload?.targetTitle, previewSt.targetTitle);
+  assert.equal(previewSt.preview, true);
+  // 预览前在跟随游戏：退出预览（含重复点开预览）后恢复跟随；直接停止则不恢复
+  ctrl.stop();
+  assert.equal(ctrl.startPreview().preview, true);
+  assert.deepEqual([ctrl.stopPreview().preview, ctrl.isActive()], [false, false], '预览前未启动，退出后应回到空闲');
+  ctrl.start('12345');
+  ctrl.startPreview();
+  ctrl.startPreview();
+  assert.deepEqual([ctrl.stopPreview().preview, ctrl.isActive(), ctrl.getTargetWindow()?.hwnd], [false, true, '12345']);
+  ctrl.startPreview();
+  ctrl.stop();
+  assert.equal(ctrl.stopPreview().mode, 'idle', '停止使用后不应恢复跟随');
 
   ctrl.dispose();
   fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -1388,7 +1400,8 @@ test('operator-avatars-coverage: 全量自选干员（含莫菲丝/罗兰/初旬
   const names = JSON.parse(fs.readFileSync(path.join(root, 'data/char-names.zh_CN.json'), 'utf8'));
   const avDir = path.join(root, 'assets/operator-avatars');
   const missing = [];
-  for (const charId of Object.keys(names)) {
+  // 阿米娅在卫戍协议里是医疗形态，不在通用名单里
+  for (const charId of [...Object.keys(names), 'char_1037_amiya3']) {
     const file = path.join(avDir, `${charId}.png`);
     if (!fs.existsSync(file) || fs.statSync(file).size < 100) {
       missing.push(`${charId}(${names[charId]})`);

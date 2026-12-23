@@ -200,11 +200,15 @@ export interface ReviewSuggestedTip {
 
 export interface LocalHistoryMatchItem {
   interrupted?: boolean;
+  /** 最后回合之前完全没有录到的回合，例如中途才开始抓包 */
+  missing?: number[];
   durationMs?: number;
   openingBand: string;
   soloLeaks: number | null;
   coopLeaks: number | null;
   cover: number | null;
+  /** 本机玩家的昵称与编号，来自开局 300 包；中途抓包时没有 */
+  player?: { nick: string; nickNum: string };
   spent: number | null;
   /** spent 中未能对应到操作的差额（G），0 表示完全对上 */
   spentGap?: number;
@@ -1615,10 +1619,13 @@ export function briefFromReview(rev: MatchReview): CachedMatchBrief['item'] {
   const unassistedLeaks = normalRounds.reduce((total, r) => total + (r.summary.assist ? 0 : r.summary.leaks ?? 0), 0);
   const complete = rev.rounds.length > 0 && rev.rounds.length === rev.meta.maxRound
     && rev.rounds.every((r, i) => r.round === i+1 && r.finance?.complete);
+  const recorded = new Set(rev.rounds.map(r => r.round));
+  const missing = Array.from({ length: rev.meta.maxRound }, (_, i) => i + 1).filter(n => !recorded.has(n));
   const damageAt = (round: number) => {
     const player = rev.damage.find(d => d.round === round && !d.partial)?.players.find(p => p.seat === rev.meta.mySeat);
     return player && player.source !== 'milestone' ? player.damage : null;
   };
+  const me = rev.teamProfiles.find((p) => p.isMe)?.profile;
   const finalDmg = rev.damage.at(-1);
   const myBossDmg = finalDmg?.players.find((p) => p.seat === rev.meta.mySeat)?.damage ?? 0;
   const bondAbbr = sorted.length === 1
@@ -1641,6 +1648,7 @@ export function briefFromReview(rev: MatchReview): CachedMatchBrief['item'] {
     file: rev.meta.file,
     durationMs: rev.meta.durationMs,
     interrupted: rev.meta.interrupted,
+    missing,
     openingBand: rev.strategy?.switched[0]?.band || rev.strategy?.band || '',
     soloLeaks,
     coopLeaks: mine ? mine.leakedIntoAssist + unassistedLeaks : null,
@@ -1648,6 +1656,7 @@ export function briefFromReview(rev: MatchReview): CachedMatchBrief['item'] {
     spent: complete ? rev.rounds.reduce((sum,r) => sum + r.finance!.expenses.reduce((a,b) => a+b, 0), 0) : null,
     spentGap: complete ? rev.rounds.reduce((sum,r) => sum + r.finance!.gap, 0) : undefined,
     refresh: complete ? rev.rounds.reduce((sum,r) => sum + r.finance!.paid + r.finance!.free, 0) : null,
+    player: me?.nick ? { nick: me.nick, nickNum: me.nickNum } : undefined,
     modeId: rev.meta.modeId,
     difficulty: rev.meta.modeName,
     finalHp: rev.meta.finalHp,

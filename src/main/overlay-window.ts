@@ -29,6 +29,7 @@ export interface OverlayRuntimeStatus {
   unlockReason: 'none' | 'hotkey';
   /** 一键隐屏态：隐藏战场数据挂件，仅保留顶隙轻量恢复拉片或 F10 唤回。 */
   widgetsHidden: boolean;
+  preview: boolean;
   targetTitle: string;
   calibrating: boolean;
 }
@@ -84,6 +85,8 @@ export class OverlayController {
 
   private active = false;
   private previewMode = false;
+  /** 开始预览前正在跟随的目标；退出预览时恢复，hwnd 为 null 表示自动查找 */
+  private followBeforePreview: { hwnd: string | null } | null = null;
   private autoDiscover = false;
   private targetHwnd: string | null = null;
   private targetTitle = '';
@@ -232,6 +235,7 @@ export class OverlayController {
     const unlocked = this.isUnlocked();
     return {
       attached: this.isAttached(),
+      preview: this.previewMode,
       mode: this.lastMode,
       railVisible: this.railVisible,
       unlocked,
@@ -269,7 +273,13 @@ export class OverlayController {
 
   /** 预览模式（仅开发态）：按物理 1920×1080（自动换算 DPI 缩放并限幅在工作区内）预览悬浮层与窄侧栏。 */
   startPreview(): OverlayRuntimeStatus {
+    const follow = this.previewMode
+      ? this.followBeforePreview
+      : this.active
+        ? { hwnd: this.autoDiscover ? null : this.targetHwnd }
+        : null;
     this.stop();
+    this.followBeforePreview = follow;
     this.active = true;
     this.previewMode = true;
     this.widgetsHidden = false;
@@ -321,7 +331,16 @@ export class OverlayController {
     return this.getStatus();
   }
 
+  /** 退出预览；预览前正在跟随游戏时恢复跟随。 */
+  stopPreview(): OverlayRuntimeStatus {
+    if (!this.previewMode) return this.getStatus();
+    const follow = this.followBeforePreview;
+    this.stop();
+    return follow ? this.start(follow.hwnd) : this.getStatus();
+  }
+
   stop(): void {
+    this.followBeforePreview = null;
     const wasActive = this.active;
     const prevHwnd = this.targetHwnd;
     this.generation++;

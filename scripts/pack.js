@@ -65,9 +65,7 @@ if (majorNode < 20 && !process.env.AK_PACK_REEXEC && fs.existsSync(electronExe))
   const USER_STRIP_APP_PATHS = [
     'renderer',
     path.join('dist', 'main', 'review-window.js'),
-    path.join('dist', 'main', 'review-preload.js'),
     path.join('dist', 'main', 'skland.js'),
-    path.join('dist', 'main', 'video-frames.js'),
   ];
   const config = {
     extends: path.join(root, 'electron-builder.yml'),

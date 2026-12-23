@@ -82,6 +82,8 @@ export interface OverlayPreferences {
 
 export interface OverlayRuntimeStatus {
   attached: boolean;
+  /** 1080p 预览（仅开发者模式） */
+  preview: boolean;
   mode: 'idle' | 'fullscreen' | 'windowed';
   railVisible: boolean;
   unlocked: boolean;

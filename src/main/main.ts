@@ -28,9 +28,9 @@ import { VideoRecorder } from '../live/video';
 import { watchWindow } from '../live/window-watch';
 import { OverlayController } from './overlay-window';
 import { pickAutoGameWindow, summarizeWindowDiagnostics } from './overlay-geometry';
-import type { ReviewWindow } from './review-window';
+import type { GuideService } from './review-window';
 import type { SklandClient } from './skland';
-import { buildMatchReview, suggestRecordName, summarizeLocalHistory, type MatchReview } from '../engine/review';
+import { buildMatchReview, suggestRecordName } from '../engine/review';
 import {
   DEFAULT_VIDEO_PREFERENCES,
   loadVideoPreferences,
@@ -46,6 +46,12 @@ import { createAppLogger, type AppLogger } from './logger';
 import { resolveBuildFeatures, type BuildFeatures } from './features';
 import { collectRecordCleanupPlan, executeRecordFullDelete, formatBytes, isStrictlyInside } from './record-cleanup';
 
+import { CareerIndex, listCareerRecords, ReviewReader } from './career-index';
+import { normalizeStudioPrefs, studioDefaults, type StudioPrefs } from './studio-prefs';
+import { extractVideoFrame, getVideoMeta, localImageToFileUrl } from './video-frames';
+
+const careerIndex = new CareerIndex();
+let studioPrefs = studioDefaults;
 const ROOT = path.resolve(__dirname, '..', '..');
 let appPaths: AppPaths = resolveAppPaths({
   isPackaged: Boolean(app.isPackaged),
@@ -143,11 +149,9 @@ let buildFeatures: BuildFeatures = resolveBuildFeatures({
   isPackaged: Boolean(app.isPackaged),
 });
 let forceQuit = false;
-let studioMode: 'compact' | 'replay' = 'compact';
-let compactBounds: { width: number; height: number } | null = null;
-let replayBounds: { width: number; height: number } | null = null;
+let studioMode: 'career' | 'replay' = 'career';
 let overlayController: OverlayController | null = null;
-let reviewWindow: ReviewWindow | null = null;
+let guideService: GuideService | null = null;
 type StudioSource = 'live' | 'replay';
 let studioSource: StudioSource = 'live';
 let simHost: SimWorkerHostClient;
@@ -267,69 +271,32 @@ function ensureTray(appIcon?: Electron.NativeImage): void {
   refreshTrayMenu();
 }
 
-function applyStudioMode(next: 'compact' | 'replay'): 'compact' | 'replay' {
-  if (!win || win.isDestroyed()) {
-    studioMode = next;
-    return studioMode;
-  }
-  const cur = win.getBounds();
-  const display = screen.getDisplayMatching(cur);
-  const work = display.workArea;
-  if (studioMode === 'compact' && !win.isMaximized()) {
-    compactBounds = { width: cur.width, height: cur.height };
-  } else if (studioMode === 'replay' && !win.isMaximized()) {
-    replayBounds = { width: cur.width, height: cur.height };
-  }
-  studioMode = next;
-  if (win.isMaximized()) win.unmaximize();
-
-  if (next === 'compact') {
-    const minW = Math.min(420, work.width);
-    const minH = Math.min(540, work.height);
-    const w = Math.min(work.width, Math.max(minW, compactBounds?.width ?? 452));
-    const h = Math.min(work.height, Math.max(minH, compactBounds?.height ?? Math.min(700, work.height - 40)));
-    const x = Math.max(work.x, Math.min(cur.x, work.x + work.width - w));
-    const y = Math.max(work.y, Math.min(cur.y, work.y + work.height - h));
-    win.setMaximizable(false);
-    win.setMinimumSize(minW, minH);
-    win.setBounds({ x, y, width: w, height: h }, true);
-  } else {
-    const minW = Math.min(960, work.width);
-    const minH = Math.min(640, work.height);
-    const w = Math.min(work.width, Math.max(minW, replayBounds?.width ?? Math.min(1280, work.width - 40)));
-    const h = Math.min(work.height, Math.max(minH, replayBounds?.height ?? Math.min(840, work.height - 40)));
-    const x = Math.max(work.x, Math.min(Math.round(work.x + (work.width - w) / 2), work.x + work.width - w));
-    const y = Math.max(work.y, Math.min(Math.round(work.y + (work.height - h) / 2), work.y + work.height - h));
-    win.setMaximizable(true);
-    win.setMinimumSize(minW, minH);
-    win.setBounds({ x, y, width: w, height: h }, true);
-  }
-  return studioMode;
-}
-
 function createWindow(): void {
   const work = screen.getPrimaryDisplay().workArea;
   const appIcon = loadAppIcon();
-  studioMode = 'compact';
-  const initW = Math.min(452, work.width);
-  const initH = Math.min(700, Math.max(540, work.height - 40));
+  studioMode = 'career';
+  const minWidth = Math.min(960, work.width);
+  const minHeight = Math.min(640, work.height);
+  const headless = isAutomatedShot && !process.argv.includes('--grab') && !process.argv.includes('--rec');
   win = new BrowserWindow({
-    width: initW,
-    height: initH,
-    minWidth: Math.min(420, work.width),
-    minHeight: Math.min(540, work.height),
-    maximizable: false,
+    show: !headless,
+    width: Math.max(minWidth, Math.min(1280, work.width - 40)),
+    height: Math.max(minHeight, Math.min(840, work.height - 40)),
+    minWidth,
+    minHeight,
+    maximizable: true,
     autoHideMenuBar: true,
     title: 'Arknights Live',
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#0e141e',
+      color: '#0e1012',
       symbolColor: '#cbd5e1',
       height: 36,
     },
     ...(appIcon ? { icon: appIcon } : {}),
     backgroundColor: '#0b0f16',
     webPreferences: {
+      backgroundThrottling: !headless,
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
@@ -386,7 +353,6 @@ function createWindow(): void {
   });
   win.on('closed', () => {
     overlayController?.dispose();
-    reviewWindow?.dispose();
     disposePipelines();
     win = null;
   });
@@ -521,21 +487,19 @@ async function shotMode(out: string, atSec: number, playSec = 0, steps = 0): Pro
     const recFilter = recIdx > 0 ? process.argv[recIdx + 1] : '';
     const chosen = (recFilter && list.find((r) => r.name.includes(recFilter))) || list[0];
     if (process.argv.includes('--replay')) {
-      applyStudioMode('replay');
-      // 走真实点击路径：等待历史列表渲染后点击对应对局条目，展开回放大窗并加载该记录
-      const targetName = JSON.stringify(chosen.name);
+      const target = JSON.stringify(chosen.file);
       await win.webContents.executeJavaScript(`(async () => {
+        document.querySelector('[data-tab="对局"]')?.click();
         for (let i = 0; i < 40; i++) {
-          const items = [...document.querySelectorAll('.st-rec-item')];
-          if (items.length) {
-            const hit = items.find((el) => el.textContent && el.textContent.includes(${targetName})) || items[0];
+          const hit = [...document.querySelectorAll('[data-record]')].find(el => el.dataset.record === ${target});
+          if (hit) {
             hit.click();
+            await new Promise(r => setTimeout(r, 50));
+            document.querySelector('[data-replay]')?.click();
             return;
           }
-          await new Promise((r) => setTimeout(r, 50));
+          await new Promise(r => setTimeout(r, 50));
         }
-        const b = document.querySelector('.st-l-head .st-btn.cyan');
-        if (b) b.click();
       })()`);
       for (let i = 0; i < 40 && replay.loaded?.file !== chosen.file; i++) {
         await new Promise((r) => setTimeout(r, 80));
@@ -611,7 +575,12 @@ async function shotMode(out: string, atSec: number, playSec = 0, steps = 0): Pro
       g.close();
     }
   }
+  // Off-screen compositor may not have produced a frame yet after a seek.
+  win.webContents.invalidate();
+  await win.webContents.capturePage().catch(() => undefined);
+  await new Promise(resolve => setTimeout(resolve, 400));
   const img = await win.webContents.capturePage();
+  if (img.isEmpty()) throw new Error('无法读取窗口截图');
   fs.writeFileSync(out, img.toPNG());
   app.quit();
 }
@@ -857,6 +826,15 @@ app.whenReady().then(() => {
     appRoot: appPaths.appRoot,
     isPackaged: appPaths.isPackaged,
   });
+  const prefsFile = path.join(app.getPath('userData'), 'studio-preferences.json');
+  try { studioPrefs = normalizeStudioPrefs(JSON.parse(fs.readFileSync(prefsFile, 'utf8'))); } catch { /* first launch */ }
+  ipcMain.handle('career:set-prefs', (_e, patch: Partial<StudioPrefs>) => {
+    const next = normalizeStudioPrefs({ ...studioPrefs, ...patch });
+    fs.mkdirSync(path.dirname(prefsFile), { recursive: true });
+    fs.writeFileSync(prefsFile, JSON.stringify(next, null, 2));
+    studioPrefs = next;
+    return next;
+  });
   const appIcon = loadAppIcon();
   chess = loadChessData(appPaths.appRoot);
   fs.mkdirSync(appPaths.recordsDir, { recursive: true });
@@ -916,14 +894,10 @@ app.whenReady().then(() => {
 
   if (buildFeatures.devFeatures) {
     // 仅开发版/本地开发态加载复盘攻略工作台（用户发行包中已彻底剥离相关文件）
-    const { ReviewWindow: ReviewWindowCtor } = require('./review-window') as typeof import('./review-window');
-    reviewWindow = new ReviewWindowCtor({
+    const { GuideService: GuideServiceCtor } = require('./review-window') as typeof import('./review-window');
+    guideService = new GuideServiceCtor({
       create: options => new BrowserWindow(appIcon ? { ...options, icon: appIcon } : options),
-      workArea: () => win && !win.isDestroyed()
-        ? screen.getDisplayMatching(win.getBounds()).workArea : screen.getPrimaryDisplay().workArea,
-      renderer: path.join(appPaths.rendererDir, 'review.html'),
       exportHost: path.join(appPaths.rendererDir, 'export-card.html'),
-      preload: path.join(__dirname, 'review-preload.js'),
       draftsDir: path.join(appPaths.recordsDir, 'drafts'),
       exportsDir: appPaths.exportsDir,
     });
@@ -994,8 +968,9 @@ app.whenReady().then(() => {
   liveStream = new FrameStream(new LiveEngine(chess, 4, false), liveSimService);
   replay = new ReplayController(chess, replaySimService, broadcastReplay);
   if (typeof ipcMain.on === 'function') {
-    ipcMain.on('app:assets-base', (event) => {
-      event.returnValue = appPaths.isPackaged ? '../../assets' : '../assets';
+    ipcMain.on('career:prefs', e => { e.returnValue = studioPrefs; });
+    ipcMain.on('app:guide-url', (event) => {
+      event.returnValue = buildFeatures.devFeatures ? pathToFileURL(path.join(appPaths.rendererDir, 'review.html')).href : '';
     });
     ipcMain.on('app:assets-url', (event) => {
       event.returnValue = pathToFileURL(appPaths.assetsDir).href.replace(/\/+$/, '');
@@ -1014,15 +989,39 @@ app.whenReady().then(() => {
     const stepIdx = process.argv.indexOf('--steps');
     const stepCount = stepIdx > 0 ? Number(process.argv[stepIdx + 1]) : 0;
     win!.webContents.once('did-finish-load', () => {
-      setTimeout(() => shotMode(out, atSec, playSec, stepCount), 400);
+      setTimeout(() => {
+        void shotMode(out, atSec, playSec, stepCount).catch(err => {
+          appLogger.error('studio', 'shot failed', { message: String(err) });
+          app.exit(1);
+        });
+      }, 400);
     });
   }
 
   ipcMain.handle('studio:mode:set', (_e, next: unknown) => {
-    const mode = next === 'replay' ? 'replay' : 'compact';
-    return applyStudioMode(mode);
+    studioMode = next === 'replay' ? 'replay' : 'career';
+    return studioMode;
   });
-  ipcMain.handle('records:list', () => listRecords(appPaths.recordsDir));
+  ipcMain.handle('career:show-result', (_e, file:string) => {
+    if (!win || win.isDestroyed() || forceQuit || isAutomatedShot || studioMode === 'replay' ||
+        !studioPrefs.autoOpen || live?.current.phase === 'playing' ||
+        live?.current.record !== file) return false;
+    if (!win.isVisible() || win.isMinimized()) showMainWindow();
+    return true;
+  });
+  // 生涯数据库须在统计线程首次扫描前打开：首次启动时由它接管旧的 JSON 缓存。
+  let careerStore: import('./career-db').CareerStore | undefined;
+  try {
+    const { CareerStore } = require('./career-db') as typeof import('./career-db');
+    careerStore = new CareerStore(app.getPath('userData'), { migrateFiles: true });
+    app.on('will-quit', () => careerStore?.close());
+  } catch (err) {
+    appLogger.error('career', 'career.db unavailable', { message: String(err) });
+  }
+  ipcMain.handle('records:list', () => listCareerRecords(appPaths.recordsDir));
+  ipcMain.handle('career:index', (_e, reset?: boolean) =>
+    careerIndex.scan(appPaths.recordsDir, appPaths.appRoot, app.getPath('userData'),
+      (rows, done) => sendStudio('career:progress', { rows, done }), reset === true));
   ipcMain.handle('maps:get', (_e, levelId: unknown, stage: unknown) => loadTerrainMap(appPaths.assetsDir, levelId, stage));
   ipcMain.handle('maps:routes', () => loadRouteData(appPaths.appRoot));
   ipcMain.handle('studio:source:set', (_e, source: StudioSource) => setStudioSource(source));
@@ -1052,6 +1051,7 @@ app.whenReady().then(() => {
     hideMainToTray();
   });
   ipcMain.handle('overlay:preview', () => (buildFeatures.devFeatures ? overlayController?.startPreview() ?? null : null));
+  ipcMain.handle('overlay:preview:stop', () => overlayController?.stopPreview() ?? null);
   ipcMain.handle('overlay:stop', () => { overlayController?.stop(); return overlayController?.getStatus() ?? null; });
   ipcMain.handle('overlay:unlock:toggle', () => overlayController?.toggleHotkeyUnlock('ui') ?? false);
   ipcMain.handle('overlay:widgets-hidden:toggle', () => overlayController?.toggleWidgetsHidden() ?? false);
@@ -1064,133 +1064,107 @@ app.whenReady().then(() => {
     showMainWindow();
   });
 
-  if (buildFeatures.devFeatures) {
-    const { extractVideoFrame, getVideoMeta, localImageToFileUrl } = require('./video-frames') as typeof import('./video-frames');
-    const { SklandClient: SklandClientCtor } = require('./skland') as typeof import('./skland');
-    // 生涯数据库：累积森空岛战绩（接口只回溯最近 100 局），首次启用时接管旧的 JSON 缓存。
-    let careerStore: import('./career-db').CareerStore | undefined;
-    try {
-      const { CareerStore } = require('./career-db') as typeof import('./career-db');
-      careerStore = new CareerStore(app.getPath('userData'), { migrateFiles: true });
-      app.on('will-quit', () => careerStore?.close());
-    } catch (err) {
-      appLogger.error('career', 'career.db unavailable', { message: String(err) });
-    }
-    const sklandClient: SklandClient = new SklandClientCtor(app.getPath('userData'), careerStore);
-    const reviewCache = new Map<string, { sig: string; review: MatchReview }>();
-    const getCachedReview = (targetFile: string): MatchReview => {
-      const resolved = path.resolve(targetFile);
-      let sig = '';
-      try {
-        const st = fs.statSync(resolved);
-        sig = `${st.mtimeMs}:${st.size}`;
-      } catch { /* ignore */ }
-      const hit = reviewCache.get(resolved);
-      if (hit && sig && hit.sig === sig) return hit.review;
-      const record = replay.loaded;
-      const rec = record && path.resolve(record.file) === resolved ? record : readRecord(resolved);
-      const rev = buildMatchReview(rec, chess, appPaths.assetsDir);
-      if (sig) reviewCache.set(resolved, { sig, review: rev });
-      return rev;
-    };
-
-    ipcMain.handle('review:open', (_e, file?: string) => {
-      const target = typeof file === 'string' && file ? file : (replay.loaded?.file ?? null);
-      reviewWindow?.open(target);
-    });
-    ipcMain.handle('review:ready', () => reviewWindow?.rendererReady() ?? null);
+  {
+    const reader = new ReviewReader(appPaths.appRoot, appPaths.recordsDir, appPaths.assetsDir, app.getPath('userData'));
+    app.on('will-quit', () => reader.stop());
     ipcMain.handle('review:analyze', (_e, file: string) => {
       const target = typeof file === 'string' && file ? file : replay.loaded?.file;
       if (!target || !fs.existsSync(target)) throw new Error('找不到指定的对局记录');
-      return getCachedReview(target);
+      return reader.read(target,'review');
     });
-    ipcMain.handle('review:history-stats', (_e, file?: string) => {
-      const target = typeof file === 'string' && file ? file : replay.loaded?.file;
-      if (!target || !fs.existsSync(target)) throw new Error('找不到指定的对局记录');
-      const rev = getCachedReview(target);
-      return summarizeLocalHistory(appPaths.recordsDir, rev, chess);
+    ipcMain.handle('career:frame', async (_e, file: string, ms: number) => {
+      const meta = await reader.read(file,'meta');
+      if (!meta.videoFile || !Number.isFinite(ms)) throw new Error('未关联同期视频');
+      return extractVideoFrame(meta.videoFile, meta.t0 + ms, meta.t0);
     });
-    ipcMain.handle('review:save-pasted-image', (_e, payload?: { recordName?: string; slotId?: string; dataUrl?: string }) => {
-      let pngBuf: Buffer | null = null;
-      if (payload?.dataUrl && typeof payload.dataUrl === 'string') {
-        const m = /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/.exec(payload.dataUrl);
-        if (m) pngBuf = Buffer.from(m[2], 'base64');
-      }
-      if (!pngBuf || pngBuf.length < 32) {
-        const img = (clipboard as unknown as { readImage(): Electron.NativeImage }).readImage();
-        if (!img || img.isEmpty()) return null;
-        pngBuf = img.toPNG();
-      }
-      if (!pngBuf || pngBuf.length < 32) return null;
-      const safeSeg = (s: string, fallback: string) =>
-        String(s || fallback).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 48) || fallback;
-      const mediaDir = path.join(appPaths.recordsDir, 'drafts', 'media');
-      fs.mkdirSync(mediaDir, { recursive: true });
-      const fname = `${safeSeg(payload?.recordName || '', 'match')}_${safeSeg(payload?.slotId || '', 'clip')}_${Date.now()}.png`;
-      const outPath = path.join(mediaDir, fname);
-      fs.writeFileSync(outPath, pngBuf);
-      return { path: outPath, url: localImageToFileUrl(outPath) };
-    });
-    ipcMain.handle('review:skland:status', () => sklandClient.getStatus());
-    ipcMain.handle('review:skland:save-auth', (_e, cred: string, uid?: string) => sklandClient.saveAuth(cred, uid));
-    ipcMain.handle('review:skland:clear-auth', () => sklandClient.clearAuth());
-    ipcMain.handle('review:skland:fetch', (_e, seasonId?: string) => {
-      const bondNames = new Map<string, string>();
-      for (const [id, def] of chess.bonds.entries()) bondNames.set(id, def.name);
-      return sklandClient.fetchGarrisonSummary(typeof seasonId === 'string' ? seasonId : '', bondNames);
-    });
-    ipcMain.handle('review:draft:load', (_e, recordName: string) => reviewWindow?.loadDraft(recordName) ?? null);
-    ipcMain.handle('review:draft:save', (_e, recordName: string, draft: unknown) => reviewWindow?.saveDraft(recordName, draft) ?? null);
-    const allowedReviewFolders = new Set<string>([appPaths.exportsDir, appPaths.recordsDir, appPaths.writableRoot]);
-    const isAllowedPath = (target: string, roots: Iterable<string>) => {
-      const resolved = path.resolve(target);
-      for (const base of roots) {
-        if (!base) continue;
-        const resolvedBase = path.resolve(base);
-        if (resolved === resolvedBase || isStrictlyInside(resolved, resolvedBase)) return true;
-      }
-      return false;
-    };
-    ipcMain.handle('review:pick-dir', async () => {
-      const res = await dialog.showOpenDialog({
-        title: '选择攻略导出目录',
-        defaultPath: appPaths.exportsDir,
-        properties: ['openDirectory', 'createDirectory'],
+    if (buildFeatures.devFeatures) {
+      const { SklandClient: SklandClientCtor } = require('./skland') as typeof import('./skland');
+      const sklandClient: SklandClient = new SklandClientCtor(app.getPath('userData'), careerStore);
+      ipcMain.handle('review:history-stats', (_e, file?: string) => {
+        const target = typeof file === 'string' && file ? file : replay.loaded?.file;
+        if (!target || !fs.existsSync(target)) throw new Error('找不到指定的对局记录');
+        return reader.read(target,'history');
       });
-      if (res.canceled || !res.filePaths.length) return null;
-      allowedReviewFolders.add(res.filePaths[0]);
-      return res.filePaths[0];
-    });
-    ipcMain.handle('review:export', async (_e, payload: any) => {
-      if (!reviewWindow) throw new Error('复盘窗口未初始化');
-      const result = await reviewWindow.exportGuide(payload);
-      if (result && typeof (result as any).outDir === 'string') {
-        allowedReviewFolders.add((result as any).outDir);
-      }
-      return result;
-    });
-    ipcMain.handle('review:open-folder', (_e, dir: string) => {
-      if (typeof dir === 'string' && dir && isAllowedPath(dir, allowedReviewFolders) && fs.existsSync(dir)) {
-        return shell.openPath(dir);
-      }
-      return '';
-    });
-    ipcMain.handle('review:video-meta', (_e, videoFile: string | null) => getVideoMeta(videoFile));
-    ipcMain.handle('review:video-frame', (_e, videoFile: string, absMs: number, fallbackT0?: number) =>
-      extractVideoFrame(videoFile, absMs, fallbackT0));
-    ipcMain.handle('review:pick-image', async () => {
-      const res = await dialog.showOpenDialog({
-        title: '选择实机截图文件',
-        properties: ['openFile'],
-        filters: [{ name: '图片文件', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }],
+      ipcMain.handle('review:save-pasted-image', (_e, payload?: { recordName?: string; slotId?: string; dataUrl?: string }) => {
+        let pngBuf: Buffer | null = null;
+        if (payload?.dataUrl && typeof payload.dataUrl === 'string') {
+          const m = /^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/.exec(payload.dataUrl);
+          if (m) pngBuf = Buffer.from(m[2], 'base64');
+        }
+        if (!pngBuf || pngBuf.length < 32) {
+          const img = (clipboard as unknown as { readImage(): Electron.NativeImage }).readImage();
+          if (!img || img.isEmpty()) return null;
+          pngBuf = img.toPNG();
+        }
+        if (!pngBuf || pngBuf.length < 32) return null;
+        const safeSeg = (s: string, fallback: string) =>
+          String(s || fallback).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 48) || fallback;
+        const mediaDir = path.join(appPaths.recordsDir, 'drafts', 'media');
+        fs.mkdirSync(mediaDir, { recursive: true });
+        const fname = `${safeSeg(payload?.recordName || '', 'match')}_${safeSeg(payload?.slotId || '', 'clip')}_${Date.now()}.png`;
+        const outPath = path.join(mediaDir, fname);
+        fs.writeFileSync(outPath, pngBuf);
+        return { path: outPath, url: localImageToFileUrl(outPath) };
       });
-      if (res.canceled || !res.filePaths.length) return null;
-      const filePath = res.filePaths[0];
-      return { path: filePath, url: localImageToFileUrl(filePath) };
-    });
-    ipcMain.handle('review:image-url', (_e, filePath: string) => localImageToFileUrl(filePath));
-  } else {
-    ipcMain.handle('review:open', () => undefined);
+      ipcMain.handle('review:skland:status', () => sklandClient.getStatus());
+      ipcMain.handle('review:skland:save-auth', (_e, cred: string, uid?: string) => sklandClient.saveAuth(cred, uid));
+      ipcMain.handle('review:skland:clear-auth', () => sklandClient.clearAuth());
+      ipcMain.handle('review:skland:fetch', (_e, seasonId?: string) => {
+        const bondNames = new Map<string, string>();
+        for (const [id, def] of chess.bonds.entries()) bondNames.set(id, def.name);
+        return sklandClient.fetchGarrisonSummary(typeof seasonId === 'string' ? seasonId : '', bondNames);
+      });
+      ipcMain.handle('review:draft:load', (_e, recordName: string) => guideService?.loadDraft(recordName) ?? null);
+      ipcMain.handle('review:draft:save', (_e, recordName: string, draft: unknown) => guideService?.saveDraft(recordName, draft) ?? null);
+      const allowedReviewFolders = new Set<string>([appPaths.exportsDir, appPaths.recordsDir, appPaths.writableRoot]);
+      const isAllowedPath = (target: string, roots: Iterable<string>) => {
+        const resolved = path.resolve(target);
+        for (const base of roots) {
+          if (!base) continue;
+          const resolvedBase = path.resolve(base);
+          if (resolved === resolvedBase || isStrictlyInside(resolved, resolvedBase)) return true;
+        }
+        return false;
+      };
+      ipcMain.handle('review:pick-dir', async () => {
+        const res = await dialog.showOpenDialog({
+          title: '选择攻略导出目录',
+          defaultPath: appPaths.exportsDir,
+          properties: ['openDirectory', 'createDirectory'],
+        });
+        if (res.canceled || !res.filePaths.length) return null;
+        allowedReviewFolders.add(res.filePaths[0]);
+        return res.filePaths[0];
+      });
+      ipcMain.handle('review:export', async (_e, payload: any) => {
+        if (!guideService) throw new Error('攻略中心未初始化');
+        const result = await guideService.exportGuide(payload);
+        if (result && typeof (result as any).outDir === 'string') {
+          allowedReviewFolders.add((result as any).outDir);
+        }
+        return result;
+      });
+      ipcMain.handle('review:open-folder', (_e, dir: string) => {
+        if (typeof dir === 'string' && dir && isAllowedPath(dir, allowedReviewFolders) && fs.existsSync(dir)) {
+          return shell.openPath(dir);
+        }
+        return '';
+      });
+      ipcMain.handle('review:video-meta', (_e, videoFile: string | null) => getVideoMeta(videoFile));
+      ipcMain.handle('review:video-frame', (_e, videoFile: string, absMs: number, fallbackT0?: number) =>
+        extractVideoFrame(videoFile, absMs, fallbackT0));
+      ipcMain.handle('review:pick-image', async () => {
+        const res = await dialog.showOpenDialog({
+          title: '选择实机截图文件',
+          properties: ['openFile'],
+          filters: [{ name: '图片文件', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }],
+        });
+        if (res.canceled || !res.filePaths.length) return null;
+        const filePath = res.filePaths[0];
+        return { path: filePath, url: localImageToFileUrl(filePath) };
+      });
+      ipcMain.handle('review:image-url', (_e, filePath: string) => localImageToFileUrl(filePath));
+    }
   }
   ipcMain.handle('records:reveal', (_e, file: string) => {
     if (typeof file !== 'string' || !file) return;
@@ -1443,6 +1417,7 @@ app.whenReady().then(() => {
     }
     return {
       windows,
+      autoHwnd: isAutomatedShot ? undefined : autoWin?.hwnd,
       canCapture,
       npcapReady,
       etwReady,
@@ -1605,7 +1580,7 @@ app.whenReady().then(() => {
           /* 拷贝失败不影响主流程 */
         }
       }
-      // 包括停止监听时落盘的最后一局，保存事件只刷新列表。
+      // continuing means the listener is armed, not that the next match has started.
       sendStudio('live:saved', { file: path.basename(file), continuing: Boolean(continuing) });
     });
     session.on('finished', (st: LiveStatus) => {
@@ -1690,8 +1665,8 @@ app.whenReady().then(() => {
         appLogger.info('live', 'session started successfully');
         syncManagedHotkeys();
         refreshTrayMenu();
-        // 监听启动成功后，自动将紧凑主面板收进右下角系统托盘，让玩家无缝切回游戏
-        if (!isAutomatedShot && tray && studioMode === 'compact') {
+        // 监听启动成功后，自动将主面板收进右下角系统托盘，让玩家无缝切回游戏
+        if (!isAutomatedShot && tray && studioPrefs.hideOnStart && studioMode !== 'replay') {
           hideMainToTray();
         }
       })
@@ -1769,11 +1744,11 @@ app.on('before-quit', (e) => {
 });
 
 app.on('will-quit', () => {
+  careerIndex.stop();
   clearHotkeyRetry();
   if (tray && !tray.isDestroyed()) tray.destroy();
   tray = null;
   overlayController?.dispose();
-  reviewWindow?.dispose();
   disposePipelines();
   globalShortcut.unregisterAll();
 });

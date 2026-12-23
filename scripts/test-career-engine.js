@@ -1,5 +1,6 @@
 // Run after npm run build. Tests never write into records/.
 const assert=require('node:assert/strict');
+const {normalizeStudioPrefs,studioDefaults}=require('../dist/main/studio-prefs');
 const {FinanceLedger}=require('../dist/engine/finance');
 const {readRecord}=require('../dist/engine/record');
 const {buildMatchReview,briefFromReview,ShelfTracker}=require('../dist/engine/review');
@@ -7,6 +8,11 @@ const {loadChessData}=require('../dist/engine/chess');
 const {LiveEngine}=require('../dist/engine/engine');
 const path=require('node:path'),fs=require('node:fs');
 const root=path.resolve(__dirname,'..'), chess=loadChessData(root);
+assert.deepEqual(studioDefaults,{autoStart:false,hideOnStart:false,autoOpen:false});
+// 旧版字段（启动页、缩放、关闭方式等）读到后直接丢弃。
+assert.deepEqual(normalizeStudioPrefs({scale:0,close:'tray',start:'设置',afterMatch:'open',motion:false,autoStart:'x'}),studioDefaults);
+assert.equal(normalizeStudioPrefs({autoOpen:true}).autoOpen,true);
+assert.equal(normalizeStudioPrefs({autoStart:true}).autoStart,true);
 function income(n,opening,strategy,prev){
  const ledger=new FinanceLedger(chess,1);
  function add(i,opening,closing){
@@ -22,7 +28,7 @@ assert.equal(income(4,10,'坎诺特',3).income[0],7);
 assert.equal(income(4,10,'坎诺特').incomeKnown,false);
 assert.equal(income(4,0,'复奏').complete,true);
 assert.equal(income(15,13,'复奏').income[5],2);
-console.log('PASS deferred and carried funds, known zero, missing carry and R15 remainder');
+console.log('PASS prefs, deferred and carried funds, known zero, missing carry and R15 remainder');
 {
  const unit=[...chess.charIds.keys()][0],item=[...chess.itemIds.keys()][0];
  const id=(n,...rest)=>{const b=Buffer.alloc(4+rest.length);b.writeUInt32BE(n);rest.forEach((v,i)=>b[4+i]=v);return b;};
@@ -88,6 +94,8 @@ if(sample){
  assert(review.rounds.every(r=>r.finance.complete && r.finance.difference===0 && r.finance.gap===0));
  assert.deepEqual([summary.spent,summary.spentGap,summary.refresh,summary.soloLeaks],[416,0,136,7]);
  assert.deepEqual([summary.boss14,summary.boss15],[1588633,6401153]);
+ // 只检查有没有，不把真实昵称写进测试。
+ assert(summary.player.nick&&/^\d+$/.test(summary.player.nickNum));
  assert(summary.grabs.every(g=>g.grabbed<=g.seen));
  // 薇薇安娜另有两次来自寻呼类免费候选，不计入购买。
  assert.deepEqual([grabs(summary)['空弦'],grabs(summary)['薇薇安娜']],[[14,16],[1,4]]);
@@ -152,6 +160,9 @@ for(const file of coopFiles){
  const replay=edit=>{const r=buildMatchReview({...record,frames:record.frames.map(edit).filter(Boolean)},chess);return {r,brief:briefFromReview(r)};};
  const totals=b=>[b.coopLeaks,b.cover],at=(r,round)=>r.rounds.find(x=>x.round===round).summary;
  assert.equal(full.coopLeaks,ownLeaks);
+ // 中途才开始抓包：列出没录到的回合，整局总数留空。
+ const late=briefFromReview({...review,rounds:review.rounds.slice(11)});
+ assert.deepEqual([full.missing,late.missing,totals(late),late.spent],[[],[1,2,3,4,5,6,7,8,9,10,11],[null,null],null]);
  // 兜怪的人当回合自己都没漏；「自己漏了怪又没有协防明细」因此不影响兜怪数。
  for(const r of normal)for(const d of r.summary.assist?.defenders??[])assert.equal(r.summary.assist.players[d.seat-1].leaks,0);
  // 人人漏怪：没有协防阶段，直接扣血。

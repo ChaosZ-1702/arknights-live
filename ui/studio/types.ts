@@ -1,15 +1,9 @@
-import type {
-  LiveStatus,
-  OverlayPreferences,
-  OverlayRuntimeStatus,
-  SimViewState,
-  ViewState,
-} from '@shared/types';
+import type { LiveStatus, OverlayPreferences, OverlayRuntimeStatus, SimViewState, ViewState } from '@shared/types';
 import type { RoundMark, Step } from '../../src/engine/engine';
 import type { SimPreferences } from '../../src/main/sim-service';
 import type { VideoPreferences } from '../../src/live/video-prefs';
 
-export type StudioMode = 'compact' | 'replay';
+export type StudioMode = 'career' | 'replay';
 
 export interface TerrainTile {
   row: number;
@@ -64,7 +58,11 @@ export interface RecentPacket {
 }
 
 export type StudioSource = 'live' | 'replay';
-export interface LiveMeta { phase: string; round: number; frames: number }
+export interface LiveMeta {
+  phase: string;
+  round: number;
+  frames: number;
+}
 export interface LiveSummary {
   listening: boolean;
   live: LiveStatus | null;
@@ -101,6 +99,7 @@ export type CaptureBackend = 'auto' | 'npcap' | 'etw';
 
 export interface LiveWindowsResult {
   windows: WinItem[];
+  autoHwnd?: string;
   canCapture: boolean;
   npcapReady: boolean;
   etwReady?: boolean;
@@ -161,7 +160,9 @@ export interface StudioBridgeApi {
   openRecord: (file: string) => Promise<RecordInfo | null>;
   reveal: (file: string) => Promise<void>;
   recordContextMenu: (file: string) => Promise<void>;
-  onRecordsChanged: (cb: (payload: { deleted?: string; records?: RecordSummary[]; active?: string }) => void) => () => void;
+  onRecordsChanged: (
+    cb: (payload: { deleted?: string; records?: RecordSummary[]; active?: string }) => void,
+  ) => () => void;
   play: () => Promise<void>;
   pause: () => Promise<void>;
   step: () => Promise<void>;
@@ -186,9 +187,22 @@ export interface StudioBridgeApi {
   videoPreferences: () => Promise<VideoPreferences>;
   setVideoPreferences: (change: Partial<VideoPreferences>) => Promise<VideoPreferences>;
   mark: (note?: string) => Promise<{ index: number; file: string }>;
-  openReview: (file?: string) => Promise<void>;
+  analyzeRecord: (file: string) => Promise<import('@engine/review').MatchReview>;
+  historyStats: (file: string) => Promise<import('@engine/review').LocalHistorySummary>;
+  guideUrl: string;
+  studioPrefs: import('../../src/main/studio-prefs').StudioPrefs;
+  setStudioPrefs: (
+    patch: Partial<import('../../src/main/studio-prefs').StudioPrefs>,
+  ) => Promise<import('../../src/main/studio-prefs').StudioPrefs>;
+  careerFrame: (file: string, ms: number) => Promise<import('../../src/main/video-frames').ExtractedFrameResult>;
+  showResult: (file: string) => Promise<boolean>;
+  careerIndex: (reset?: boolean) => Promise<import('@engine/review').LocalHistoryMatchItem[]>;
+  onCareerProgress: (
+    cb: (p: { rows: import('@engine/review').LocalHistoryMatchItem[]; done: number }) => void,
+  ) => () => void;
   overlayStart: (hwnd?: string) => Promise<OverlayRuntimeStatus | null>;
   overlayPreview: () => Promise<OverlayRuntimeStatus | null>;
+  overlayPreviewStop: () => Promise<OverlayRuntimeStatus | null>;
   overlayStop: () => Promise<OverlayRuntimeStatus | null>;
   overlayStatus: () => Promise<OverlayRuntimeStatus | null>;
   overlayPrefsGet: () => Promise<OverlayPreferences | null>;
@@ -199,8 +213,17 @@ export interface StudioBridgeApi {
   onOverlayStatus: (cb: (status: OverlayRuntimeStatus) => void) => () => void;
   onOverlayPrefs: (cb: (prefs: OverlayPreferences) => void) => () => void;
   simGet: () => Promise<SimViewState | null>;
-  simRun: (req?: { seat?: number; targetRound?: number; seeds?: number; force?: boolean }) => Promise<SimViewState | null>;
-  simSetView: (req: { seat?: number | null; futureRound?: number | null; run?: boolean }) => Promise<SimViewState | null>;
+  simRun: (req?: {
+    seat?: number;
+    targetRound?: number;
+    seeds?: number;
+    force?: boolean;
+  }) => Promise<SimViewState | null>;
+  simSetView: (req: {
+    seat?: number | null;
+    futureRound?: number | null;
+    run?: boolean;
+  }) => Promise<SimViewState | null>;
   simPreferences: () => Promise<SimPreferences | null>;
   setSimPreferences: (change: Partial<SimPreferences>) => Promise<SimPreferences | null>;
   onSimState: (cb: (state: SimViewState) => void) => () => void;
